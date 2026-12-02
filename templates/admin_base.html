@@ -1,3 +1,4 @@
+{% from '_portal_icones.html' import icone %}
 <!doctype html>
 <html lang="pt-BR">
 <head>
@@ -7,28 +8,39 @@
   <link rel="icon" href="{{ url_for('static', filename='favicon_final.ico') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='achetece_admin.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='achetece_identidade.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='portal_malharia.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='achetece_admin_layout.css') }}">
 </head>
-<body class="achetece-site">
-  {% include '_cabecalho_site.html' %}
-  <a class="admin-skip" href="#conteudo">Ir para o conteúdo</a>
-  <div class="admin-header">
-    <div class="admin-shell admin-header-inner">
-      <a class="admin-brand" href="{{ url_for('admin_empresas') }}">
-
-        <span>Administração</span>
+<body class="portal-malharia admin-workspace">
+  <a class="portal-skip" href="#conteudo">Ir para o conteúdo</a>
+  <div class="portal-layout">
+    <aside class="portal-lateral">
+      <a href="{{ url_for('admin_empresas') }}" class="portal-marca">
+        <img src="{{ url_for('static', filename='achetece-simbolo-oficial.png') }}" alt="" width="30" height="30">
+        <span><strong>AcheTece</strong><small>Painel Administrativo</small></span>
       </a>
-      <form action="{{ url_for('admin_logout') }}" method="post">
+      <p class="portal-malharia-nome">{{ icone('seguranca') }} <strong>Administração</strong></p>
+      <details class="portal-navegacao" open>
+        <summary>Menu administrativo</summary>
+        <nav aria-label="Painel Administrativo">
+          <a href="{{ url_for('admin_empresas') }}"{% if request.endpoint == 'admin_empresas' %} aria-current="page"{% endif %}>{{ icone('empresa') }} Empresas cadastradas</a>
+          <a href="{% if request.endpoint != 'admin_empresas' %}{{ url_for('admin_empresas') }}{% endif %}#filtros">{{ icone('config') }} Filtrar empresas</a>
+          <a href="{% if request.endpoint != 'admin_empresas' %}{{ url_for('admin_empresas') }}{% endif %}#resultados">{{ icone('grafico') }} Resultados</a>
+          <div class="admin-nav-exit">
+<form action="{{ url_for('admin_logout') }}" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="admin-button admin-button-inverse" type="submit">Sair</button>
       </form>
-    </div>
+          </div>
+        </nav>
+      </details>
+    </aside>
+    <main id="conteudo" class="admin-shell admin-main" tabindex="-1">
+      {% for mensagem in get_flashed_messages() %}
+        <p class="admin-feedback" role="status">{{ mensagem }}</p>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </main>
   </div>
-  <main id="conteudo" class="admin-shell admin-main">
-    {% for mensagem in get_flashed_messages() %}
-      <p class="admin-feedback" role="status">{{ mensagem }}</p>
-    {% endfor %}
-    {% block content %}{% endblock %}
-  </main>
-  {% include '_rodape_site.html' %}
 </body>
 </html>
