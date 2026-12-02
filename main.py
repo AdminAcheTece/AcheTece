@@ -3523,7 +3523,10 @@ def cadastrar_empresa():
         responsavel_sobrenome = (request.form.get('responsavel_sobrenome') or '').strip()
 
         # NOVOS CAMPOS
-        endereco_full = (request.form.get('endereco') or '').strip()
+        detalhes = {campo: (request.form.get(campo) or '').strip()
+                    for campo in ("rua", "numero", "complemento", "bairro")}
+        endereco_full = ", ".join(detalhes[campo] for campo in
+                                  ("rua", "numero", "complemento", "bairro") if detalhes[campo])
         cep_raw = (request.form.get('cep') or '').strip()
 
         # Normaliza CEP para somente dígitos (ex.: '00000-000' -> '00000000')
@@ -3560,9 +3563,16 @@ def cadastrar_empresa():
         if not responsavel_nome or len(re.sub(r'[^A-Za-zÀ-ÿ]', '', responsavel_nome)) < 2:
             erros['responsavel_nome'] = 'Informe o nome do responsável.'
 
-        # Endereço completo obrigatório
-        if not endereco_full:
-            erros['endereco'] = 'Informe o endereço completo.'
+        # Endereco estruturado: mesmos campos usados na edicao da empresa.
+        if not detalhes['rua']:
+            erros['rua'] = 'Informe a rua ou o logradouro.'
+        if not detalhes['numero']:
+            erros['numero'] = 'Informe o número ou S/N.'
+        for campo, limite in (('rua', 180), ('numero', 30), ('bairro', 120), ('complemento', 120)):
+            if len(detalhes[campo]) > limite:
+                erros[campo] = f'Informe até {limite} caracteres.'
+        if len(endereco_full) > 240:
+            erros['endereco'] = 'O endereço completo deve ter até 240 caracteres.'
 
         # CEP: precisa ter 8 dígitos após normalização
         if not re.fullmatch(r'\d{8}', cep_digits or ''):
@@ -3575,7 +3585,7 @@ def cadastrar_empresa():
                 nome=nome, apelido=apelido, email=email,
                 cidade=cidade, estado=estado, telefone=telefone,
                 responsavel_nome=responsavel_nome, responsavel_sobrenome=responsavel_sobrenome,
-                endereco=endereco_full, cep=cep_raw
+                endereco=endereco_full, cep=cep_raw, **detalhes
             )
 
         nova_empresa = Empresa(
@@ -3596,6 +3606,8 @@ def cadastrar_empresa():
         _set_if_has(nova_empresa, ["cep","CEP"], cep_digits)
 
         db.session.add(nova_empresa)
+        db.session.flush()
+        guardar_dados_empresa(nova_empresa.id, detalhes)
         db.session.commit()
 
         session['empresa_id'] = nova_empresa.id

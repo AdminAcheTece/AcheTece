@@ -101,6 +101,31 @@
         min-height: 44px;
     }
 }
+/* Botao auxiliar gerado pelo script compartilhado de CEP. */
+.cadastro-malharia #cep-status:not(:empty) {
+    display: block;
+    color: #47545e;
+    font-size: .8rem;
+    margin: -.35rem 0 .5rem;
+}
+.cadastro-malharia #cep-status + button {
+    display: block;
+    min-height: 36px;
+    margin: -.25rem 0 .85rem;
+    padding: .35rem .75rem;
+    border: 1px solid #2368a8;
+    border-radius: .4rem;
+    background: #fff;
+    color: #2368a8;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.cadastro-malharia #cep-status + button:hover { background: #eaf0f6; }
+@media (max-width: 600px) {
+    .cadastro-malharia #cep-status + button { min-height: 44px; }
+}
 </style>
 
 {% endblock %}
@@ -119,13 +144,6 @@
         {% endif %}
 
         <form method="POST" action="{{ url_for('cadastrar_empresa') }}" class="formulario" autocomplete="off">
-          <label for="cep">CEP <span style="color:#d00000">*</span></label>
-          <input type="text" id="cep" name="cep" required inputmode="numeric" pattern="^\d{5}-?\d{3}$"
-                 title="Digite no formato 00000-000 ou 00000000"
-                 autocomplete="postal-code" placeholder="00000-000" maxlength="9"
-                 value="{{ cep or '' }}" class="{% if erros and erros.get('cep') %}erro-campo{% endif %}">
-          {% if erros and erros.get('cep') %}<div class="mensagem-campo">{{ erros.get('cep') }}</div>{% endif %}
-
           <label for="nome">Nome da Empresa <span style="color:#d00000">*</span></label>
           <input type="text" id="nome" name="nome" required
                  value="{{ nome or '' }}" class="{% if erros and erros.get('nome') %}erro-campo{% endif %}">
@@ -148,6 +166,13 @@
                  class="{% if erros and erros.get('responsavel_sobrenome') %}erro-campo{% endif %}">
           {% if erros and erros.get('responsavel_sobrenome') %}<div class="mensagem-campo">{{ erros.get('responsavel_sobrenome') }}</div>{% endif %}
 
+          <label for="cep">CEP <span style="color:#d00000">*</span></label>
+          <input type="text" id="cep" name="cep" required inputmode="numeric" pattern="^\d{5}-?\d{3}$"
+                 title="Digite no formato 00000-000 ou 00000000"
+                 autocomplete="postal-code" placeholder="00000-000" maxlength="9"
+                 value="{{ cep or '' }}" class="{% if erros and erros.get('cep') %}erro-campo{% endif %}">
+          {% if erros and erros.get('cep') %}<div class="mensagem-campo">{{ erros.get('cep') }}</div>{% endif %}
+
           <label for="estado">Estado <span style="color:#d00000">*</span></label>
           <select id="estado" name="estado" required class="{% if erros and erros.get('estado') %}erro-campo{% endif %}">
             <option value="">Selecione o estado</option>
@@ -164,12 +189,27 @@
           </select>
           {% if erros and erros.get('cidade') %}<div class="mensagem-campo">{{ erros.get('cidade') }}</div>{% endif %}
 
-          <label for="endereco">Endereço completo <span style="color:#d00000">*</span></label>
-          <input type="text" id="endereco" name="endereco" required autocomplete="street-address"
-                 placeholder="Rua, número, complemento, bairro"
-                 value="{{ endereco or '' }}" class="{% if erros and erros.get('endereco') %}erro-campo{% endif %}">
-          {% if erros and erros.get('endereco') %}<div class="mensagem-campo">{{ erros.get('endereco') }}</div>{% endif %}
+          <label for="bairro">Bairro (opcional)</label>
+          <input type="text" id="bairro" name="bairro" maxlength="120" autocomplete="address-level3"
+                 value="{{ bairro or '' }}" class="{% if erros and erros.get('bairro') %}erro-campo{% endif %}">
+          {% if erros and erros.get('bairro') %}<div class="mensagem-campo">{{ erros.get('bairro') }}</div>{% endif %}
 
+          <label for="rua">Rua / Logradouro <span style="color:#d00000">*</span></label>
+          <input type="text" id="rua" name="rua" maxlength="180" required autocomplete="address-line1"
+                 value="{{ rua or '' }}" class="{% if erros and erros.get('rua') %}erro-campo{% endif %}">
+          {% if erros and erros.get('rua') %}<div class="mensagem-campo">{{ erros.get('rua') }}</div>{% endif %}
+
+          <label for="numero">Número <span style="color:#d00000">*</span></label>
+          <input type="text" id="numero" name="numero" maxlength="30" required placeholder="Ex.: 123 ou S/N"
+                 value="{{ numero or '' }}" class="{% if erros and erros.get('numero') %}erro-campo{% endif %}">
+          {% if erros and erros.get('numero') %}<div class="mensagem-campo">{{ erros.get('numero') }}</div>{% endif %}
+
+          <label for="complemento">Complemento (opcional)</label>
+          <input type="text" id="complemento" name="complemento" maxlength="120" autocomplete="address-line2" placeholder="Ex.: Galpão 01, casa, andar 05"
+                 value="{{ complemento or '' }}" class="{% if erros and erros.get('complemento') %}erro-campo{% endif %}">
+          {% if erros and erros.get('complemento') %}<div class="mensagem-campo">{{ erros.get('complemento') }}</div>{% endif %}
+
+          {% if erros and erros.get('endereco') %}<div class="mensagem-campo" role="alert">{{ erros.get('endereco') }}</div>{% endif %}
 
           <label for="telefone">Telefone <span style="color:#d00000">*</span></label>
           <input type="tel" id="telefone" name="telefone" pattern="[0-9]{10,13}" placeholder="47999991234"
