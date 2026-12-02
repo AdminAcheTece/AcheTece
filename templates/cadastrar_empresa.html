@@ -1,282 +1,112 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-  <meta charset="UTF-8">
-  <title>Cadastrar Malharia</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% extends "institucional_base.html" %}
+{% set titulo_pagina = "Cadastrar Malharia" %}
+{% block head %}
 
-  <!-- Favicons -->
-  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon_final.ico') }}">
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon_final.png') }}">
-
-  <!-- CSS global -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap" rel="stylesheet">
-
-  <style>
-    :root{
-      /* Paleta OLIVE */
-      --olive:#101214;
-      --olive-600:#202528;
-      --olive-dark:#101214;
-      --olive-50:#F5F6F6;
-      --olive-100:#EDF0F0;
-      --line-olive:#E1E5E7;
-
-      /* CTA */
-      --lime:#A8E63D;
-      --lime-700:#95D32B;
-
-      /* Fundo global */
-      --site-bg:#F5F6F6;
-
-      /* Neutros */
-      --text:#111827;
-      --muted:#5b5b5b;
-      --line:#e8ecf5;
-
-      /* Aliases p/ CSS legado */
-      --roxo:var(--olive);
-      --roxo-hover:var(--olive-600);
+<style>
+.cadastro-malharia {
+    width: min(100%, 36rem);
+    margin-inline: auto;
+}
+.cadastro-malharia .card {
+    padding: clamp(1rem, 3vw, 1.75rem);
+}
+.cadastro-malharia .titulo {
+    font-size: clamp(1.15rem, 3vw, 1.5rem);
+    font-weight: 650;
+    margin: 0 0 .55rem;
+}
+.cadastro-malharia .sub {
+    color: #47545e;
+    font-size: .85rem;
+    margin-bottom: 1.15rem;
+}
+.cadastro-malharia .formulario label {
+    display: block;
+    font-size: .85rem;
+    font-weight: 600;
+    margin-bottom: .25rem;
+}
+.cadastro-malharia .formulario input,
+.cadastro-malharia .formulario select {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: .5rem .65rem;
+    border: 1px solid #aab9c8;
+    border-radius: .4rem;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+    font-size: .875rem;
+    margin-bottom: .75rem;
+}
+.cadastro-malharia .formulario input:focus,
+.cadastro-malharia .formulario select:focus {
+    outline: 2px solid #2368a8;
+    outline-offset: 1px;
+}
+.cadastro-malharia .botao-salvar,
+.cadastro-malharia .botao-voltar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: .5rem 1rem;
+    border: 0;
+    border-radius: .4rem;
+    background: #2368a8;
+    color: #fff;
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.cadastro-malharia .botao-salvar {
+    width: 100%;
+    margin-top: .4rem;
+}
+.cadastro-malharia .botao-salvar:hover,
+.cadastro-malharia .botao-voltar:hover {
+    background: #195385;
+}
+.cadastro-malharia .mensagem-erro {
+    padding: .85rem;
+    background: #fff5f5;
+    border: 1px solid #efc5c5;
+    border-radius: .5rem;
+    color: #9c2420;
+    font-size: .85rem;
+    margin-bottom: 1rem;
+}
+.cadastro-malharia .mensagem-erro .icone {
+    display: none;
+}
+.cadastro-malharia .botao-voltar {
+    margin-top: .65rem;
+}
+.cadastro-malharia .formulario .erro-campo {
+    border-color: #b42318;
+    background: #fff5f5;
+}
+.cadastro-malharia .mensagem-campo {
+    color: #b42318;
+    font-size: .8rem;
+    margin: -.4rem 0 .75rem;
+}
+@media (max-width: 600px) {
+    .cadastro-malharia .formulario input,
+    .cadastro-malharia .formulario select {
+        font-size: 16px;
+        min-height: 44px;
     }
+}
+</style>
 
-    html, body{ max-width:100%; overflow-x:hidden; }
-    *, *::before, *::after{ box-sizing:border-box; }
-
-    body{
-      margin:0;
-      background:#fff;
-      color:var(--text);
-      font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
-    }
-
-    /* Miolo cinza (padrão) */
-    .faixa-cinza{ background:var(--site-bg); padding:18px 0 42px; }
-    .page-outer{ max-width:980px; margin:0 auto; padding:0 16px; }
-
-    /* Card */
-    .card{
-      width:100%;
-      max-width:620px;
-      margin: 0 auto;
-      background:#fff;
-      border:1px solid var(--line);
-      border-radius:16px;
-      padding:22px 20px 18px;
-      box-shadow:none !important;
-    }
-    @media (max-width:560px){
-      .card{ padding:18px 14px 16px; }
-    }
-
-    h1.titulo{
-      margin:0 0 14px;
-      font-size:22px;
-      font-weight:800;
-      color:var(--olive-dark);
-      letter-spacing:-0.01em;
-      text-align:center;
-    }
-    .sub{
-      margin:0 0 18px;
-      color:#555;
-      font-size:14px;
-      line-height:1.5;
-      text-align:center;
-      max-width:520px;
-      margin-left:auto;
-      margin-right:auto;
-    }
-
-    /* Mensagens de erro */
-    .mensagem-erro{
-      background:#ffe6e6;
-      color:#b30000;
-      border:1px solid #ff4d4d;
-      padding:14px 14px;
-      border-radius:12px;
-      margin:0 0 14px;
-      text-align:center;
-      animation:aparecer .4s ease-in-out;
-    }
-    .mensagem-erro .icone{ font-size:26px; display:block; margin-bottom:6px; }
-
-    /* Botão/Link dentro do erro (visual de botão) */
-    .mensagem-erro .botao-voltar{
-      display:inline-flex;
-      align-items:center;
-      justify-content:center;
-      height:40px;
-      padding:0 16px;
-      border-radius:9999px;
-      border:0;
-      background:#000;
-      color:var(--lime);
-      font-weight:800;
-      text-decoration:none;
-      transition: background-color .15s ease, color .15s ease, transform .12s ease;
-      margin-top:10px;
-      box-shadow:none !important;
-    }
-    .mensagem-erro .botao-voltar:hover{ background:var(--lime); color:#000; transform:translateY(-1px); }
-    .mensagem-erro .botao-voltar:active{ background:var(--lime-700); color:#000; transform:translateY(0); }
-    .mensagem-erro .botao-voltar:focus-visible{ outline:2px solid var(--lime); outline-offset:2px; }
-
-    /* Form */
-    .formulario label{
-      display:block;
-      margin:10px 0 6px;
-      font-weight:700;
-      color:#2a233a;
-      font-size:14px;
-    }
-    .formulario input,
-    .formulario select{
-      width:100%;
-      height:44px;
-      border:1px solid #cfd3dc;
-      border-radius:12px;
-      padding:0 12px;
-      background:#fff !important;
-      font-size:14px;
-      outline:0;
-      transition:border-color .15s ease, box-shadow .15s ease;
-      margin-bottom:12px;
-    }
-    .formulario input:focus,
-    .formulario select:focus{
-      border-color:var(--olive);
-      box-shadow:0 0 0 3px rgba(123,116,36,.15);
-    }
-
-    /* Erros por campo */
-    .erro-campo{ border:2px solid #e11d48 !important; background:#fff5f5 !important; }
-    .mensagem-campo{ color:#e11d48; font-size:13px; margin-top:-8px; margin-bottom:10px; }
-
-    /* Remove “autofill” */
-    input:-webkit-autofill,
-    select:-webkit-autofill{
-      -webkit-text-fill-color:#101214;
-      box-shadow:0 0 0 1000px #fff inset !important;
-      border:1px solid var(--line-olive);
-      transition:background-color 9999s ease-in-out 0s;
-    }
-
-    /* Select placeholder */
-    select option[disabled]{ color:#777; font-weight:500; }
-
-    /* CTA principal do formulário (preto -> lime) */
-    .formulario .botao-salvar{
-      width:100%;
-      display:inline-flex;
-      align-items:center;
-      justify-content:center;
-      height:44px;
-      padding:0 18px;
-      border:0;
-      border-radius:9999px;
-      background:#000;
-      color:var(--lime);
-      font-weight:800;
-      font-size:14px;
-      cursor:pointer;
-      transition: background-color .15s ease, color .15s ease, transform .12s ease;
-      box-shadow:none !important;
-      margin-top:4px;
-    }
-    .formulario .botao-salvar:hover{ background:var(--lime); color:#000; transform:translateY(-2px); }
-    .formulario .botao-salvar:active{ background:var(--lime-700); color:#000; transform:translateY(0); }
-    .formulario .botao-salvar:focus-visible{ outline:2px solid var(--lime); outline-offset:2px; }
-
-    @keyframes aparecer{
-      from{ opacity:0; transform:scale(.98); }
-      to{ opacity:1; transform:scale(1); }
-    }
-
-    /* Suavização tipográfica (desktop) */
-    @media (min-width:901px){
-      h1.titulo{ font-weight:700 !important; }
-      .formulario label{ font-weight:600 !important; }
-      .formulario .botao-salvar,
-      .mensagem-erro .botao-voltar{ font-weight:700 !important; }
-    }
-
-    /* ===== CTA + FOOTER padrão (igual index) ===== */
-    .cta-bar{
-      background:#000; color:#fff; padding:20px 16px;
-      display:flex; align-items:center; gap:16px; flex-wrap:wrap;
-      border-top:1px solid rgba(255,255,255,0.06);
-      justify-content:flex-start;
-    }
-    .cta-text h3{ margin:0 0 4px 0; font-size:18px; font-weight:800; line-height:1.2; }
-    .cta-text p{ margin:0; font-size:15px; opacity:.9; }
-    .cta-bar .cta-btn{
-      display:inline-flex !important;
-      align-items:center !important;
-      justify-content:center !important;
-      height:44px !important;
-      padding:0 22px !important;
-      border-radius:9999px !important;
-      font-weight:800 !important;
-      text-decoration:none !important;
-      white-space:nowrap !important;
-      background:#fff !important;
-      color:#000 !important;
-      border:0 !important;
-      box-shadow:none !important;
-      line-height:1 !important;
-      cursor:pointer;
-      transition: background-color .15s ease, color .15s ease, transform .15s ease;
-    }
-    .cta-bar .cta-btn:hover{ background:var(--lime) !important; color:#111 !important; transform:translateY(-1px); }
-    .cta-bar .cta-btn:active{ background:var(--lime-700) !important; color:#111 !important; transform:translateY(0); }
-    .cta-bar .cta-btn:focus-visible{ outline:2px solid var(--lime); outline-offset:2px; }
-
-    .site-footer{
-      background:#fff;color:#101214;border-top:1px solid #eee;padding:18px 16px 28px;
-    }
-    .footer-inner{
-      max-width:980px;margin:0 auto;display:grid;grid-template-columns:auto 1fr;
-      gap:20px 28px;align-items:start;
-    }
-    .footer-brand img{ height:44px;width:auto;display:block; }
-    .footer-cols{ display:grid;grid-template-columns: repeat(2, minmax(180px, 240px));gap:12px 28px; }
-    .footer-col h4{ margin:0 0 8px 0;font-size:14px;font-weight:800;color:#101214; }
-    .footer-col ul{ list-style:none;margin:0;padding:0; }
-    .footer-col li+li{ margin-top:6px; }
-    .footer-col a{ color:#101214;text-decoration:none;font-size:14px; }
-    .footer-col a:hover{ text-decoration:underline; }
-
-    @media (max-width:900px){
-      .footer-inner{ grid-template-columns:1fr; }
-      .footer-cols{ grid-template-columns:1fr; }
-    }
-
-    @media (prefers-color-scheme: dark){
-      html, body{ background:#fff !important; color:var(--text); }
-    }
-  </style>
-
-  <!-- ✅ Header padrão (SEMPRE o último do head) -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='header.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='achetece_identidade.css') }}">
-</head>
-
-<body class="achetece-site header-v1">
-  {% include '_cabecalho_site.html' %}
-
-  <!-- ===== HEADER PADRÃO ===== -->
-
-
-  <!-- ===== MENU MOBILE ===== -->
-
-
-
-
-  <!-- ===== CONTEÚDO ===== -->
-  <div class="faixa-cinza">
-    <div class="page-outer">
-      <div class="card" id="formulario">
+{% endblock %}
+{% block conteudo %}
+<section class="cadastro-malharia" aria-label="Cadastro da malharia">
+<div class="card" id="formulario">
         <h1 class="titulo">Crie sua conta. Cadastre sua Malharia</h1>
         <p class="sub">Preencha os dados abaixo para criar sua conta e entrar no AcheTece.</p>
 
@@ -358,46 +188,8 @@
           <button type="submit" class="botao-salvar">Salvar Empresa</button>
         </form>
       </div>
-    </div>
-  </div>
-
-  <!-- ===== Rodapé ===== -->
-  {% include '_rodape_site.html' %}
-
-  <!-- ===== JS: Menu mobile (padrão) + altura do header ===== -->
-  <script>
-    (function(){
-      const openBtn = document.getElementById('openMenuBtn');
-      const closeBtn = document.getElementById('closeMenuBtn');
-      const backdrop = document.getElementById('menuBackdrop');
-
-      function setNavH(){
-        const nav = document.querySelector('.navbar')?.offsetHeight || 0;
-        document.documentElement.style.setProperty('--nav-h', nav + 'px');
-      }
-
-      function openMenu(){
-        document.body.classList.add('menu-open');
-        if(openBtn) openBtn.setAttribute('aria-expanded','true');
-      }
-      function closeMenu(){
-        document.body.classList.remove('menu-open');
-        if(openBtn) openBtn.setAttribute('aria-expanded','false');
-      }
-
-      setNavH(); window.addEventListener('resize', setNavH);
-
-      if(openBtn) openBtn.addEventListener('click', openMenu);
-      if(closeBtn) closeBtn.addEventListener('click', closeMenu);
-      if(backdrop) backdrop.addEventListener('click', closeMenu);
-
-      document.addEventListener('keydown', (e)=>{
-        if(e.key === 'Escape') closeMenu();
-      });
-    })();
-  </script>
-
-  <!-- ===== Script: cidades dinâmicas por UF ===== -->
+</section>
+<!-- ===== Script: cidades dinâmicas por UF ===== -->
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const ufSelect = document.getElementById('estado');
@@ -463,5 +255,5 @@
     });
   </script>
 <script defer src="{{ url_for('static', filename='consulta_cep.js') }}"></script>
-</body>
-</html>
+
+{% endblock %}
