@@ -404,6 +404,7 @@
         <div class="head">
           <div>
             <h1 class="title">{{ empresa.apelido or empresa.nome_fantasia or empresa.razao_social or 'Malharia' }}</h1>
+            <p><small>Código AcheTece: {{ empresa.codigo_achetece }}</small></p>
             <p class="sub">
               {% if empresa.cidade %}{{ empresa.cidade }}{% if empresa.estado %}/{{ empresa.estado }}{% endif %}{% endif %}
             </p>
@@ -544,7 +545,7 @@
               <tbody>
               {% for t in teares %}
                 <tr>
-                  <td>{{ t.tipo or '—' }}</td>
+                  <td><strong>{{ t.codigo_achetece }}</strong><br>{{ t.tipo or '—' }}</td>
                   <td>{{ t.finura or t.galga or '—' }}</td>
                   <td>{{ t.diametro or '—' }}</td>
                   <td>{{ t.alimentadores or '—' }}</td>

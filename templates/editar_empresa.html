@@ -3,6 +3,7 @@
 {% block title %}Dados da empresa{% endblock %}
 {% block content %}
   <h1>{{ icone('empresa') }} Dados da empresa</h1>
+  {% if session.get('empresa_id') %}<p class="painel-resumo">Código AcheTece: <strong>{{ 'M-%06d'|format(session.get('empresa_id')|int) }}</strong></p>{% endif %}
   <section class="painel-cartao">
     <div class="portal-foto-linha">
       {% if foto_empresa %}<img class="portal-foto" src="{{ foto_empresa }}" alt="Foto da malharia">{% else %}<span class="portal-foto">{{ icone('empresa') }}</span>{% endif %}

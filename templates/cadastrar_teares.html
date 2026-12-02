@@ -4,7 +4,7 @@
 {% block content %}
   <div>
     <h1>Cadastrar novo tear</h1>
-    <p class="painel-resumo">Preencha as características do tear.</p>
+    <p class="painel-resumo">Preencha as características do tear. O código AcheTece será gerado ao salvar.</p>
   </div>
   {% for mensagem in get_flashed_messages() %}
     <p class="painel-alerta" role="status">{{ mensagem }}</p>
@@ -12,6 +12,14 @@
   <section class="painel-cartao">
     <form method="POST" class="portal-formulario">
       <input type="hidden" name="csrf_token" value="{{ session['tear_csrf'] }}">
+      <div>
+        <label for="codigo_interno">Código interno do tear (opcional)</label>
+        <input type="text" id="codigo_interno" name="codigo_interno" maxlength="60"
+               value="{{ request.form.get('codigo_interno', tear.codigo_interno or '' if tear else '') }}" autocomplete="off" placeholder="Ex.: MC-042"
+               aria-describedby="codigo-interno-ajuda{% if erro_codigo_interno %} codigo-interno-erro{% endif %}"{% if erro_codigo_interno %} aria-invalid="true"{% endif %}>
+        <small id="codigo-interno-ajuda">Identificação privada usada pela sua malharia. Não aparece na busca pública.</small>
+        {% if erro_codigo_interno %}<p class="painel-alerta" id="codigo-interno-erro" role="alert">{{ erro_codigo_interno }}</p>{% endif %}
+      </div>
               <div>
                 <label for="marca">Marca</label>
                 <input type="text" id="marca" name="marca" required
@@ -81,7 +89,7 @@
                 </select>
               </div>
 
-            <button style="grid-column:1/-1" type="submit" class="painel-botao">{{ 'Salvar alterações' if tear else 'Salvar tear' }}</button>
+            <button style="grid-column:1/-1" type="submit" class="painel-botao">Salvar tear</button>
           </form>
   </section>
   <a class="painel-acao" href="{{ url_for('painel_malharia') }}">Voltar para teares cadastrados</a>

@@ -4,6 +4,7 @@
 {% block content %}
   <div>
     <h1>Editar tear</h1>
+    <p class="painel-resumo">Código AcheTece: <strong>{{ tear.codigo_achetece }}</strong></p>
     <p class="painel-resumo">Preencha as características do tear.</p>
   </div>
   {% for mensagem in get_flashed_messages() %}
@@ -22,6 +23,14 @@
 
     <form method="POST" class="portal-formulario" action="{{ url_for('editar_tear', id=tear.id) }}">
       <input type="hidden" name="csrf_token" value="{{ session['tear_csrf'] }}">
+      <div>
+        <label for="codigo_interno">Código interno do tear (opcional)</label>
+        <input type="text" id="codigo_interno" name="codigo_interno" maxlength="60"
+               value="{{ request.form.get('codigo_interno', tear.codigo_interno or '' if tear else '') }}" autocomplete="off" placeholder="Ex.: MC-042"
+               aria-describedby="codigo-interno-ajuda{% if erro_codigo_interno %} codigo-interno-erro{% endif %}"{% if erro_codigo_interno %} aria-invalid="true"{% endif %}>
+        <small id="codigo-interno-ajuda">Identificação privada usada pela sua malharia. Não aparece na busca pública.</small>
+        {% if erro_codigo_interno %}<p class="painel-alerta" id="codigo-interno-erro" role="alert">{{ erro_codigo_interno }}</p>{% endif %}
+      </div>
           <div>
           <label for="marca">Marca</label>
           <input type="text" id="marca" name="marca" value="{{ request.form.get('marca', tear.marca or '') }}" required>
