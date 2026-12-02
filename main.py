@@ -1030,6 +1030,11 @@ STATUS_PENDENTE_EQUIV = {"pendente", "pending", "in_process", "inprocess"}
 
 class Empresa(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+
+    @property
+    def codigo_achetece(self):
+        return f"M-{self.id:06d}" if self.id is not None else ""
+
     user_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), unique=True)
     usuario = db.relationship('Usuario', backref=db.backref('empresa', uselist=False))
 
@@ -1154,6 +1159,11 @@ def empresa_publicavel():
 class Tear(db.Model):
     # __tablename__ = 'tear'  # opcional (SQLAlchemy infere 'tear')
     id = db.Column(db.Integer, primary_key=True)
+
+    @property
+    def codigo_achetece(self):
+        return f"T-{self.id:06d}" if self.id is not None else ""
+
     marca = db.Column(db.String(100), nullable=False)
     modelo = db.Column(db.String(100), nullable=False)
     tipo = db.Column(db.String(20), nullable=False)
@@ -1166,6 +1176,9 @@ class Tear(db.Model):
     # você usa string para elastano (Sim/Não) — mantenha:
     elastano = db.Column(db.String(10), nullable=False)
     empresa_id = db.Column(db.Integer, db.ForeignKey('empresa.id'), nullable=False)
+    codigo_interno = db.Column(db.String(60), nullable=True)
+    __table_args__ = (db.Index("uq_tear_empresa_codigo_interno", empresa_id,
+                               db.func.lower(codigo_interno), unique=True),)
     # (Opcional) se existir flag de tear
     ativo = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
 
@@ -1820,12 +1833,24 @@ def _limitar_consulta_publica(limite):
         _limites_publicos[chave] = pedidos + 1
 
 
+def _ga_codigo_id(valor, prefixo):
+    """Codigo de referencia, nunca uma credencial de acesso."""
+    texto = (valor or "").strip().upper()
+    encontrado = re.fullmatch(re.escape(prefixo) + r"-?([0-9]{1,10})", texto)
+    if not encontrado:
+        return None
+    identificador = int(encontrado.group(1))
+    return identificador if 0 < identificador <= 2147483647 else None
+
+
 def _filtros_teares():
     filtros = {
         campo: request.args.get(campo, "").strip()[:100]
         for campo in (*_FILTROS_TEXTO, *_FILTROS_NUMERICOS)
     }
     filtros["diametro"] = filtros["diametro"] or request.args.get("diâmetro", "").strip()[:100]
+    filtros["codigo_malharia"] = request.args.get("codigo_malharia", "").strip()[:32]
+    filtros["codigo_tear"] = request.args.get("codigo_tear", "").strip()[:32]
     filtros["estado"] = filtros["estado"].upper()
     if not filtros["estado"]:
         filtros["cidade"] = ""
@@ -1837,6 +1862,12 @@ def _teares_publicados():
 
 
 def _aplicar_filtros_teares(query, filtros):
+    for chave, prefixo, coluna in (("codigo_malharia", "M", Empresa.id), ("codigo_tear", "T", Tear.id)):
+        if filtros.get(chave):
+            valor = _ga_codigo_id(filtros[chave], prefixo)
+            if valor is None:
+                return query.filter(db.false())
+            query = query.filter(coluna == valor)
     for campo, coluna in _FILTROS_TEXTO.items():
         if filtros[campo]:
             query = query.filter(func.lower(coluna) == filtros[campo].lower())
@@ -3189,6 +3220,35 @@ def inject_avatar_url():
     return {'avatar_url': url}
 
 # --- CADASTRAR / LISTAR / SALVAR TEARES (SEM GATE DE ASSINATURA) ---
+def _ga_normalizar_codigo_interno(valor):
+    """Identificacao opcional, privada, canonica por empresa."""
+    valor = (valor or "").strip()
+    if not valor:
+        return None, None
+    if len(valor) > 60 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._/-]{0,59}", valor):
+        return None, "Use até 60 caracteres: letras, números, espaço, ponto, hífen, barra ou sublinhado, iniciando por letra ou número."
+    return valor.upper(), None
+
+
+def _ga_codigo_interno_duplicado(empresa_id, codigo, excluir_id=None):
+    if codigo is None:
+        return False
+    consulta = Tear.query.filter(Tear.empresa_id == empresa_id,
+                                 func.lower(Tear.codigo_interno) == codigo.lower())
+    if excluir_id is not None:
+        consulta = consulta.filter(Tear.id != excluir_id)
+    return consulta.first() is not None
+
+
+def _ga_conflito_codigo_interno(exc):
+    original = exc.orig
+    diag = getattr(original, "diag", None)
+    if getattr(diag, "constraint_name", None) == "uq_tear_empresa_codigo_interno":
+        return True
+    # SQLite para testes locais; nunca mascarar outra violacao.
+    return "UNIQUE constraint failed: index 'uq_tear_empresa_codigo_interno'" in str(original)
+
+
 def _validar_form_tear():
     token = session.get("tear_csrf")
     if not token or not secrets.compare_digest(token.encode(), request.form.get("csrf_token", "").encode()):
@@ -3247,7 +3307,6 @@ def cadastrar_teares():
             alimentadores=_to_int(request.form.get("alimentadores")),
             elastano=elastano_str,
         )
-        db.session.add(t)
 
         # Campos extras que podem existir no seu banco (se não existirem no modelo, ignora sem quebrar)
         try:
@@ -3261,7 +3320,24 @@ def cadastrar_teares():
         except Exception:
             pass
 
-        db.session.commit()
+        codigo, erro_codigo = _ga_normalizar_codigo_interno(request.form.get("codigo_interno"))
+        if not erro_codigo and _ga_codigo_interno_duplicado(emp.id, codigo):
+            erro_codigo = "Este código interno já está em uso em outro tear desta malharia."
+        t.codigo_interno = codigo
+        def formulario_erro(mensagem, status):
+            return render_template("cadastrar_teares.html", empresa=emp, tear=t,
+                                   erro_codigo_interno=mensagem,
+                                   assinatura_ativa=(emp.status_pagamento or "pendente") in ("ativo", "aprovado")), status
+        if erro_codigo:
+            return formulario_erro(erro_codigo, 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400)
+        db.session.add(t)
+        try:
+            db.session.commit()
+        except IntegrityError as exc:
+            db.session.rollback()
+            if not _ga_conflito_codigo_interno(exc):
+                raise
+            return formulario_erro("Este código interno já está em uso em outro tear desta malharia.", 409)
         flash("Tear cadastrado com sucesso!")
         # volta para o próprio formulário para permitir múltiplos cadastros em sequência
         return redirect(url_for("teares_form"))
@@ -3382,6 +3458,12 @@ def editar_tear(id):
     session.setdefault("tear_csrf", secrets.token_urlsafe(32))
     if request.method == "POST":
         _validar_form_tear()
+        codigo, erro_codigo = _ga_normalizar_codigo_interno(request.form.get("codigo_interno", tear.codigo_interno or ""))
+        if not erro_codigo and _ga_codigo_interno_duplicado(emp.id, codigo, tear.id):
+            erro_codigo = "Este código interno já está em uso em outro tear desta malharia."
+        if erro_codigo:
+            return render_template("editar_tear.html", empresa=emp, tear=tear,
+                                   erro_codigo_interno=erro_codigo), 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400
         def _to_int(val):
             try:
                 if val is None:
@@ -3425,8 +3507,16 @@ def editar_tear(id):
             if hasattr(tear, "kit_elastano"):
                 tear.kit_elastano = "Sim" if el_bool else "Não"
 
+        tear.codigo_interno = codigo
         db.session.add(tear)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError as exc:
+            db.session.rollback()
+            if not _ga_conflito_codigo_interno(exc):
+                raise
+            return render_template("editar_tear.html", empresa=emp, tear=tear,
+                                   erro_codigo_interno="Este código interno já está em uso em outro tear desta malharia."), 409
         flash("Tear atualizado com sucesso!", "success")
         return redirect(url_for("painel_malharia"))
 
@@ -3852,11 +3942,15 @@ def _consulta_admin_empresas(argumentos):
     publicados = db.case((publicavel, ativos), else_=0)
     query = db.session.query(Empresa, arquivada, total_teares, publicados)
     if filtros['q']:
-        query = query.filter(or_(
-            Empresa.nome.icontains(filtros['q'], autoescape=True),
-            Empresa.apelido.icontains(filtros['q'], autoescape=True),
-            Empresa.email.icontains(filtros['q'], autoescape=True),
-        ))
+        codigo = _ga_codigo_id(filtros['q'], 'M')
+        if codigo is not None:
+            query = query.filter(Empresa.id == codigo)
+        else:
+            query = query.filter(or_(
+                Empresa.nome.icontains(filtros['q'], autoescape=True),
+                Empresa.apelido.icontains(filtros['q'], autoescape=True),
+                Empresa.email.icontains(filtros['q'], autoescape=True),
+            ))
     if filtros['plano'] in {'mensal', 'anual'}:
         plano = func.lower(func.trim(func.coalesce(Empresa.plano, 'mensal')))
         anual = plano.in_(('anual', 'annual', 'yearly', '12m', 'ano'))

@@ -23,6 +23,7 @@
         <span><strong>AcheTece</strong><small>Portal da Malharia</small></span>
       </a>
       <p class="portal-malharia-nome">{{ icone('empresa') }} <strong>{{ nome_empresa|default(session.get('empresa_apelido') or 'Minha malharia') }}</strong></p>
+      {% if session.get('empresa_id') %}<p class="portal-usuario">{{ 'M-%06d'|format(session.get('empresa_id')|int) }}</p>{% endif %}
       {% set usuario_portal = nome_usuario_portal() %}
       {% if usuario_portal %}<p class="portal-usuario">{{ usuario_portal }}</p>{% endif %}
       <a class="painel-botao portal-novo" href="{{ url_for('teares_form') }}">+ Novo Tear</a>

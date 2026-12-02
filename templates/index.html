@@ -61,6 +61,13 @@
     </div>
   </details>
 
+  <details {% if filtros.codigo_malharia or filtros.codigo_tear %}open{% endif %}>
+    <summary>Buscar por código AcheTece</summary>
+    <div class="search-fields search-extra-fields">
+      <label for="codigo_malharia">Código da malharia<input id="codigo_malharia" name="codigo_malharia" maxlength="32" placeholder="M-000025" value="{{ filtros.codigo_malharia }}"></label>
+      <label for="codigo_tear">Código do tear<input id="codigo_tear" name="codigo_tear" maxlength="32" placeholder="T-000148" value="{{ filtros.codigo_tear }}"></label>
+    </div>
+  </details>
   <div class="search-actions">
     <button class="button" type="submit">Buscar teares</button>
     <a href="{{ url_for('index') }}">Limpar filtros</a>
@@ -77,7 +84,7 @@
   {% if filtrada %}
     {% set rotulos = {'tipo': 'Tipo', 'galga': 'Galga', 'diametro': 'Diâmetro',
       'estado': 'Estado', 'cidade': 'Cidade', 'alimentadores': 'Alimentadores',
-      'pistas_cilindro': 'Pistas do cilindro', 'pistas_disco': 'Pistas do disco', 'elastano': 'Elastano'} %}
+      'pistas_cilindro': 'Pistas do cilindro', 'pistas_disco': 'Pistas do disco', 'elastano': 'Elastano', 'codigo_malharia': 'Malharia', 'codigo_tear': 'Tear'} %}
     <ul class="filter-chips" aria-label="Filtros aplicados">
       {% for chave, rotulo in rotulos.items() if filtros[chave] %}
         {% set valor = ('E' if chave == 'galga' else '') ~ filtros[chave] ~ ('″' if chave == 'diametro' else '') %}
@@ -97,6 +104,7 @@
         <li class="card">
           <h3><a data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">{{ empresa.apelido or empresa.nome }}</a></h3>
           <p class="search-note">{{ [empresa.cidade, empresa.estado]|select|join(' / ') }}</p>
+          <p class="search-note"><strong>{{ tear.codigo_achetece }}</strong> · {{ empresa.codigo_achetece }}</p>
           <dl>
             <div><dt>Tipo</dt><dd>{{ tear.tipo }}</dd></div>
             <div><dt>Galga / Finura</dt><dd>E{{ tear.finura }}</dd></div>

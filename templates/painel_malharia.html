@@ -274,7 +274,7 @@
           <tbody>
             {% for tear in teares %}
               <tr>
-                <th scope="row">{{ tear.marca or '—' }} · {{ tear.modelo or '—' }}</th>
+                <th scope="row"><small>{{ tear.codigo_achetece }}</small>{% if tear.codigo_interno %}<br><small>Interno: {{ tear.codigo_interno }}</small>{% endif %}<br>{{ tear.marca or '—' }} · {{ tear.modelo or '—' }}</th>
                 <td>{{ tear.tipo or '—' }}</td>
                 <td>{{ tear.finura or '—' }}</td>
                 <td>{{ tear.diametro or '—' }}</td>
@@ -290,6 +290,7 @@
           {% for tear in teares %}
             <article class="tear-card">
               <h3>{{ tear.marca or '—' }} · {{ tear.modelo or '—' }}</h3>
+              <p><small>{{ tear.codigo_achetece }}</small>{% if tear.codigo_interno %}<br><small>Interno: {{ tear.codigo_interno }}</small>{% endif %}</p>
               <div>{{ tear_publicacao(tear) }}</div>
               <dl>
                 <div><dt>Tipo</dt><dd>{{ tear.tipo or '—' }}</dd></div>

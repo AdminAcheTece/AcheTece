@@ -12,7 +12,7 @@
   <h2 id="filtros">Filtrar empresas</h2>
   <form method="get" action="{{ url_for('admin_empresas') }}">
     <div class="admin-filter-grid">
-      <label class="admin-search">Nome, apelido ou e-mail
+      <label class="admin-search">Código M-, nome, apelido ou e-mail
         <input name="q" type="search" maxlength="120" value="{{ filtros.q }}">
       </label>
       <label>Plano
@@ -93,7 +93,7 @@
       {% for empresa, arquivada, cadastrados, publicados in empresas %}
       {% set chave, rotulo = situacao_assinatura(empresa) %}
       <tr role="row">
-        <th scope="row" role="rowheader"><strong>{{ empresa.apelido or empresa.nome }}</strong></th>
+        <th scope="row" role="rowheader"><small>{{ empresa.codigo_achetece }}</small><br><strong>{{ empresa.apelido or empresa.nome }}</strong></th>
         <td role="cell"><span class="admin-cell-label" aria-hidden="true">Localização</span>{{ [empresa.cidade, empresa.estado]|select|join(' / ') or '—' }}</td>
         <td role="cell"><span class="admin-cell-label" aria-hidden="true">Teares cadastrados</span>{{ cadastrados }}</td>
         <td role="cell"><span class="admin-cell-label" aria-hidden="true">Teares publicados</span>{{ publicados }}</td>

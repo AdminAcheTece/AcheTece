@@ -3,6 +3,7 @@
 {% block content %}
 <a class="admin-button" href="{{ url_for('admin_empresas') }}">Voltar para empresas</a>
 <h1>{{ empresa.apelido or empresa.nome }}</h1>
+<p><strong>{{ empresa.codigo_achetece }}</strong></p>
 <div class="admin-detail-grid">
   <section class="admin-card" aria-labelledby="cadastro">
     <h2 id="cadastro">Dados empresariais</h2>
@@ -36,6 +37,8 @@
     {% for tear in teares %}
     <article class="admin-machine">
       <h3>{{ tear.marca }} {{ tear.modelo }}</h3>
+      <p><small>{{ tear.codigo_achetece }}</small></p>
+      {% if tear.codigo_interno %}<p><small>Interno: {{ tear.codigo_interno }}</small></p>{% endif %}
       <dl class="admin-fields">
         <div><dt>Tipo</dt><dd>{{ tear.tipo }}</dd></div>
         <div><dt>Diâmetro</dt><dd>{{ tear.diametro }}″</dd></div>
