@@ -1,60 +1,161 @@
 {% extends 'institucional_base.html' %}
 {% set titulo_pagina = 'Como funciona' %}
-
+{% block head %}
+<style>
+html:has(.ca04-page),body:has(.ca04-page){background:#fff;}
+body:has(.ca04-page) main.site-width{padding:0;}
+.ca04-page{max-width:980px;margin:0 auto;padding:40px 0 100px;color:#101214;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;}
+.ca04-page section{margin:0;}
+.ca04-page h1,.ca04-page h2,.ca04-page h3{line-height:1.3;}
+.ca04-page h1{font-size:clamp(24px,3.2vw,34px);font-weight:750;margin:12px auto;max-width:760px;letter-spacing:-.025em;}
+.ca04-page h2{font-size:21px;font-weight:700;margin:0 0 14px;text-align:center;}
+.ca04-page h3{font-size:16px;font-weight:700;margin:0 0 8px;}
+.ca04-page p{font-size:14px;line-height:1.65;color:#505963;margin:0;}
+.ca04-page .ca04-hero{text-align:center;padding:15px 0 32px;border-bottom:1px solid #e0e4e8;}
+.ca04-page .ca04-eyebrow{font-size:12px;letter-spacing:.1em;font-weight:700;color:#2368a8;}
+.ca04-page .ca04-lead{max-width:680px;margin:auto;}
+.ca04-page .ca04-actions{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;margin-top:20px;}
+.ca04-page .ca04-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;border:1px solid #2368a8;border-radius:7px;background:#2368a8;color:#fff;text-decoration:none;font:650 14px/1.4 Inter,system-ui,sans-serif;text-align:center;}
+.ca04-page .ca04-btn:hover{background:#195385;border-color:#195385;color:#fff;}
+.ca04-page .ca04-outline{background:#fff;color:#2368a8;}
+.ca04-page .ca04-outline:hover{background:#eff5fa;color:#195385;}
+.ca04-page .ca04-link{display:inline-flex;align-items:center;min-height:44px;color:#2368a8;font-size:13px;}
+.ca04-page :is(a,summary):focus-visible{outline:3px solid #2368a8;outline-offset:3px;}
+.ca04-page .ca04-section{padding:30px 0 0;scroll-margin-top:80px;}
+.ca04-page .ca04-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+.ca04-page .ca04-card{min-width:0;border:1px solid #dce2e6;border-radius:12px;background:#fff;padding:20px 16px;text-align:center;}
+.ca04-page .ca04-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:9px;background:#eff5fa;color:#2368a8;margin:0 auto 12px;}
+.ca04-page .ca04-icon svg{display:block;width:24px;height:24px;}
+.ca04-page .ca04-steps,.ca04-page .ca04-final{margin-top:28px;padding:24px;background:#f6f7f8;border-radius:12px;text-align:center;}
+.ca04-page .ca04-steps ol{padding:0;margin:0;list-style:none;}
+.ca04-page .ca04-step{padding:6px 8px;min-width:0;}
+.ca04-page .ca04-number{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#2368a8;color:#fff;font-weight:700;margin:0 auto 10px;}
+.ca04-page .ca04-center{text-align:center;max-width:680px;margin:0 auto 18px;}
+.ca04-page .ca04-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+.ca04-page .ca04-plan{display:flex;flex-direction:column;min-width:0;border:1px solid #dce2e6;border-radius:12px;background:#fff;overflow:hidden;}
+.ca04-page .ca04-plan.ca04-annual{border-color:#2368a8;}
+.ca04-page .ca04-band{min-height:30px;padding:6px;text-align:center;font-size:12px;font-weight:700;color:#505963;background:#f6f7f8;}
+.ca04-page .ca04-annual .ca04-band{background:#2368a8;color:#fff;}
+.ca04-page .ca04-plan-body{flex:1;display:flex;flex-direction:column;padding:20px;}
+.ca04-page .ca04-plan h3{text-align:center;}
+.ca04-page .ca04-price-area{text-align:center;min-height:108px;display:flex;flex-direction:column;justify-content:center;gap:4px;}
+.ca04-page .ca04-price{font-size:28px;font-weight:750;color:#101214;line-height:1.2;}
+.ca04-page .ca04-annual .ca04-price{color:#2368a8;}
+.ca04-page .ca04-price-area small{font-size:13px;color:#505963;}
+.ca04-page .ca04-features{list-style:none;border-top:1px solid #e0e4e8;padding:15px 0 8px;margin:0;flex:1;}
+.ca04-page .ca04-features li{position:relative;padding-left:20px;margin:8px 0;font-size:14px;color:#505963;line-height:1.45;}
+.ca04-page .ca04-features li::before{content:'';position:absolute;left:2px;top:4px;width:6px;height:10px;border:solid #2368a8;border-width:0 2px 2px 0;transform:rotate(45deg);}
+.ca04-page .ca04-plan-note{display:grid;place-items:center;min-height:58px;text-align:center;font-size:13px!important;margin:0 0 8px;}
+.ca04-page .ca04-saving{color:#2368a8;font-weight:700;}
+.ca04-page .ca04-trust{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px;}
+.ca04-page .ca04-trust .ca04-icon{margin:0;flex:none;}
+.ca04-page .ca04-trust p{font-size:13px;}
+.ca04-page .ca04-faq{border:1px solid #dce2e6;border-radius:8px;margin:8px 0;background:#fff;}
+.ca04-page .ca04-faq summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;min-height:44px;padding:12px 14px;font-size:14px;font-weight:650;}
+.ca04-page .ca04-faq summary::-webkit-details-marker{display:none;}
+.ca04-page .ca04-faq summary::after{content:'+';color:#2368a8;font-size:19px;font-weight:500;flex:none;}
+.ca04-page .ca04-faq[open] summary::after{content:'−';}
+.ca04-page .ca04-faq p{padding:0 14px 14px;}
+.ca04-page .ca04-final p{max-width:620px;margin:auto;}
+@media(max-width:680px){
+ .ca04-page{padding:24px 0 100px;}
+ .ca04-page .ca04-hero{padding:8px 0 25px;}
+ .ca04-page .ca04-grid,.ca04-page .ca04-plans{grid-template-columns:minmax(0,1fr);gap:12px;}
+ .ca04-page .ca04-actions{flex-direction:column;align-items:stretch;}
+ .ca04-page .ca04-actions .ca04-link{justify-content:center;text-align:center;}
+ .ca04-page .ca04-steps,.ca04-page .ca04-final{padding:18px 14px;}
+ .ca04-page .ca04-section{padding-top:24px;}
+ .ca04-page .ca04-card{padding:16px;}
+ .ca04-page h2{font-size:19px;}
+ .ca04-page .ca04-price-area{min-height:0;padding:8px 0;}
+ .ca04-page .ca04-plan-note{min-height:0;padding:10px 0;}
+}
+</style>
+{% endblock %}
+{% macro icon(tipo) %}
+<span class="ca04-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+{% if tipo == 'eye' %}<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+{% elif tipo == 'settings' %}<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#eff5fa"/><circle cx="15" cy="12" r="2" fill="#eff5fa"/><circle cx="10" cy="18" r="2" fill="#eff5fa"/>
+{% elif tipo == 'handshake' %}<path d="M4 7h4l3 3m9-3h-4l-5 5 2 2 3-2 4 4M4 7l-2 7 3 2 2-2m13-7 2 7-2 2-4 4-7-5-2-1m1 4 2 2m1-2 2 2"/>
+{% elif tipo == 'monitor' %}<rect x="3" y="3" width="18" height="13" rx="2"/><path d="M12 16v5M8 21h8"/>
+{% elif tipo == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{% elif tipo == 'chart' %}<path d="M3 3v18h18M7 17v-4m5 4V9m5 8V5"/>
+{% elif tipo == 'shield' %}<path d="M12 22s8-4 8-12V5l-8-3-8 3v5c0 8 8 12 8 12Z"/><path d="m8 12 3 3 5-6"/>
+{% else %}<path d="M3 21V10l6 3V8l6 4V3h4l2 18H3zM7 17h2m3 0h2m3 0h2"/>{% endif %}
+</svg></span>
+{% endmacro %}
+{% macro acao(classe='', plano=false) %}
+{% if session.get('empresa_id') %}
+<a class="ca04-btn {{ classe }}" data-ca04-cta="painel" href="{{ url_for('painel_malharia') }}">Acessar meu painel</a>
+{% elif session.get('user_id') or session.get('auth_user_id') %}
+<a class="ca04-btn {{ classe }}" data-ca04-cta="conta" href="{{ url_for('painel_malharia') }}">Acessar minha conta</a>
+{% else %}
+<a class="ca04-btn {{ classe }}" data-ca04-cta="cadastro" href="{{ url_for('cadastrar_empresa') }}">{{ 'Começar agora' if plano else 'Cadastrar minha malharia' }}</a>
+{% endif %}
+{% endmacro %}
 {% block conteudo %}
-  <section class="hero">
-    <h1>Seus teares visíveis para quem precisa produzir malhas.</h1>
-    <p>Cadastre sua malharia, apresente as características técnicas dos seus teares e seja encontrado por empresas que procuram fornecedores. O contato e a negociação acontecem diretamente com você.</p>
-    {% if session.get('empresa_id') %}
-      <a class="button" href="{{ url_for('painel_malharia') }}">Acessar meu painel</a>
-    {% elif not (session.get('user_id') or session.get('auth_user_id')) %}
-      <a class="button" href="{{ url_for('cadastrar_empresa') }}">Cadastrar minha malharia</a>
-    {% endif %}
+{# Prices supplied by _precos_portal; parse its existing R$ decimal format only for the savings display. #}
+{% set mensal = preco_mensal|replace('R$','')|trim|replace('.','')|replace(',','.')|float %}
+{% set anual = preco_anual|replace('R$','')|trim|replace('.','')|replace(',','.')|float %}
+{% set economia = (mensal * 12 - anual)|round(2) %}
+{% set mostrar_desconto = desconto_anual and mensal > 0 and anual > 0 and economia > 0 %}
+{% set beneficios = [('eye','Visibilidade comercial','Seja encontrado por empresas que procuram fornecedores de malhas.'),('settings','Precisão técnica','Apresente as características específicas dos seus teares.'),('handshake','Negociação direta','Converse e negocie diretamente com potenciais clientes.'),('monitor','Gestão simplificada','Gerencie seu perfil e seus equipamentos em um único painel.'),('clock','Disponibilidade digital','Seus teares publicados podem ser consultados a qualquer horário.'),('chart','Inteligência comercial','Acompanhe indicadores de visitas ao perfil e contatos recebidos pelo portal.')] %}
+{% set recursos = ['Perfil comercial da malharia','Divulgação dos teares','Painel de gerenciamento','Indicadores de acesso e contato','Central de Atendimento'] %}
+<div class="ca04-page" data-release="CA-04">
+  <section class="ca04-hero" aria-labelledby="ca04-titulo">
+    <p class="ca04-eyebrow">ACHETECE PARA MALHARIAS</p>
+    <h1 id="ca04-titulo">Transforme sua capacidade produtiva em novas oportunidades de negócio.</h1>
+    <p class="ca04-lead">Apresente seus teares a empresas que buscam fornecedores de malhas. Amplie sua visibilidade comercial, divulgue suas características técnicas e possibilite contatos diretamente de potenciais clientes.</p>
+    <div class="ca04-actions">{{ acao() }}</div>
+    {% if not session.get('empresa_id') and not (session.get('user_id') or session.get('auth_user_id')) %}<a class="ca04-link" href="{{ url_for('login') }}">Já possui uma conta? Acesse seu painel.</a>
+    {% elif not session.get('empresa_id') %}<p>Se ainda não possui uma malharia vinculada, <a href="{{ url_for('contato') }}">conte com nossa Central de Atendimento</a> para continuar.</p>{% endif %}
   </section>
-
-  <section aria-labelledby="beneficios">
-    <h2 id="beneficios">O que a sua malharia ganha</h2>
-    <ul class="card-grid">
-      <li class="card">
-        <h3>Visibilidade técnica</h3>
-        <p>Apresente o tipo, a galga, o diâmetro e outros dados dos teares para quem busca uma configuração específica.</p>
-      </li>
-      <li class="card">
-        <h3>Autonomia</h3>
-        <p>Atualize o perfil da malharia e os dados das máquinas pelo seu painel.</p>
-      </li>
-      <li class="card">
-        <h3>Contato direto</h3>
-        <p>Converse com o comprador para confirmar capacidade, prazo e condições de produção.</p>
-      </li>
-    </ul>
+  <section class="ca04-section" aria-labelledby="beneficios">
+    <h2 id="beneficios">Por que divulgar sua malharia no AcheTece?</h2>
+    <div class="ca04-grid">
+    {% for tipo,titulo,descricao in beneficios %}<article class="ca04-card">{{ icon(tipo) }}<h3>{{ titulo }}</h3><p>{{ descricao }}</p></article>{% endfor %}
+    </div>
   </section>
-
-  <section aria-labelledby="etapas">
-    <h2 id="etapas">Do cadastro à publicação</h2>
-    <ol class="steps">
-      <li><strong>Cadastre sua malharia.</strong> Crie sua conta e preencha o perfil da empresa.</li>
-      <li><strong>Ative a assinatura.</strong> Escolha o plano pelo painel, faça o pagamento e aguarde a confirmação.</li>
-      <li><strong>Publique seus teares.</strong> Cadastre as máquinas no painel. Seus teares aparecem na busca enquanto a assinatura estiver ativa.</li>
+  <section class="ca04-steps" aria-labelledby="etapas">
+    <h2 id="etapas">Comece em três etapas</h2>
+    <ol class="ca04-grid">
+      {% for titulo,descricao in [('Cadastre sua malharia','Crie sua conta e complete os dados da empresa.'),('Ative sua assinatura','Escolha o plano e aguarde a confirmação do pagamento.'),('Publique seus teares','Cadastre seus equipamentos. Os teares elegíveis aparecem na busca enquanto a assinatura estiver ativa.')] %}
+      <li class="ca04-step"><span class="ca04-number" aria-hidden="true">{{ loop.index }}</span><h3>{{ titulo }}</h3><p>{{ descricao }}</p></li>{% endfor %}
     </ol>
   </section>
-
-  <section aria-labelledby="planos">
-    <h2 id="planos">Planos de assinatura</h2>
-    <p>Os dois planos incluem os mesmos recursos de perfil e gestão de teares.</p>
-    <div class="card-grid plans">
-      <div class="card">
-        <h3>Mensal</h3>
-        <p class="price">{{ preco_mensal }} <small>por mês</small></p>
-      </div>
-      <div class="card">
-        <h3>Anual</h3>
-        <p class="price">{{ preco_anual }} <small>por 12 meses</small></p>
-        {% if desconto_anual %}
-          <p>Equivale a {{ equivalente_mensal }} por mês. Economia de 15% sobre 12 mensalidades.</p>
-        {% endif %}
-      </div>
+  <section class="ca04-section" aria-labelledby="planos">
+    <h2 id="planos">Escolha seu plano</h2>
+    <p class="ca04-center">Os mesmos recursos. Duas opções de assinatura.</p>
+    <div class="ca04-plans">
+      <article class="ca04-plan" data-ca04-plan="mensal">
+        <div class="ca04-band">PLANO MENSAL</div>
+        <div class="ca04-plan-body"><h3>Plano Mensal</h3><div class="ca04-price-area"><span class="ca04-price">{{ preco_mensal }}</span><small>por mês</small></div>
+        <ul class="ca04-features">{% for recurso in recursos %}<li>{{ recurso }}</li>{% endfor %}</ul>
+        <p class="ca04-plan-note">Pagamento mensal</p>{{ acao('ca04-outline',true) }}</div>
+      </article>
+      <article class="ca04-plan{% if mostrar_desconto %} ca04-annual{% endif %}" data-ca04-plan="anual">
+        <div class="ca04-band">{% if mostrar_desconto %}ECONOMIA DE 15%{% else %}PLANO ANUAL{% endif %}</div>
+        <div class="ca04-plan-body"><h3>Plano Anual</h3><div class="ca04-price-area"><span class="ca04-price">{{ preco_anual }}</span><small>por 12 meses</small>{% if mostrar_desconto %}<small>Equivale a {{ equivalente_mensal }}/mês</small>{% endif %}</div>
+        <ul class="ca04-features">{% for recurso in recursos %}<li>{{ recurso }}</li>{% endfor %}</ul>
+        <p class="ca04-plan-note">{% if mostrar_desconto %}<span class="ca04-saving">Economize R$ {{ ('%.2f'|format(economia))|replace('.',',') }} ao ano</span>{% else %}Vigência de 12 meses{% endif %}</p>{{ acao('',true) }}</div>
+      </article>
     </div>
-    <p>Confira o valor e as condições no Mercado Pago antes de confirmar o pagamento.</p>
+    <p class="ca04-center" style="margin:12px auto 0">A escolha e a contratação do plano são realizadas no painel da malharia.</p>
+    <div class="ca04-trust">{{ icon('shield') }}<div><h3>Pagamento processado pelo Mercado Pago</h3><p>Confira o valor e as condições antes de confirmar sua assinatura.</p></div></div>
   </section>
+  <section class="ca04-section" aria-labelledby="duvidas">
+    <h2 id="duvidas">Perguntas frequentes</h2>
+    {% set perguntas = [('Quem pode cadastrar uma malharia?','Malharias interessadas em divulgar sua estrutura produtiva e apresentar seus teares a potenciais clientes.'),('Quando meus teares aparecem na busca?','Após a ativação da assinatura, desde que os equipamentos e a empresa atendam aos critérios de publicação.'),('O AcheTece participa das negociações?','Não. A negociação de preços, disponibilidade e prazos acontece diretamente entre as empresas.'),('Posso atualizar os dados dos meus teares?','Sim. Você pode gerenciar os dados dos equipamentos pelo Portal da Malharia.')] %}
+    {% for pergunta,resposta in perguntas %}<details class="ca04-faq"><summary>{{ pergunta }}</summary><p>{{ resposta }}</p></details>{% endfor %}
+    <details class="ca04-faq"><summary>Qual é a diferença entre os planos?</summary><p>Os planos oferecem os mesmos recursos, com diferentes períodos de assinatura.{% if mostrar_desconto %} O plano anual oferece economia de 15% em relação a 12 mensalidades.{% endif %}</p></details>
+    <details class="ca04-faq"><summary>Como recebo atendimento?</summary><p>Pela <a href="{{ url_for('contato') }}">Central de Atendimento AcheTece</a>, com chat, Central de Ajuda e envio de mensagens.</p></details>
+  </section>
+  <section class="ca04-final" aria-labelledby="ca04-final-titulo">
+    {{ icon('factory') }}<h2 id="ca04-final-titulo">Sua malharia está preparada para ser encontrada?</h2>
+    <p>Apresente sua capacidade produtiva e amplie suas oportunidades comerciais com o AcheTece.</p>
+    <div class="ca04-actions">{{ acao() }}</div>
+    <a class="ca04-link" href="{{ url_for('contato') }}">Precisa de ajuda? Acesse nossa Central de Atendimento.</a>
+  </section>
+</div>
+{% include '_atendimento_achetece.html' %}
 {% endblock %}
