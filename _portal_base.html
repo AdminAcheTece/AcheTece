@@ -48,9 +48,8 @@
           {{ portal_link('Financeiro', 'financeiro') }}
           <details{% if not em_cadastro and secao == 'suporte' %} open{% endif %}>
             <summary>Suporte</summary>
-            {{ portal_link('Central de Ajuda', 'suporte') }}
-            <a href="mailto:gestao.achetece@gmail.com">E-mail</a>
-            <a href="https://wa.me/5547991120670">WhatsApp</a>
+            <a href="{{ url_for('contato') }}">Central de Atendimento</a>
+            {{ portal_link('Histórico de solicitações', 'suporte') }}
           </details>
           {% endif %}
         </nav>

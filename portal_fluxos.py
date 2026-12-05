@@ -243,7 +243,7 @@ def instalar(app, db, Empresa, empresa_publicavel, identificar, enviar_email, li
             enviado = enviar_email("gestao.achetece@gmail.com", f"AcheTece: solicitação #{item.id}",
                                    f"<p>Solicitação #{item.id}, malharia #{empresa.id}.</p><p>{escape(titulo)}</p><p>{escape(mensagem)}</p>",
                                    f"Malharia #{empresa.id}\n{titulo}\n{mensagem}")
-            flash("Solicitação registrada." if enviado else "Solicitação registrada. Consulte o suporte por e-mail ou WhatsApp para acompanhamento.")
+            flash("Solicitação registrada." if enviado else "Solicitação registrada. Consulte a Central de Atendimento para acompanhamento.")
         else:
             abort(400)
         return redirect(url_for("painel_malharia", secao=secao))

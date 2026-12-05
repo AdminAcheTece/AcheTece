@@ -1,36 +1,97 @@
 {% extends 'institucional_base.html' %}
 {% set titulo_pagina = 'O AcheTece' %}
-
+{% block head %}
+<style>
+html:has(.ca03-page), body:has(.ca03-page) { background:#fff; }
+body:has(.ca03-page) main.site-width { padding:0; }
+.ca03-page { max-width:980px; margin:0 auto; padding:40px 0 100px; color:#101214; font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif; }
+.ca03-page section { margin:0; }
+.ca03-page h1,.ca03-page h2,.ca03-page h3 { line-height:1.3; }
+.ca03-page h1 { font-size:clamp(24px,3.2vw,34px); font-weight:750; margin:12px auto; max-width:740px; letter-spacing:-.025em; }
+.ca03-page h2 { font-size:21px; font-weight:700; margin:0 0 10px; }
+.ca03-page h3 { font-size:16px; font-weight:700; margin:0 0 8px; }
+.ca03-page p { font-size:14px; color:#505963; line-height:1.65; margin:0; }
+.ca03-page .ca03-hero { text-align:center; padding:15px 0 34px; border-bottom:1px solid #e0e4e8; }
+.ca03-page .ca03-eyebrow { font-size:12px; letter-spacing:.10em; font-weight:700; color:#2368a8; }
+.ca03-page .ca03-lead { max-width:680px; margin:auto; }
+.ca03-page .ca03-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:22px; }
+.ca03-page .ca03-btn { display:inline-flex; justify-content:center; align-items:center; min-height:44px; padding:10px 18px; border:1px solid #2368a8; border-radius:7px; background:#2368a8; color:#fff; font:650 14px/1.4 Inter,system-ui,sans-serif; text-decoration:none; text-align:center; }
+.ca03-page .ca03-btn:hover { background:#195385; border-color:#195385; color:#fff; }
+.ca03-page .ca03-btn-outline { color:#2368a8; background:#fff; }
+.ca03-page .ca03-btn-outline:hover { background:#eff5fa; color:#195385; }
+.ca03-page a:focus-visible { outline:3px solid #2368a8; outline-offset:3px; }
+.ca03-page .ca03-purpose { padding:30px 0 24px; text-align:center; }
+.ca03-page .ca03-purpose p { max-width:670px; margin:0 auto 22px; }
+.ca03-page .ca03-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.ca03-page .ca03-card { min-width:0; border:1px solid #dce2e6; border-radius:12px; background:#fff; padding:20px 16px; }
+.ca03-page .ca03-card p { margin:0; }
+.ca03-page .ca03-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:9px; color:#2368a8; background:#eff5fa; margin:0 auto 12px; }
+.ca03-page .ca03-icon svg { width:24px; height:24px; display:block; }
+.ca03-page .ca03-opportunities { padding:24px; background:#f6f7f8; border-radius:12px; }
+.ca03-page .ca03-opportunities > h2 { text-align:center; margin-bottom:18px; }
+.ca03-page .ca03-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.ca03-page .ca03-pair .ca03-icon { margin:0 0 12px; }
+.ca03-page ul { list-style:none; margin:12px 0 0; padding:0; }
+.ca03-page li { position:relative; padding-left:20px; margin:7px 0; font-size:14px; line-height:1.45; color:#505963; }
+.ca03-page li::before { content:''; position:absolute; left:2px; top:5px; width:6px; height:10px; border:solid #2368a8; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.ca03-page .ca03-note { font-size:13px; margin-top:15px; text-align:center; }
+.ca03-page .ca03-support { text-align:center; padding:32px 0 0; scroll-margin-top:80px; }
+.ca03-page .ca03-support p { max-width:620px; margin:auto; }
+.ca03-page .ca03-support .ca03-btn { margin-top:16px; }
+@media(max-width:680px) {
+  .ca03-page { padding:24px 0 100px; }
+  .ca03-page .ca03-hero { padding:8px 0 25px; }
+  .ca03-page .ca03-grid,.ca03-page .ca03-pair { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .ca03-page .ca03-actions { flex-direction:column; }
+  .ca03-page .ca03-opportunities { padding:16px; }
+  .ca03-page .ca03-purpose { padding:24px 0 20px; }
+  .ca03-page .ca03-card { padding:16px; }
+  .ca03-page h2 { font-size:19px; }
+}
+</style>
+{% endblock %}
+{% macro simbolo(tipo) %}
+<span class="ca03-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if tipo == 'busca' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>
+{% elif tipo == 'industria' %}<path d="M3 21V10l6 3V8l6 4V3h4l2 18H3zM7 17h2m3 0h2m3 0h2"/>
+{% elif tipo == 'conexao' %}<path d="M4 7h4l3 3m9-3h-4l-5 5 2 2 3-2 4 4M4 7l-2 7 3 2 2-2m13-7 2 7-2 2-4 4-7-5-2-1m1 4 2 2m1-2 2 2"/>
+{% else %}<path d="M4 13v-2a8 8 0 0 1 16 0v6a4 4 0 0 1-4 4h-4M4 11h3v6H4zm13 0h3v6h-3z"/>{% endif %}
+</svg></span>
+{% endmacro %}
 {% block conteudo %}
-  <section class="hero">
-    <h1>O AcheTece</h1>
-    <p>Uma plataforma de busca que aproxima malharias de empresas interessadas em produzir malhas.</p>
-    <a href="{{ url_for('index') }}" class="button">Buscar teares</a>
-  </section>
-
-  <section aria-labelledby="papel">
-    <h2 id="papel">Nosso papel</h2>
-    <div class="card-grid">
-      <article class="card">
-        <h3>Reunir informações técnicas</h3>
-        <p>As especificações das máquinas costumam estar espalhadas entre fornecedores. Reunimos os dados cadastrados pelas próprias malharias para facilitar a consulta e a comparação.</p>
-      </article>
-      <article class="card">
-        <h3>Dar visibilidade às malharias</h3>
-        <p>Malharias com assinatura ativa podem apresentar seus teares e manter seus dados atualizados no painel.</p>
-      </article>
-      <article class="card">
-        <h3>Facilitar o contato</h3>
-        <p>A consulta é aberta e cada empresa combina diretamente com a malharia a disponibilidade, os prazos e as condições comerciais.</p>
-      </article>
+<div class="ca03-page" data-release="CA-03">
+  <section class="ca03-hero" aria-labelledby="ca03-titulo">
+    <p class="ca03-eyebrow">CONHEÇA O ACHETECE</p>
+    <h1 id="ca03-titulo">Conectamos quem precisa produzir a quem tem capacidade para produzir.</h1>
+    <p class="ca03-lead">Uma plataforma especializada em malharia, desenvolvida para facilitar a busca por teares, ampliar oportunidades comerciais e aproximar empresas da indústria têxtil.</p>
+    <div class="ca03-actions">
+      <a class="ca03-btn" href="{{ url_for('index') }}">Buscar teares</a>
+      <a class="ca03-btn ca03-btn-outline" href="{{ url_for('malharia_info') }}">Divulgar minha malharia</a>
     </div>
   </section>
-
-  <section aria-labelledby="contato">
-    <h2 id="contato">Contato</h2>
-    <address>
-      <a href="mailto:gestao.achetece@gmail.com">gestao.achetece@gmail.com</a>
-      <a href="https://wa.me/5547991120670">WhatsApp (47) 99112-0670</a>
-    </address>
+  <section class="ca03-purpose" aria-labelledby="papel">
+    <h2 id="papel">Nosso propósito</h2>
+    <p>Simplificar a conexão entre empresas que buscam capacidade produtiva e malharias que desejam ampliar suas oportunidades de negócio.</p>
+    <div class="ca03-grid">
+      <article class="ca03-card">{{ simbolo('busca') }}<h3>Precisão na busca</h3><p>Encontre teares a partir de suas características técnicas e necessidades de produção.</p></article>
+      <article class="ca03-card">{{ simbolo('industria') }}<h3>Visibilidade para malharias</h3><p>Apresente sua estrutura produtiva a potenciais clientes.</p></article>
+      <article class="ca03-card">{{ simbolo('conexao') }}<h3>Conexões comerciais</h3><p>Negocie diretamente com as malharias, sem intermediação comercial do AcheTece.</p></article>
+    </div>
   </section>
+  <section class="ca03-opportunities" aria-labelledby="ca03-oportunidades">
+    <h2 id="ca03-oportunidades">Uma plataforma. Duas grandes oportunidades.</h2>
+    <div class="ca03-pair">
+      <article class="ca03-card">{{ simbolo('busca') }}<h3>Para quem busca produzir</h3><ul><li>Agilidade na busca por teares</li><li>Consulta de características técnicas</li><li>Contato direto com malharias</li><li>Novas alternativas de fornecedores</li></ul></article>
+      <article class="ca03-card">{{ simbolo('industria') }}<h3>Para as malharias</h3><ul><li>Maior visibilidade comercial</li><li>Divulgação da estrutura produtiva</li><li>Gestão dos teares cadastrados</li><li>Novas oportunidades de negócios</li></ul></article>
+    </div>
+    <p class="ca03-note">As informações técnicas são cadastradas pelas próprias malharias. A visibilidade dos teares depende de assinatura ativa; disponibilidade, prazos e condições comerciais são negociados diretamente entre as empresas.</p>
+  </section>
+  <section class="ca03-support" aria-labelledby="contato">
+    {{ simbolo('suporte') }}
+    <h2 id="contato">Estamos aqui para ajudar.</h2>
+    <p>Conte com nossa Central de Atendimento para esclarecer dúvidas e receber orientações sobre a plataforma.</p>
+    <a class="ca03-btn" href="{{ url_for('contato') }}">Acessar Central de Atendimento</a>
+  </section>
+</div>
+{% include '_atendimento_achetece.html' %}
 {% endblock %}

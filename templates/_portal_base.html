@@ -59,9 +59,8 @@
           </details>
           <details>
             <summary>{{ icone('suporte') }} Suporte</summary>
-            {{ portal_link('Central de Ajuda', 'suporte', 'mensagem') }}
-            <a href="{{ url_for('contato') }}#mensagem">{{ icone('email') }} E-mail</a>
-            <a href="https://wa.me/5547991120670">{{ icone('whatsapp') }} WhatsApp</a>
+            <a href="{{ url_for('contato') }}">{{ icone('suporte') }} Central de Atendimento</a>
+            {{ portal_link('Histórico de solicitações', 'suporte', 'mensagem') }}
           </details>
           {% endif %}
         </nav>
