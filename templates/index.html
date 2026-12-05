@@ -16,15 +16,16 @@
   </select>
 {% endmacro %}
 {% block conteudo %}
+<div class="ca05-search" data-release="CA-05">
 <section class="search-intro" aria-labelledby="page-title">
   <h1 id="page-title">Encontre a <strong>malharia certa</strong> para sua produção.</h1>
-  <p>Pesquise teares por tipo, galga, diâmetro e localização. Encontre fornecedores e fale diretamente com a malharia.</p>
+  <p>Busque teares por suas características técnicas e fale diretamente com as malharias.</p>
 </section>
 
 <form method="get" action="{{ url_for('index') }}#resultados" class="card search-form" id="filtros">
   <input type="hidden" name="buscar" value="1">
   <input type="hidden" name="pp" value="{{ por_pagina }}">
-  <p class="search-note">Busca gratuita, sem necessidade de cadastro.</p>
+  <div class="ca05-filter-title"><h2>Buscar teares</h2><p class="search-note">Busca gratuita, sem necessidade de cadastro.</p></div>
   <div class="search-fields search-main-fields">
     <label for="tipo">Tipo de tear {{ opcoes('tipo', tipos) }}</label>
     <label for="galga">Galga / Finura {{ opcoes('galga', galgas, 'E') }}</label>
@@ -76,9 +77,13 @@
   <script type="application/json" id="cidades-por-uf">{{ cidades|tojson }}</script>
 </form>
 
+<aside class="ca05-promo" aria-labelledby="divulgar">
+  <div><h2 id="divulgar">Possui uma malharia?</h2><p>Seus teares também podem ser encontrados aqui.</p></div>
+  <a class="ca05-outline" href="{{ url_for('malharia_info') }}">Divulgar minha malharia</a>
+</aside>
 <section class="search-results" id="resultados" aria-labelledby="results-title">
   <header class="results-heading">
-    <h2 id="results-title">{{ 'Teares encontrados' if filtrada else 'Teares encontrados' }}</h2>
+    <h2 id="results-title">Teares encontrados</h2>
     <p>{{ total }} {{ 'tear' if total == 1 else 'teares' }} em {{ malharias }} {{ 'malharia' if malharias == 1 else 'malharias' }}</p>
   </header>
   {% if filtrada %}
@@ -94,41 +99,33 @@
     </ul>
   {% endif %}
   {% if not resultados %}
-    <p class="card">{{ 'Nenhum tear encontrado com esses critérios. Experimente alterar a galga, ampliar a localização ou remover algum filtro.' if filtrada else 'Ainda não há teares publicados para consulta.' }}</p>
+    <div class="ca05-empty"><h3>{{ 'Nenhum tear encontrado' if filtrada else 'Ainda não há teares publicados' }}</h3><p>{{ 'Experimente alterar a galga, ampliar a localização ou remover algum filtro.' if filtrada else 'Sua malharia pode fazer parte desta rede de fornecedores.' }}</p><a class="ca05-outline" href="{{ url_for('index') if filtrada else url_for('malharia_info') }}">{{ 'Limpar filtros' if filtrada else 'Conhecer os planos' }}</a></div>
   {% else %}
     <p class="search-note">Exibindo {{ inicio + 1 }}–{{ inicio + resultados|length }} de {{ total }} {{ 'tear' if total == 1 else 'teares' }}.</p>
-    <ul class="card-grid tear-results">
+    <div class="ca05-list" aria-label="Resultados da busca">
+      <div class="ca05-list-head" aria-hidden="true"><span>Tear / Malharia</span><span>Tipo</span><span>Galga</span><span>Diâmetro</span><span>Alim.</span><span>Elastano</span><span>Contato</span></div>
+      <ul class="ca05-results" aria-label="Teares encontrados">
       {% for tear in resultados %}
         {% set empresa = tear.empresa %}
         {% set destino = url_for('portal_identificar_visitante', empresa_id=empresa.id, pagina=pagina, pp=por_pagina, **filtros) %}
-        <li class="card">
-          <h3><a data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">{{ empresa.apelido or empresa.nome }}</a></h3>
-          <p class="search-note">{{ [empresa.cidade, empresa.estado]|select|join(' / ') }}</p>
-          <p class="search-note"><strong>{{ tear.codigo_achetece }}</strong> · {{ empresa.codigo_achetece }}</p>
-          <dl>
-            <div><dt>Tipo</dt><dd>{{ tear.tipo }}</dd></div>
-            <div><dt>Galga / Finura</dt><dd>E{{ tear.finura }}</dd></div>
-            <div><dt>Diâmetro</dt><dd>{{ tear.diametro }}″</dd></div>
-            <div><dt>Alimentadores</dt><dd>{{ tear.alimentadores }}</dd></div>
-            <div><dt>Elastano</dt><dd>{{ tear.elastano or '—' }}</dd></div>
-          </dl>
-          {% if tear.pistas_cilindro is not none or tear.pistas_disco is not none %}
-            <details><summary>Dados complementares</summary>
-              <dl>
-              {% if tear.pistas_cilindro is not none %}<div><dt>Pistas do cilindro</dt><dd>{{ tear.pistas_cilindro }}</dd></div>{% endif %}
-              {% if tear.pistas_disco is not none %}<div><dt>Pistas do disco</dt><dd>{{ tear.pistas_disco }}</dd></div>{% endif %}
-              </dl>
-            </details>
-          {% endif %}
-          <div class="search-actions result-actions">
-            <a data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">Ver malharia</a>
-            {% if tem_whatsapp(empresa) %}
-              <a data-identificar="{{ empresa.apelido or empresa.nome }}" class="contact-link" href="{{ url_for('portal_identificar_visitante', empresa_id=empresa.id, acao='whatsapp') }}">WhatsApp</a>
-            {% endif %}
+        <li class="ca05-tear">
+          <div class="ca05-tear-row">
+            <div class="ca05-company"><strong class="ca05-code">{{ tear.codigo_achetece }}</strong><a data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">{{ empresa.apelido or empresa.nome }}</a><span>{{ [empresa.cidade, empresa.estado]|select|join(' / ') }}</span></div>
+            <div class="ca05-spec"><span class="ca05-mobile-label">Tipo</span><strong>{{ tear.tipo }}</strong></div>
+            <div class="ca05-spec"><span class="ca05-mobile-label">Galga</span><strong>E{{ tear.finura }}</strong></div>
+            <div class="ca05-spec"><span class="ca05-mobile-label">Diâmetro</span><strong>{{ tear.diametro }}″</strong></div>
+            <div class="ca05-spec"><span class="ca05-mobile-label">Alim.</span><strong>{{ tear.alimentadores }}</strong></div>
+            <div class="ca05-spec"><span class="ca05-mobile-label">Elastano</span><strong>{{ tear.elastano or '—' }}</strong></div>
+            <div class="ca05-row-actions">
+              {% if tem_whatsapp(empresa) %}<a class="ca05-whatsapp" href="{{ url_for('tear_whatsapp', empresa_id=empresa.id, tear_id=tear.id) }}" aria-label="WhatsApp do tear {{ tear.codigo_achetece }}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H8l-5 2v-6a8 8 0 1 1 17-4z"/><path d="M9 8c-2 1 0 5 3 7 2 1 4 0 4-1l-2-2-1 1-3-3 1-1z"/></svg>WhatsApp</a>{% else %}<span class="ca05-unavailable">WhatsApp indisponível</span>{% endif %}
+              <a class="ca05-profile" data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">Ver malharia</a>
+            </div>
           </div>
+          <details class="ca05-tear-details"><summary>Detalhes do tear</summary><dl><div><dt>Código da malharia</dt><dd>{{ empresa.codigo_achetece }}</dd></div><div><dt>Pistas do cilindro</dt><dd>{{ tear.pistas_cilindro if tear.pistas_cilindro is not none else 'Não informado' }}</dd></div><div><dt>Pistas do disco</dt><dd>{{ tear.pistas_disco if tear.pistas_disco is not none else 'Não informado' }}</dd></div></dl></details>
         </li>
       {% endfor %}
-    </ul>
+      </ul>
+    </div>
     <nav class="search-actions" aria-label="Paginação e exportação">
       {% if pagina > 1 %}
         <a href="{{ url_for('index', pagina=pagina-1, pp=por_pagina, **filtros) }}#resultados" rel="prev">Anterior</a>
@@ -155,10 +152,7 @@
 <script defer src="{{ url_for('static', filename='consulta_cep.js') }}"></script>
 {% endif %}
 
-<aside class="card search-promo" aria-labelledby="divulgar">
-  <div><h2 id="divulgar">Sua malharia também pode ser encontrada aqui.</h2>
-  <p>Cadastre seus teares e apresente sua estrutura produtiva a empresas que procuram fornecedores.</p></div>
-  <a class="button" href="{{ url_for('malharia_info') }}">Divulgar minha malharia</a>
-</aside>
+<aside class="ca05-support" aria-label="Atendimento"><div><h2>Precisa de ajuda?</h2><p>Conte com nossa Central de Atendimento.</p></div><a class="ca05-outline" href="{{ url_for('contato') }}">Central de Atendimento</a></aside>
+</div>
 {% include '_atendimento_achetece.html' %}
 {% endblock %}

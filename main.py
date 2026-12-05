@@ -5016,6 +5016,35 @@ def empresa_whatsapp(empresa_id):
     return resposta
 
 
+@app.get("/empresa/<int:empresa_id>/tear/<int:tear_id>/whatsapp")
+def tear_whatsapp(empresa_id, tear_id):
+    """CA-05: public equipment contact; no visitor form or automatic message sending."""
+    from urllib.parse import urlencode
+    _limitar_consulta_publica(20)
+    tear = _teares_publicados().filter(Tear.id == tear_id, Tear.empresa_id == empresa_id).first_or_404()
+    empresa = tear.empresa
+    numero = _numero_comercial(empresa)
+    if numero is None:
+        abort(404)
+    def informado(valor):
+        return "Não informado" if valor is None or valor == "" else str(valor)
+    mensagem = "\n".join([
+        "Olá! Encontrei sua malharia no AcheTece e gostaria de consultar a disponibilidade para produção no seguinte tear:",
+        "", f"Malharia: {empresa.apelido or empresa.nome}",
+        f"Código da malharia: {empresa.codigo_achetece}", f"Código do tear: {tear.codigo_achetece}",
+        f"Tipo: {informado(tear.tipo)}", f"Galga: E{tear.finura}", f"Diâmetro: {tear.diametro}″",
+        f"Alimentadores: {informado(tear.alimentadores)}", f"Elastano: {informado(tear.elastano)}",
+        f"Pistas do cilindro: {informado(tear.pistas_cilindro)}", f"Pistas do disco: {informado(tear.pistas_disco)}",
+        "", "Poderiam me informar a disponibilidade e as condições comerciais?", "", "Referência: www.achetece.com.br",
+    ])
+    track_event("CONTACT_CLICK_WHATSAPP", company_id=empresa.id, tear_id=tear.id)
+    resposta = redirect(f"https://wa.me/{numero}?{urlencode({'text': mensagem})}")
+    resposta.headers["Cache-Control"] = "no-store"
+    resposta.headers["Referrer-Policy"] = "no-referrer"
+    return resposta
+
+
+
 # (opcional) compatibilidade com URLs antigas /empresas/<id>
 @app.get("/empresas/<int:empresa_id>")
 def empresas_redirect(empresa_id):

@@ -1,3 +1,18 @@
+{% if request.endpoint in ('index', 'buscar_teares', 'malharia_info', 'quem_somos', 'view_quem_somos', 'quem_somos_html', 'contato', 'fale_conosco', 'termos', 'empresa_perfil', 'portal_identificar_visitante', 'login', 'login_method', 'login_code', 'post_login_code', 'post_login_code_accent', 'validate_login_code', 'view_login_password', 'post_login_password', 'cadastro_get', 'cadastro_post', 'cadastrar_empresa', 'criar_conta_cliente', 'esqueci_senha', 'redefinir_senha', 'planos', 'pagamento_aprovado', 'pagamento_sucesso', 'pagamento_erro', 'pagamento_pendente', 'portal_equipe_login', 'portal_equipe_convite') %}
+{% macro ca05_nav(mobile=false) %}
+  <a href="{{ url_for('index') }}"{% if request.endpoint in ('index','buscar_teares') %} aria-current="page"{% endif %}>Buscar teares</a>
+  <a href="{{ url_for('malharia_info') }}"{% if request.endpoint == 'malharia_info' %} aria-current="page"{% endif %}>Para malharias</a>
+  {% if mobile %}<a href="{{ url_for('quem_somos') }}"{% if request.endpoint in ('quem_somos','view_quem_somos') %} aria-current="page"{% endif %}>O AcheTece</a><a href="{{ url_for('contato') }}"{% if request.endpoint in ('contato','fale_conosco') %} aria-current="page"{% endif %}>Central de Atendimento</a>{% endif %}
+{% endmacro %}
+<header class="achetece-site-header ca05-header">
+  <div class="achetece-site-row">
+    <a class="achetece-site-brand" href="{{ url_for('index') }}" aria-label="AcheTece, página inicial">{% include '_marca_cabecalho.html' %}</a>
+    <nav class="achetece-desktop-nav" aria-label="Navegação principal">{{ ca05_nav() }}</nav>
+    <details class="achetece-mobile-menu"><summary aria-label="Menu de navegação"><span aria-hidden="true"></span></summary><nav aria-label="Navegação principal">{{ ca05_nav(true) }}</nav></details>
+    <a class="achetece-area-link" href="{{ url_for('painel_malharia' if session.get('empresa_id') else 'login') }}">{% if session.get('empresa_id') %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="3" y="14" width="8" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Meu painel{% else %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Área da Malharia{% endif %}</a>
+  </div>
+</header>
+{% else %}
 {% macro links() %}
   <a href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} aria-current="page"{% endif %}>Buscar teares</a>
   <a href="{{ url_for('malharia_info') }}"{% if request.endpoint == 'malharia_info' %} aria-current="page"{% endif %}>Como funciona</a>
@@ -15,3 +30,5 @@
     <a class="achetece-area-link" href="{{ url_for('painel_malharia' if session.get('empresa_id') else 'login') }}">Área da Malharia</a>
   </div>
 </header>
+
+{% endif %}

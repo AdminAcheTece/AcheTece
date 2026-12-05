@@ -169,3 +169,26 @@ body.achetece-site.header-v1 .navbar {
 .visitante-largo { grid-column:1/-1; }
 .visitante-consentimento {display:block;font-size:.78rem;margin:14px 0;}
 .visitante-dialog footer { justify-content:flex-end; }
+
+/* CA-05: public header only. Legacy/admin/portal header unaffected. */
+.ca05-header .achetece-site-row {height:64px;gap:20px;}
+.ca05-header .achetece-desktop-nav {gap:24px;}
+.ca05-header .achetece-desktop-nav a {position:relative;font-size:14px;min-height:44px;font-weight:500;white-space:nowrap;}
+.ca05-header .achetece-desktop-nav a[aria-current] {text-decoration:none;}
+.ca05-header .achetece-desktop-nav a[aria-current]::after {content:'';position:absolute;inset:auto 0 3px;height:3px;background:#2368a8;border-radius:2px;}
+.ca05-header .achetece-area-link {background:#2368a8;color:#fff;font-size:13px;min-height:44px;gap:7px;padding:0 14px;border-radius:7px;white-space:nowrap;}
+.ca05-header .achetece-area-link:hover {background:#195385;text-decoration:none;}
+@media(max-width:600px){
+  .ca05-header .achetece-site-row {gap:6px;width:calc(100% - 20px);}
+  .ca05-header .achetece-site-brand {min-width:0;min-height:44px;}
+  .ca05-header .achetece-area-link {font-size:11px;min-height:44px;padding:0 9px;gap:4px;}
+  .ca05-header .achetece-area-link svg {display:none;}
+  .ca05-header .achetece-mobile-menu summary {width:44px;height:44px;}
+  .ca05-header .achetece-mobile-menu summary span {width:18px;box-shadow:0 -5px #fff,0 5px #fff;}
+  .ca05-header .achetece-mobile-menu[open] summary span {transform:rotate(45deg);box-shadow:none;}
+  .ca05-header .achetece-mobile-menu[open] summary span::after {content:'';display:block;width:18px;height:2px;background:#fff;transform:rotate(90deg);}
+  .ca05-header .achetece-mobile-menu nav {padding:8px 14px;border-radius:0 0 8px 8px;}
+  .ca05-header .achetece-mobile-menu nav a {font-size:14px;min-height:44px;}
+  .ca05-header .achetece-mobile-menu nav a[aria-current] {text-decoration:none;border-left:3px solid #2368a8;padding-left:8px;}
+}
+@media(max-width:340px){.ca05-header .achetece-site-row {gap:3px;width:calc(100% - 14px);}.ca05-header .achetece-area-link {padding:0 7px;font-size:10.5px;}}
