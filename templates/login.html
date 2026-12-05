@@ -1,5 +1,35 @@
 {% extends "institucional_base.html" %}
 {% set titulo_pagina = 'Área da Malharia' %}
+{% block head %}
+<style id="ca06-login-style">
+/* CA-06: presentation only. Retain the existing grid, breakpoints and form. */
+.malharia-access .access-benefits h2 { color:#101214; font-weight:720; letter-spacing:-.025em; line-height:1.24; }
+.malharia-access .access-benefits p,
+.malharia-access .access-benefits li { color:#505963; font-size:.9375rem; line-height:1.65; }
+.malharia-access .access-benefits li::marker { color:#2368a8; }
+.malharia-access .access-form h1 { color:#101214; font-size:clamp(1.65rem,3vw,1.95rem); font-weight:720; letter-spacing:-.02em; }
+.malharia-access .access-form { border-color:#dce2e6; }
+.malharia-access .access-form label,
+.malharia-access .access-register p { font-size:.9375rem; }
+.malharia-access .access-form input[type="email"] { font-size:1rem; border-radius:7px; }
+.malharia-access .access-form .button,
+.malharia-access .access-google,
+.malharia-access .access-secondary { min-height:44px; border-radius:7px; font-size:.9375rem; font-weight:600; }
+.malharia-access .access-google,
+.malharia-access .access-secondary { color:#2368a8; border-color:#a6b5c3; }
+.malharia-access .access-google img { flex:none; display:block; object-fit:contain; }
+.malharia-access .access-google:hover,
+.malharia-access .access-secondary:hover { background:#f1f6fa; color:#195385; }
+.malharia-access .access-help { font-size:.875rem; }
+.malharia-access .access-help a,
+.malharia-access .access-legal a { color:#2368a8; text-underline-offset:.18em; }
+.malharia-access .access-help a:hover,
+.malharia-access .access-legal a:hover { color:#195385; }
+@media (min-width:50rem) {
+  .malharia-access .access-benefits h2 { font-size:clamp(1.8rem,3.2vw,2.45rem); }
+}
+</style>
+{% endblock %}
 {% block conteudo %}
 <div class="malharia-access">
   <section class="card access-form" aria-labelledby="acesso-titulo">
@@ -35,12 +65,12 @@
     <p class="access-legal">Ao continuar, você concorda com os <a href="{{ url_for('termos') }}">termos de uso e a política de privacidade</a>.</p>
   </section>
   <section class="access-benefits" aria-labelledby="beneficios-titulo">
-    <h2 id="beneficios-titulo">Seus teares visíveis para quem procura produzir malhas.</h2>
-    <p>Apresente sua estrutura produtiva em uma plataforma especializada e amplie suas possibilidades de conexão comercial.</p>
+    <h2 id="beneficios-titulo">Dê visibilidade à sua malharia para quem busca produzir malhas.</h2>
+    <p>Apresente sua estrutura produtiva em uma plataforma especializada e amplie suas oportunidades de conexão comercial.</p>
     <ul>
       <li>Divulgue as características técnicas dos seus teares.</li>
-      <li>Seja encontrado em pesquisas especializadas.</li>
-      <li>Receba contatos diretamente na malharia.</li>
+      <li>Seja encontrado em buscas especializadas.</li>
+      <li>Receba contatos diretamente na sua malharia.</li>
       <li>Gerencie seus equipamentos em um único painel.</li>
     </ul>
   </section>
