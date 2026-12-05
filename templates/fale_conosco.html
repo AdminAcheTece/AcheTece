@@ -1,306 +1,88 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-  <meta charset="UTF-8">
-  <title>Fale Conosco - AcheTece</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon_final.ico') }}">
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon_final.png') }}">
-
-  <!-- CSS principal -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap" rel="stylesheet">
-
-  <!-- CSS SOMENTE do conteúdo desta página (SEM HEADER AQUI) -->
-  <style>
-    :root{
-      /* Paleta oliva (padrão novo) */
-      --olive:#101214;
-      --olive-600:#202528;
-      --olive-dark:#101214;
-      --olive-50:#F5F6F6;
-      --olive-100:#EDF0F0;
-      --line-olive:#E1E5E7;
-
-      --bg-150:#F5F6F6;  /* miolo cinza igual index */
-      --site-bg: var(--bg-150);
-
-      /* Compatibilidade */
-      --roxo:var(--olive);
-      --roxo-hover:var(--olive-600);
-
-      /* Hover neon */
-      --lime:#A8E63D;
-      --lime-700:#95D32B;
-
-      --cinza-900:#111827;
-      --maxw:1280px;
-
-      /* Sucesso */
-      --verde-ok-bg:#EAF9F0;
-      --verde-ok-bd:#B9E8CC;
-      --verde-ok-tx:#0F5132;
-    }
-
-    html, body { max-width:100%; overflow-x:hidden; }
-    *, *::before, *::after { box-sizing:border-box; }
-
-    body{
-      background:#fff;
-      color:var(--cinza-900);
-      margin:0;
-      font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
-    }
-
-    /* Miolo cinza + container central (igual index/quem_somos) */
-    .faixa-cinza{ background: var(--site-bg); padding:16px 0 48px; }
-    .page-outer{ max-width:var(--maxw); margin:0 auto; padding:0 16px; }
-
-    /* ========= CONTEÚDO ========= */
-    .page-wrap{ max-width: 980px; margin: 10px auto 0; }
-
-    .titulo{
-      margin: 8px 0 2px 0;
-      font-size: 28px;
-      font-weight: 800;
-      letter-spacing:-0.02em;
-      text-align:center;
-    }
-    .sub{
-      margin: 0 auto 18px;
-      color: #555;
-      text-align:center;
-      max-width: 720px;
-      line-height: 1.45;
-    }
-
-    .box-form{
-      background:#fff;
-      border:1px solid #eee;
-      border-radius:12px;
-      padding:16px;
-    }
-    .box-form h3{
-      margin: 0 0 10px 0;
-      font-size: 18px;
-      font-weight: 800;
-    }
-
-    /* Formulário */
-    form.contato label{ display:block; font-weight:800; margin:12px 0 6px; color:#2a233a; }
-    form.contato input, form.contato textarea{
-      width:100%; padding:12px; border:1px solid #ddd; border-radius:10px;
-      font-family: inherit; font-size: 15px; background:#fff; color:#111;
-      transition:border-color .15s ease, box-shadow .15s ease;
-    }
-    form.contato input:focus, form.contato textarea:focus{
-      outline:none; border-color:var(--olive);
-      box-shadow:0 0 0 3px rgba(123,116,36,.15);
-    }
-    form.contato textarea{ min-height:140px; resize: vertical; }
-
-    .acoes{ margin-top:16px; display:flex; gap:10px; }
-
-    /* Botão ENVIAR — preto + lime (inverte no hover) */
-    .btn-enviar{
-      background:#000; color:var(--lime);
-      border:1px solid #000;
-      border-radius:9999px;
-      padding:12px 22px; font-weight:900; cursor:pointer; line-height:1; display:inline-block;
-      transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
-    }
-    .btn-enviar:hover{
-      background:var(--lime); color:#000; border-color:var(--lime);
-      box-shadow:0 0 0 3px rgba(182,243,77,.25);
-      transform:translateY(-1px);
-    }
-    .btn-enviar:active{ background:var(--lime-700); color:#000; transform:translateY(0); }
-
-    /* Mensagens */
-    .msg-erro{
-      margin:12px 0 0; padding:10px 12px; border-radius:10px;
-      background:#ffe8e8; border:1px solid #ffc7c7; color:#8a1f1f; font-size:14px;
-    }
-    .msg-ok{
-      margin:12px 0 0; padding:10px 12px; border-radius:10px;
-      background:var(--verde-ok-bg); border:1px solid var(--verde-ok-bd); color:var(--verde-ok-tx); font-size:14px;
-    }
-
-    /* ========= CTA & RODAPÉ (igual padrão) ========= */
-    .cta-bar{
-      background:#000; color:#fff; padding:20px 16px;
-      display:flex; align-items:center; gap:16px; flex-wrap:wrap;
-      border-top:1px solid rgba(255,255,255,0.06); margin-top:0; justify-content:flex-start;
-    }
-    .cta-text h3{ margin:0 0 4px 0; font-size:18px; font-weight:800; line-height:1.2; }
-    .cta-text p{ margin:0; font-size:15px; opacity:.9; }
-
-    .cta-btn{
-      display:inline-block; text-decoration:none; font-weight:900;
-      padding:10px 22px; border-radius:9999px;
-      background:#000; color:var(--lime); border:1px solid #000;
-      transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
-    }
-    .cta-btn:hover{
-      background:var(--lime); color:#000; border-color:var(--lime);
-      box-shadow:0 0 0 3px rgba(182,243,77,.22);
-      transform:translateY(-1px);
-    }
-    .cta-btn:active{ background:var(--lime-700); color:#000; transform:translateY(0); }
-
-    .site-footer{
-      background:#fff;color:#101214;border-top:1px solid #eee;padding:18px 16px 28px;
-    }
-    .footer-inner{
-      max-width:var(--maxw);margin:0 auto;display:grid;grid-template-columns:auto 1fr;gap:20px 28px;align-items:start;
-    }
-    .footer-brand img{ height:44px;width:auto;display:block; }
-    .footer-cols{ display:grid;grid-template-columns: repeat(2, minmax(180px, 240px));gap:12px 28px; }
-    .footer-col h4{ margin:0 0 8px 0;font-size:14px;font-weight:800;color:#101214; }
-    .footer-col ul{ list-style:none;margin:0;padding:0; }
-    .footer-col li+li{ margin-top:6px; }
-    .footer-col a{ color:#101214;text-decoration:none;font-size:14px; }
-    .footer-col a:hover{ text-decoration:underline; }
-
-    @media (max-width: 900px){
-      .footer-inner{ grid-template-columns:1fr; }
-      .footer-cols{ grid-template-columns:1fr; }
-      .titulo{ font-size:24px; }
-    }
-
-    /* Mantém claro mesmo em dark mode do SO */
-    @media (prefers-color-scheme: dark){
-      html, body{ background:#fff !important; color: var(--cinza-900); }
-    }
-
-    /* ✅ CTA "Cadastrar" igual ao botão "Conta Malharia" (pill branco + hover lime) */
-    .cta-bar .cta-btn{
-      display:inline-flex !important;
-      align-items:center !important;
-      justify-content:center !important;
-
-      height:44px !important;
-      padding:0 22px !important;
-      border-radius:9999px !important;
-
-      font-weight:800 !important;
-      text-decoration:none !important;
-      white-space:nowrap !important;
-
-      background:#fff !important;
-      color:#000 !important;
-
-      border:0 !important;
-      box-shadow:none !important;
-      line-height:1 !important;
-
-      cursor:pointer;
-      transition: background-color .15s ease, color .15s ease, transform .15s ease;
-    }
-
-    .cta-bar .cta-btn:hover{
-      background:var(--lime) !important;
-      color:#111 !important;
-      transform:translateY(-1px);
-    }
-
-    .cta-bar .cta-btn:active{
-      background:var(--lime-700) !important;
-      color:#111 !important;
-      transform:translateY(0);
-    }
-
-    .cta-bar .cta-btn:focus-visible{
-      outline:2px solid var(--lime);
-      outline-offset:2px;
-    }
-
-  </style>
-
-  <!-- ✅ Header padrão (SEMPRE o último do head) -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='header.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='achetece_identidade.css') }}">
-</head>
-
-<body class="achetece-site header-v1">
-  {% include '_cabecalho_site.html' %}
-
-  <!-- ===== HEADER PADRÃO (igual index/quem_somos) ===== -->
-
-
-  <!-- ===== MENU MOBILE (SÓ NO MOBILE) ===== -->
-
-
-
-
-  <!-- ===== CONTEÚDO (miolo cinza) ===== -->
-  <div class="faixa-cinza">
-    <div class="page-outer">
-
-      <div class="page-wrap">
-        <h1 class="titulo">Fale Conosco</h1>
-        <p class="sub">Envie uma mensagem. Preencha o formulário abaixo.</p>
-
-        <section class="box-form">
-          <h3>Envie sua mensagem</h3>
-
-          {% if enviado %}
-            <div class="msg-ok" role="status">Mensagem enviada com sucesso! Obrigado pelo contato.</div>
-          {% elif erro %}
-            <div class="msg-erro">Não foi possível enviar sua mensagem: {{ erro }}</div>
-          {% endif %}
-
-          <form class="contato" method="post" action="{{ url_for('contato') }}">
-            <label for="nome">Nome</label>
-            <input id="nome" name="nome" type="text" required>
-
-            <label for="email">E-mail</label>
-            <input id="email" name="email" type="email" required>
-
-            <label for="mensagem">Mensagem</label>
-            <textarea id="mensagem" name="mensagem" required></textarea>
-
-            <div class="acoes">
-              <button type="submit" class="btn-enviar">Enviar</button>
-            </div>
-          </form>
-        </section>
-      </div>
-
-    </div>
+{% extends 'institucional_base.html' %}
+{% set titulo_pagina = 'Central de Atendimento' %}
+{% block head %}
+<style>
+html:has(.ca02-page), body:has(.ca02-page) { background:#fff; }
+body:has(.ca02-page) main.site-width { padding:0; }
+.ca02-page { max-width:980px; margin:0 auto; padding:42px 0 88px; color:#101214; font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif; }
+.ca02-page .ca02-intro { text-align:center; margin:0 auto 30px; max-width:680px; }
+.ca02-page h1 { font-size:26px; line-height:1.25; font-weight:750; margin:0 0 10px; }
+.ca02-page .ca02-sub { font-size:18px; font-weight:650; color:#2368a8; margin:0 0 8px; }
+.ca02-page p { font-size:14px; line-height:1.55; color:#505963; margin:0; }
+.ca02-page .ca02-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:0; }
+.ca02-page .ca02-card { display:flex; flex-direction:column; align-items:center; text-align:center; min-width:0; padding:22px 18px 18px; border:1px solid #dce2e6; border-radius:12px; background:#fff; scroll-margin-top:80px; }
+.ca02-page .ca02-icon { display:grid; place-items:center; width:48px; height:48px; margin-bottom:14px; border-radius:10px; color:#2368a8; background:#eff5fa; }
+.ca02-page svg { display:block; flex:none; }
+.ca02-page h2 { font-size:16px; font-weight:700; line-height:1.3; margin:0 0 8px; }
+.ca02-page .ca02-card p { margin:0 0 18px; flex:1; }
+.ca02-page .ca02-action { display:flex; align-items:center; justify-content:center; width:100%; min-height:44px; padding:9px 12px; border:1px solid #2368a8; border-radius:7px; color:#fff; background:#2368a8; font:650 14px/1.35 Inter,system-ui,sans-serif; text-decoration:none; text-align:center; }
+.ca02-page .ca02-action:hover { background:#195385; border-color:#195385; color:#fff; }
+.ca02-page .ca02-email { margin-top:9px; font-size:12px; color:#2368a8; text-underline-offset:3px; }
+.ca02-page .ca02-card .ca02-spacer { min-height:27px; }
+.ca02-page .ca02-hours { margin:24px 0 0; padding:20px 16px; background:#f6f7f8; border-radius:10px; text-align:center; }
+.ca02-page .ca02-hours svg { margin:0 auto 8px; color:#2368a8; }
+.ca02-page .ca02-hours h2 { font-size:15px; margin-bottom:6px; }
+.ca02-page .ca02-hours .ca02-note { font-size:13px; margin-top:8px; }
+.ca02-page .ca02-privacy { text-align:center; margin-top:18px; font-size:12px; line-height:1.6; color:#505963; }
+.ca02-page .ca02-privacy a { color:#2368a8; }
+.ca02-page a:focus-visible { outline:3px solid #2368a8; outline-offset:3px; }
+.ca02-page .ca02-feedback { padding:12px; border:1px solid #dce2e6; border-radius:8px; margin:0 0 20px; font-size:14px; }
+.ca02-page .ca02-feedback-ok { color:#14532d; background:#eef8f0; }
+.ca02-page .ca02-feedback-error { color:#842323; background:#fff2f2; }
+@media(max-width:680px) {
+  .ca02-page { padding:26px 0 100px; }
+  .ca02-page h1 { font-size:23px; }
+  .ca02-page .ca02-sub { font-size:16px; }
+  .ca02-page .ca02-intro { margin-bottom:22px; }
+  .ca02-page .ca02-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .ca02-page .ca02-card { padding:18px 16px; }
+  .ca02-page .ca02-card .ca02-spacer { display:none; }
+  .ca02-page .ca02-hours { margin-top:18px; }
+}
+</style>
+{% endblock %}
+{% block conteudo %}
+<div class="ca02-page" data-release="CA-02">
+  <div class="ca02-intro">
+    <h1>Central de Atendimento</h1>
+    <p class="ca02-sub">Como podemos ajudar você?</p>
+    <p>Encontre respostas, esclareça suas dúvidas ou converse com nossa equipe.</p>
   </div>
-
-  <!-- ===== Rodapé ===== -->
-  {% include '_rodape_site.html' %}
-
-  <!-- ===== JS: Menu mobile (padrão) ===== -->
-  <script>
-    (function(){
-      const openBtn = document.getElementById('openMenuBtn');
-      const closeBtn = document.getElementById('closeMenuBtn');
-      const backdrop = document.getElementById('menuBackdrop');
-
-      function openMenu(){
-        document.body.classList.add('menu-open');
-        if(openBtn) openBtn.setAttribute('aria-expanded','true');
-      }
-      function closeMenu(){
-        document.body.classList.remove('menu-open');
-        if(openBtn) openBtn.setAttribute('aria-expanded','false');
-      }
-
-      if(openBtn) openBtn.addEventListener('click', openMenu);
-      if(closeBtn) closeBtn.addEventListener('click', closeMenu);
-      if(backdrop) backdrop.addEventListener('click', closeMenu);
-
-      document.addEventListener('keydown', (e)=>{
-        if(e.key === 'Escape') closeMenu();
-      });
-    })();
-  </script>
-
-  {% include '_atendimento_achetece.html' %}
-</body>
-</html>
+  {% if enviado %}
+    <div class="ca02-feedback ca02-feedback-ok" role="status">Mensagem enviada com sucesso! Obrigado pelo contato.</div>
+  {% elif erro %}
+    <div class="ca02-feedback ca02-feedback-error" role="alert">Não foi possível enviar sua mensagem. Utilize um dos canais abaixo.</div>
+  {% endif %}
+  <div class="ca02-grid" aria-label="Canais de atendimento">
+    <article class="ca02-card">
+      <span class="ca02-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14M3 4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z"/></svg></span>
+      <h2>Central de Ajuda</h2>
+      <p>Encontre respostas e orientações sobre o AcheTece.</p>
+      <a class="ca02-action" href="https://achetece.tawk.help" target="_blank" rel="noopener noreferrer">Consultar artigos</a>
+      <span class="ca02-spacer" aria-hidden="true"></span>
+    </article>
+    <article class="ca02-card">
+      <span class="ca02-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H8l-5 2v-6.5a8.5 8.5 0 0 1 8-12.5h2A8.5 8.5 0 0 1 21 11.5Z"/><path d="M8 11h8M8 15h5"/></svg></span>
+      <h2>Chat on-line</h2>
+      <p>Converse diretamente com nossa equipe de atendimento.</p>
+      <a class="ca02-action" href="https://tawk.to/chat/6b129ab4ef1ee83cb02c6301/1k90aokkc?layout=modern" target="_blank" rel="noopener noreferrer">Iniciar conversa</a>
+      <span class="ca02-spacer" aria-hidden="true"></span>
+    </article>
+    <article class="ca02-card" id="mensagem">
+      <span class="ca02-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+      <h2>Envie uma mensagem</h2>
+      <p>Envie suas dúvidas, sugestões ou solicitações. Na Central de Ajuda, selecione “Enviar Bilhete”.</p>
+      <a class="ca02-action" href="https://achetece.tawk.help" target="_blank" rel="noopener noreferrer">Enviar mensagem</a>
+      <a class="ca02-email" href="mailto:gestao.achetece+atendimento@gmail.com">Ou enviar por e-mail</a>
+    </article>
+  </div>
+  <section class="ca02-hours" aria-labelledby="ca02-horario">
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <h2 id="ca02-horario">Horário de atendimento</h2>
+    <p>Segunda a sexta-feira<br>08h às 12h | 13h às 18h (horário de Brasília)</p>
+    <p class="ca02-note">Nossa Central de Ajuda está disponível 24 horas por dia.</p>
+  </section>
+  <p class="ca02-privacy">Respeitamos sua privacidade. O chat e a Central de Ajuda utilizam o Tawk.to, que pode tratar dados nos Estados Unidos. Não envie senhas ou dados financeiros. <a href="{{ url_for('termos') }}">Política de Privacidade</a>.</p>
+</div>
+{% include '_atendimento_achetece.html' %}
+{% endblock %}
