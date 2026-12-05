@@ -27,9 +27,15 @@
   <input type="hidden" name="pp" value="{{ por_pagina }}">
   <div class="ca05-filter-title"><h2>Buscar teares</h2><p class="search-note">Busca gratuita, sem necessidade de cadastro.</p></div>
   <div class="search-fields search-main-fields">
-    <label for="tipo">Tipo de tear {{ opcoes('tipo', tipos) }}</label>
-    <label for="galga">Galga / Finura {{ opcoes('galga', galgas, 'E') }}</label>
-    <label for="diametro">Diâmetro {{ opcoes('diametro', diametros, '', '″') }}</label>
+    <label for="tipo">Tipo de tear
+      <select id="tipo" name="tipo">
+        <option value=""{% if not filtros.tipo %} selected{% endif %}>Todos</option>
+        <option value="Mono"{% if filtros.tipo|lower == 'mono' %} selected{% endif %}>Mono</option>
+        <option value="Dupla"{% if filtros.tipo|lower == 'dupla' %} selected{% endif %}>Dupla</option>
+      </select>
+    </label>
+    <label for="galga">Galga / Finura <input id="galga" name="galga" type="number" inputmode="numeric" min="1" max="999999999" step="1" placeholder="Todas" value="{{ filtros.galga }}"></label>
+    <label for="diametro">Diâmetro <input id="diametro" name="diametro" type="number" inputmode="numeric" min="1" max="999999999" step="1" placeholder="Todos" value="{{ filtros.diametro }}"></label>
     <label for="estado">Estado {{ opcoes('estado', cidades) }}</label>
     <label for="cidade">Cidade
       <select id="cidade" name="cidade" {% if not filtros.estado %}disabled{% endif %}>
