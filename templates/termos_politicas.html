@@ -260,16 +260,20 @@
           </ul>
 
           <h2 class="subsecao">3.3 Compartilhamento de dados</h2>
-          <p>Não vendemos ou compartilhamos seus dados com terceiros, exceto com parceiros necessários para operação, como serviços de hospedagem, provedores de e-mail e o Mercado Pago.</p>
+          <p>Não vendemos seus dados pessoais. Compartilhamos somente as informações necessárias com fornecedores que auxiliam na operação da plataforma, como serviços de hospedagem, provedores de e-mail, Mercado Pago e Tawk.to.</p>
+          <p>Utilizamos o Tawk.to para oferecer chat, Central de Ajuda e suporte ao cliente. Ao utilizar esses canais, dados como nome, e-mail, mensagens e informações técnicas de acesso poderão ser tratados e armazenados nos Estados Unidos. Os registros de atendimento poderão ser mantidos até sua exclusão, observadas as necessidades de atendimento e as obrigações legais aplicáveis. Consulte a <a href="https://www.tawk.to/privacy-policy/" target="_blank" rel="noopener noreferrer">Política de Privacidade do Tawk.to</a>.</p>
+          <p>Para sua segurança, não envie senhas, códigos de acesso, dados bancários, dados de cartão ou informações pessoais sensíveis pelos canais de atendimento.</p>
 
-          <h2 class="subsecao">3.4 Cookies</h2>
+          <h2 class="subsecao" id="cookies">3.4 Cookies</h2>
           <p>Utilizamos cookies para manter sessões ativas, melhorar a navegação e coletar estatísticas de uso. Você pode gerenciar cookies nas configurações do seu navegador.</p>
+          <p>O serviço de atendimento do Tawk.to poderá utilizar cookies e tecnologias semelhantes para manter a comunicação e a continuidade do atendimento. O chat integrado é carregado somente quando você escolhe utilizá-lo. O acesso à Central de Ajuda ou ao chat em uma página externa também é uma escolha sua. Você pode continuar navegando no AcheTece sem utilizar esses serviços.</p>
 
           <h2 class="subsecao">3.5 Segurança</h2>
           <p>Adotamos medidas técnicas e organizacionais para proteger seus dados contra acesso não autorizado, perda ou alteração.</p>
 
           <h2 class="subsecao">3.6 Direitos do usuário</h2>
-          <p>Você pode solicitar a atualização ou exclusão de seus dados pessoais a qualquer momento, em conformidade com a LGPD (Lei Geral de Proteção de Dados - Lei nº 13.709/2018).</p>
+          <p>Você pode solicitar informações sobre o tratamento de seus dados pessoais, confirmação de tratamento, acesso, correção, exclusão quando cabível e exercer os demais direitos previstos na LGPD (Lei nº 13.709/2018).</p>
+          <p>Para exercer seus direitos ou esclarecer dúvidas sobre privacidade, entre em contato pelo e-mail <a href="mailto:gestao.achetece@gmail.com">gestao.achetece@gmail.com</a>. Você também poderá apresentar petição à Autoridade Nacional de Proteção de Dados (ANPD), nos termos da legislação aplicável.</p>
 
           <h2 class="subsecao">3.7 Contato</h2>
           <p>Em caso de dúvidas sobre este Termo de Uso ou da Política de Privacidade, entre em contato pela página <a href="{{ url_for('contato') }}">Fale conosco</a>.</p>
@@ -311,5 +315,6 @@
     })();
   </script>
 
+  {% include '_atendimento_achetece.html' %}
 </body>
 </html>

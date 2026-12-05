@@ -72,5 +72,8 @@
     </main>
   </div>
   {% block scripts %}{% endblock %}
+  {% if secao not in ('financeiro', 'planos', 'pagamentos') and request.endpoint == 'painel_malharia' %}
+    {% include '_atendimento_achetece.html' %}
+  {% endif %}
 </body>
 </html>
