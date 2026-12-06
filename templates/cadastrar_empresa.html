@@ -126,6 +126,38 @@
 @media (max-width: 600px) {
     .cadastro-malharia #cep-status + button { min-height: 44px; }
 }
+
+/* CA-09: refinamento visual exclusivo do cadastro publico. */
+html:has(.cadastro-malharia), body:has(.cadastro-malharia) { background:#fff; }
+.cadastro-malharia { color:#101214; font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif; }
+.cadastro-malharia .card { border-color:#dce2e6; border-radius:12px; box-shadow:0 2px 12px rgba(16,18,20,.035); scroll-margin-top:80px; }
+.cadastro-malharia .titulo { font-size:clamp(24px,3vw,28px); line-height:1.25; font-weight:700; letter-spacing:-.02em; color:#101214; margin:0 0 10px; }
+.cadastro-malharia .sub { font-size:14px; line-height:1.6; color:#505963; margin-bottom:10px; }
+.cadastro-malharia .ca09-required { font-size:13px; line-height:1.5; color:#505963; margin:0 0 20px; padding-bottom:14px; border-bottom:1px solid #dce2e6; }
+.cadastro-malharia .ca09-required strong { color:#b42318; }
+.cadastro-malharia .formulario label { color:#101214; font-size:14px; font-weight:600; line-height:1.45; margin-bottom:5px; }
+.cadastro-malharia .formulario input,
+.cadastro-malharia .formulario select { min-height:44px; border-color:#aab9c8; border-radius:7px; color:#101214; background:#fff; font-size:14px; padding:9px 11px; margin-bottom:14px; }
+.cadastro-malharia .formulario input::placeholder { color:#596673; opacity:1; }
+.cadastro-malharia .formulario input:focus,
+.cadastro-malharia .formulario select:focus { outline:2px solid #2368a8; outline-offset:1px; }
+.cadastro-malharia .formulario .erro-campo { border-color:#b42318; background:#fff5f5; }
+.cadastro-malharia .mensagem-campo { font-size:13px; line-height:1.45; margin:-8px 0 14px; color:#b42318; }
+.cadastro-malharia .mensagem-erro { font-size:14px; line-height:1.55; border-radius:8px; }
+.cadastro-malharia .botao-salvar,
+.cadastro-malharia .botao-voltar { min-height:44px; border-radius:7px; font-size:14px; line-height:1.4; font-weight:650; }
+.cadastro-malharia .botao-salvar { background:#2368a8; margin-top:8px; }
+.cadastro-malharia .botao-salvar:hover { background:#195385; }
+.cadastro-malharia .botao-voltar { background:#fff; color:#2368a8; border:1px solid #2368a8; }
+.cadastro-malharia .botao-voltar:hover { background:#eff5fa; color:#195385; }
+.cadastro-malharia #cep-status:not(:empty) { color:#505963; font-size:13px; }
+.cadastro-malharia #cep-status + button { min-height:44px; border-radius:7px; font-size:13px; }
+.cadastro-malharia :is(button,a):focus-visible { outline:3px solid #2368a8; outline-offset:3px; }
+@media(max-width:600px) {
+    .cadastro-malharia .formulario input,
+    .cadastro-malharia .formulario select { font-size:16px; }
+    .cadastro-malharia .titulo { font-size:24px; }
+}
 </style>
 
 {% endblock %}
@@ -134,6 +166,7 @@
 <div class="card" id="formulario">
         <h1 class="titulo">Crie sua conta. Cadastre sua Malharia</h1>
         <p class="sub">Preencha os dados abaixo para criar sua conta e entrar no AcheTece.</p>
+        <p class="ca09-required">Campos marcados com <strong>*</strong> são obrigatórios.</p>
 
         {% if erro %}
           <div class="mensagem-erro">
