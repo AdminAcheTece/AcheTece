@@ -1,281 +1,33 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-  <meta charset="UTF-8">
-  <title>Login Administrativo - AcheTece</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <!-- Favicons -->
-  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon_final.ico') }}">
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon_final.png') }}">
-
-  <!-- CSS global (opcional) -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap" rel="stylesheet">
-
-  <style>
-    :root{
-      /* Paleta OLIVE (padrão) */
-      --olive:#101214;
-      --olive-600:#202528;
-      --olive-dark:#101214;
-      --olive-50:#F5F6F6;
-      --line-olive:#E1E5E7;
-
-      /* CTA (preto ↔ lime) */
-      --lime:#A8E63D;
-      --lime-700:#95D32B;
-
-      /* Fundo */
-      --site-bg:#F5F6F6;
-
-      /* Aliases p/ CSS legado */
-      --roxo:var(--olive);
-      --roxo-hover:var(--olive-600);
-
-      --text:#111827;
-      --muted:#5b5b5b;
-      --maxw:1280px;
-
-      /* Feedback */
-      --ok-bg:#EAF9F0;
-      --ok-bd:#B9E8CC;
-      --ok-tx:#0F5132;
-
-      --err-bg:#ffe8e8;
-      --err-bd:#ffc7c7;
-      --err-tx:#8a1f1f;
-    }
-
-    html, body{ max-width:100%; overflow-x:hidden; }
-    *, *::before, *::after{ box-sizing:border-box; }
-
-    body{
-      background:#fff;
-      color:var(--text);
-      margin:0;
-      font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
-    }
-
-    /* Miolo cinza + container central */
-    .faixa-cinza{ background:var(--site-bg); padding:18px 0 52px; }
-    .page-outer{ max-width:var(--maxw); margin:0 auto; padding:0 16px; }
-
-    .wrap{ max-width: 520px; margin: 14px auto 0; }
-    .card{
-      background:#fff;
-      border:1px solid #eee;
-      border-radius:16px;
-      padding:18px 16px;
-    }
-
-    h1{
-      margin: 6px 0 6px;
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing:-0.02em;
-      color: var(--olive-dark);
-      text-align:center;
-    }
-    .sub{
-      margin: 0 0 14px;
-      color:var(--muted);
-      line-height:1.45;
-      font-size:14.5px;
-      text-align:center;
-    }
-
-    /* Form */
-    form.login label{
-      display:block;
-      font-weight:700;
-      margin:12px 0 6px;
-      color:#2a233a;
-      font-size:14px;
-    }
-
-    form.login input{
-      width:100%;
-      height:44px;
-      padding:0 12px;
-      border:1px solid #cfd3dc;
-      border-radius:12px;
-      background:#fff !important;
-      color:#101214;
-      font-size:15px;
-      outline:0;
-      transition:border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
-    }
-    form.login input:focus{
-      border-color:var(--olive);
-      box-shadow:0 0 0 3px rgba(123,116,36,.15);
-      background:#fff !important;
-    }
-
-    /* Remove autofill */
-    input:-webkit-autofill{
-      -webkit-text-fill-color:#101214;
-      box-shadow:0 0 0 1000px #fff inset !important;
-      border:1px solid var(--line-olive);
-      transition:background-color 9999s ease-in-out 0s;
-    }
-
-    .input-wrap{ position:relative; }
-    .input-wrap input{ padding-right:44px; }
-
-    .toggle-visibility{
-      position:absolute; right:10px; top:50%; transform:translateY(-50%);
-      background:none; border:0; padding:0; margin:0;
-      width:30px; height:30px;
-      display:flex; align-items:center; justify-content:center;
-      cursor:pointer;
-      color:#666;
-      border-radius:8px;
-    }
-    .toggle-visibility:hover{ background:#f3f4f6; color:#333; }
-    .toggle-visibility:focus-visible{ outline:2px solid rgba(182,243,77,.65); outline-offset:2px; }
-    .toggle-visibility svg{ width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; }
-    .icon-hide{ display:none; }
-
-    .link-esqueci-senha{
-      text-align:right;
-      margin-top:8px;
-    }
-    .link-esqueci-senha a{
-      color:var(--olive);
-      text-decoration:none;
-      font-size:14px;
-      font-weight:800;
-    }
-    .link-esqueci-senha a:hover{ text-decoration:underline; }
-
-    /* Botão principal (preto → lime) */
-    .btn{
-      display:inline-flex; align-items:center; justify-content:center;
-      height:44px;
-      padding:0 22px;
-      border-radius:9999px;
-      border:0;
-      background:#000;
-      color:var(--lime);
-      font-weight:900;
-      font-size:15px;
-      width:100%;
-      cursor:pointer;
-      transition: background-color .15s ease, color .15s ease, transform .12s ease;
-      margin-top:14px;
-      box-shadow:none !important;
-      line-height:1;
-    }
-    .btn:hover{ background:var(--lime); color:#000; transform:translateY(-2px); }
-    .btn:active{ background:var(--lime-700); color:#000; transform:translateY(0); }
-    .btn:focus-visible{ outline:2px solid var(--lime); outline-offset:2px; }
-
-    /* Mensagens */
-    .msg{
-      margin: 10px 0 0;
-      padding:10px 12px;
-      border-radius:10px;
-      font-size:14px;
-    }
-    .msg.err{ background:var(--err-bg); border:1px solid var(--err-bd); color:var(--err-tx); }
-    .msg.ok{  background:var(--ok-bg);  border:1px solid var(--ok-bd);  color:var(--ok-tx);  }
-
-    @media (min-width:901px){
-      form.login label{ font-weight:600; }
-      h1{ font-size:27px; }
-    }
-
-    /* ===== CTA + FOOTER padrão ===== */
-    .cta-bar{
-      background:#000; color:#fff; padding:20px 16px;
-      display:flex; align-items:center; gap:16px; flex-wrap:wrap;
-      border-top:1px solid rgba(255,255,255,0.06);
-      justify-content:flex-start;
-    }
-    .cta-text h3{ margin:0 0 4px 0; font-size:18px; font-weight:800; line-height:1.2; }
-    .cta-text p{ margin:0; font-size:15px; opacity:.9; }
-
-    .cta-bar .cta-btn{
-      display:inline-flex !important;
-      align-items:center !important;
-      justify-content:center !important;
-      height:44px !important;
-      padding:0 22px !important;
-      border-radius:9999px !important;
-      font-weight:800 !important;
-      text-decoration:none !important;
-      white-space:nowrap !important;
-      background:#fff !important;
-      color:#000 !important;
-      border:0 !important;
-      box-shadow:none !important;
-      line-height:1 !important;
-      cursor:pointer;
-      transition: background-color .15s ease, color .15s ease, transform .15s ease;
-    }
-    .cta-bar .cta-btn:hover{
-      background:var(--lime) !important;
-      color:#111 !important;
-      transform:translateY(-1px);
-    }
-    .cta-bar .cta-btn:active{
-      background:var(--lime-700) !important;
-      color:#111 !important;
-      transform:translateY(0);
-    }
-    .cta-bar .cta-btn:focus-visible{
-      outline:2px solid var(--lime);
-      outline-offset:2px;
-    }
-
-    .site-footer{
-      background:#fff;color:#101214;border-top:1px solid #eee;padding:18px 16px 28px;
-    }
-    .footer-inner{
-      max-width:var(--maxw);margin:0 auto;display:grid;grid-template-columns:auto 1fr;
-      gap:20px 28px;align-items:start;
-    }
-    .footer-brand img{ height:44px;width:auto;display:block; }
-    .footer-cols{ display:grid;grid-template-columns: repeat(2, minmax(180px, 240px));gap:12px 28px; }
-    .footer-col h4{ margin:0 0 8px 0;font-size:14px;font-weight:800;color:#101214; }
-    .footer-col ul{ list-style:none;margin:0;padding:0; }
-    .footer-col li+li{ margin-top:6px; }
-    .footer-col a{ color:#101214;text-decoration:none;font-size:14px; }
-    .footer-col a:hover{ text-decoration:underline; }
-
-    @media (max-width:900px){
-      .footer-inner{ grid-template-columns:1fr; }
-      .footer-cols{ grid-template-columns:1fr; }
-    }
-
-    @media (prefers-color-scheme: dark){
-      html, body{ background:#fff !important; color:var(--text); }
-    }
-  </style>
-
-  <!-- ✅ Header padrão (SEMPRE o último do head) -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='header.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='achetece_identidade.css') }}">
-</head>
-
-<body class="achetece-site header-v1">
-  {% include '_cabecalho_site.html' %}
-
-  <!-- ===== HEADER PADRÃO ===== -->
-
-
-  <!-- ===== MENU MOBILE (SÓ NO MOBILE) ===== -->
-
-
-
-
-  <!-- ===== CONTEÚDO ===== -->
-  <div class="faixa-cinza">
-    <div class="page-outer">
-      <div class="wrap">
-        <div class="card">
-          <h1>Login Administrativo</h1>
+{% extends 'institucional_base.html' %}
+{% set titulo_pagina = 'Login Administrativo' %}
+{% block head %}
+<meta name="robots" content="noindex, nofollow">
+<style>
+html:has(.ca10-admin),body:has(.ca10-admin) { background:#fff; }
+.ca10-admin { width:min(100%,480px); margin:0 auto; padding:clamp(20px,4vw,30px); border:1px solid #dce2e6; border-radius:12px; background:#fff; color:#101214; }
+.ca10-admin h1 { text-align:center; font-size:clamp(24px,3vw,28px); font-weight:700; letter-spacing:-.02em; margin:0 0 10px; }
+.ca10-admin .sub { text-align:center; font-size:14px; line-height:1.6; color:#505963; margin:0 0 20px; }
+.ca10-admin .login label { display:block; margin:14px 0 5px; color:#101214; font-size:14px; font-weight:600; }
+.ca10-admin .login input { display:block; width:100%; min-width:0; min-height:44px; padding:10px 12px; border:1px solid #aab9c8; border-radius:7px; background:#fff; color:#101214; font:inherit; font-size:14px; }
+.ca10-admin .input-wrap { position:relative; }
+.ca10-admin .input-wrap input { padding-right:52px; }
+.ca10-admin .toggle-visibility { position:absolute; right:2px; top:50%; transform:translateY(-50%); display:grid; place-items:center; border:0; background:transparent; color:#505963; width:44px; height:44px; border-radius:7px; cursor:pointer; }
+.ca10-admin .toggle-visibility:hover { background:#f6f7f8; }
+.ca10-admin .toggle-visibility svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; }
+.ca10-admin .icon-hide { display:none; }
+.ca10-admin .link-esqueci-senha { margin:12px 0 0; font-size:13px; line-height:1.55; color:#505963; }
+.ca10-admin .btn { display:flex; align-items:center; justify-content:center; width:100%; min-height:44px; margin-top:16px; padding:10px 16px; border:1px solid #2368a8; border-radius:7px; background:#2368a8; color:#fff; font:650 14px/1.4 Inter,system-ui,sans-serif; cursor:pointer; }
+.ca10-admin .btn:hover { background:#195385; border-color:#195385; }
+.ca10-admin :is(input,button,a):focus-visible { outline:3px solid #2368a8; outline-offset:2px; }
+.ca10-admin .msg { padding:10px 12px; border-radius:7px; font-size:14px; margin:10px 0; }
+.ca10-admin .msg.err { color:#9c2420; background:#fff5f5; border:1px solid #efc5c5; }
+.ca10-admin .msg.ok { color:#0f5132; background:#eaf9f0; border:1px solid #b9e8cc; }
+@media(max-width:600px){ .ca10-admin .login input { font-size:16px; } }
+</style>
+{% endblock %}
+{% block conteudo %}
+<section class="ca10-admin" aria-labelledby="ca10-admin-title">
+<h1 id="ca10-admin-title">Login Administrativo</h1>
           <p class="sub">Acesso restrito. Utilize seu e-mail e senha de administrador.</p>
 
           {% with errors = get_flashed_messages(category_filter=['error']) %}
@@ -326,47 +78,13 @@
             </div>
 
             <div class="link-esqueci-senha">
-              <a href="{{ url_for('esqueci_senha') }}">Esqueci a senha</a>
+              Problemas com o acesso? Solicite orientação ao responsável pela administração do AcheTece.
             </div>
 
             <button type="submit" class="btn">Entrar</button>
           </form>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== Rodapé ===== -->
-  {% include '_rodape_site.html' %}
-
-  <!-- ===== JS: Menu mobile (padrão) ===== -->
-  <script>
-    (function(){
-      const openBtn = document.getElementById('openMenuBtn');
-      const closeBtn = document.getElementById('closeMenuBtn');
-      const backdrop = document.getElementById('menuBackdrop');
-
-      function openMenu(){
-        document.body.classList.add('menu-open');
-        if(openBtn) openBtn.setAttribute('aria-expanded','true');
-      }
-      function closeMenu(){
-        document.body.classList.remove('menu-open');
-        if(openBtn) openBtn.setAttribute('aria-expanded','false');
-      }
-
-      if(openBtn) openBtn.addEventListener('click', openMenu);
-      if(closeBtn) closeBtn.addEventListener('click', closeMenu);
-      if(backdrop) backdrop.addEventListener('click', closeMenu);
-
-      document.addEventListener('keydown', (e)=>{
-        if(e.key === 'Escape') closeMenu();
-      });
-    })();
-  </script>
-
-  <!-- ===== JS: Toggle de senha ===== -->
-  <script>
+</section>
+<script>
     (function () {
       function setIcons(btn, isVisible){
         const show = btn.querySelector('.icon-show');
@@ -398,5 +116,4 @@
       document.querySelectorAll('.toggle-visibility').forEach(btn => setIcons(btn, false));
     })();
   </script>
-</body>
-</html>
+{% endblock %}

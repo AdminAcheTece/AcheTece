@@ -1,0 +1,47 @@
+{% extends 'institucional_base.html' %}
+{% block head %}
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<style>
+html:has(.ca10-payment),body:has(.ca10-payment) { background:#fff; }
+.ca10-payment { width:min(100%, 580px); margin:0 auto; color:#101214; text-align:center; padding:clamp(24px,5vw,42px); background:#fff; border:1px solid #dce2e6; border-radius:12px; }
+.ca10-payment .ca10-icon { display:grid; place-items:center; width:56px; height:56px; border-radius:50%; margin:0 auto 18px; color:var(--status-color); background:var(--status-bg); }
+.ca10-payment .ca10-icon svg { width:29px; height:29px; }
+.ca10-payment h1 { font-size:clamp(24px,3vw,28px); line-height:1.25; font-weight:700; margin:0 0 12px; letter-spacing:-.02em; }
+.ca10-payment p { font-size:14px; line-height:1.65; color:#505963; margin:0 0 14px; }
+.ca10-payment .ca10-label { font-weight:650; font-size:12px; letter-spacing:.06em; color:var(--status-color); margin:0 0 8px; }
+.ca10-payment .ca10-next { padding:14px; margin:20px 0; text-align:left; background:#f6f7f8; border-radius:8px; }
+.ca10-payment .ca10-next h2 { font-size:15px; margin:0 0 6px; font-weight:700; }
+.ca10-payment .ca10-next p { margin:0; }
+.ca10-payment .ca10-actions { display:grid; gap:10px; }
+.ca10-payment .ca10-btn { display:inline-flex; justify-content:center; align-items:center; min-height:44px; padding:10px 14px; border:1px solid #2368a8; border-radius:7px; background:#2368a8; color:#fff; font:650 14px/1.4 Inter,system-ui,sans-serif; text-decoration:none; }
+.ca10-payment .ca10-btn:hover { background:#195385; border-color:#195385; }
+.ca10-payment .ca10-outline { background:#fff; color:#2368a8; }
+.ca10-payment .ca10-outline:hover { background:#eff5fa; color:#195385; }
+.ca10-payment a:focus-visible { outline:3px solid #2368a8; outline-offset:3px; }
+.ca10-payment .ca10-note { font-size:12px; line-height:1.6; margin:16px 0 0; overflow-wrap:anywhere; }
+.ca10-payment[data-state="return"] { --status-color:#2368a8; --status-bg:#eff5fa; }
+.ca10-payment[data-state="error"] { --status-color:#a12620; --status-bg:#fff1f0; }
+.ca10-payment[data-state="pending"] { --status-color:#885a08; --status-bg:#fff6df; }
+@media(max-width:600px){ .ca10-payment { padding:24px 16px; } }
+</style>
+{% endblock %}
+{% block conteudo %}
+{% set financeiro = url_for('painel_malharia', secao='financeiro') %}
+<section class="ca10-payment" data-state="{{ estado_retorno }}" aria-labelledby="ca10-title">
+  <div class="ca10-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{% block status_icon %}{% endblock %}</svg></div>
+  <p class="ca10-label">ASSINATURA ACHETECE</p>
+  <h1 id="ca10-title">{% block status_title %}{% endblock %}</h1>
+  {% block mensagem %}{% endblock %}
+  <div class="ca10-next"><h2>O que fazer agora?</h2>{% block orientacao %}{% endblock %}</div>
+  <div class="ca10-actions">
+    {% if session.get('empresa_id') %}
+      <a class="ca10-btn" href="{{ financeiro }}">Consultar minha assinatura</a>
+    {% else %}
+      <a class="ca10-btn" href="{{ url_for('login', next=financeiro) }}">Entrar para consultar assinatura</a>
+    {% endif %}
+    <a class="ca10-btn ca10-outline" href="{{ url_for('contato') }}" rel="noreferrer">Central de Atendimento</a>
+  </div>
+  <p class="ca10-note">Esta tela não é um comprovante de pagamento. Confira a situação atual da assinatura na Área da Malharia. Não envie senhas, códigos de acesso ou dados de cartão pelos canais de atendimento.</p>
+</section>
+{% endblock %}
