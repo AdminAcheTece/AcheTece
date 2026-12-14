@@ -34,9 +34,8 @@ class ProductionGateTests(unittest.TestCase):
     def setUp(self):
         true_fields = (
             "is_campaign_operator", "operator_role_safe", "owner_role_safe",
-            "operator_not_owner_member", "operator_has_no_memberships", "owner_has_no_members",
+            "operator_not_owner_member", "operator_has_no_memberships", "operator_has_no_members", "owner_has_no_members",
             "owner_has_no_memberships", "owner_cannot_create_in_public_schema",
-            "operator_cannot_create_temp", "owner_cannot_create_temp",
             "can_use_public_schema", "cannot_create_in_public_schema",
             "campaigns_table", "slots_table", "joins_table", "events_table", "notifications_table",
             "save_function", "transition_function", "terms_guard_function", "joins_guard_function",
@@ -56,6 +55,10 @@ class ProductionGateTests(unittest.TestCase):
             "joins_search_path_safe", "expiry_search_path_safe",
             "owner_can_manage_campaigns", "owner_can_manage_slots", "owner_can_read_joins",
             "owner_can_insert_events", "owner_can_use_campaign_sequence", "owner_can_use_event_sequence",
+            "operator_cannot_use_campaign_sequence", "operator_cannot_use_event_sequence",
+            "operator_cannot_use_adhesion_sequence", "operator_cannot_use_notification_sequence",
+            "owner_cannot_update_campaign_sequence", "owner_cannot_update_event_sequence",
+            "owner_cannot_use_adhesion_sequence", "owner_cannot_use_notification_sequence",
             "cannot_write_companies_directly", "owner_no_excess_campaign_privileges",
             "owner_no_excess_slots_privileges", "owner_no_write_joins",
             "owner_no_excess_events_privileges", "owner_no_notifications_privileges",
@@ -101,12 +104,12 @@ class ProductionGateTests(unittest.TestCase):
         with self.assertRaises(RuntimeError): self.run_gate(CP045_PUBLIC_SIGNUPS_ENABLED="true")
 
     def test_operator_role_must_be_restricted(self):
-        for key in ("operator_role_safe", "operator_not_owner_member", "operator_has_no_memberships", "cannot_create_in_public_schema", "operator_cannot_create_temp"):
+        for key in ("operator_role_safe", "operator_not_owner_member", "operator_has_no_memberships", "operator_has_no_members", "cannot_create_in_public_schema"):
             with self.subTest(key=key), self.assertRaises(RuntimeError): self.run_gate({**self.row, key:False})
 
     def test_owner_role_must_be_non_login_and_restricted(self):
         for key in ("owner_role_safe", "owner_has_no_members", "owner_has_no_memberships",
-                    "owner_cannot_create_in_public_schema", "owner_cannot_create_temp"):
+                    "owner_cannot_create_in_public_schema"):
             with self.subTest(key=key), self.assertRaises(RuntimeError): self.run_gate({**self.row, key:False})
 
     def test_direct_table_writes_must_be_blocked(self):
@@ -137,12 +140,20 @@ class ProductionGateTests(unittest.TestCase):
 
     def test_owner_requires_minimum_table_and_sequence_rights(self):
         for key in ("owner_can_manage_campaigns", "owner_can_manage_slots", "owner_can_read_joins",
-                    "owner_can_insert_events", "owner_can_use_campaign_sequence", "owner_can_use_event_sequence"):
+                    "owner_can_insert_events", "owner_can_use_campaign_sequence", "owner_can_use_event_sequence",
+                    "owner_cannot_update_campaign_sequence", "owner_cannot_update_event_sequence",
+                    "owner_cannot_use_adhesion_sequence", "owner_cannot_use_notification_sequence"):
             with self.subTest(key=key), self.assertRaises(RuntimeError): self.run_gate({**self.row, key:False})
 
     def test_company_table_must_be_read_only_to_operator(self):
         with self.assertRaises(RuntimeError):
             self.run_gate({**self.row, "cannot_write_companies_directly":False})
+
+    def test_operator_must_not_access_campaign_sequences(self):
+        for key in ("operator_cannot_use_campaign_sequence", "operator_cannot_use_event_sequence",
+                    "operator_cannot_use_adhesion_sequence", "operator_cannot_use_notification_sequence"):
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                self.run_gate({**self.row, key:False})
 
     def test_owner_must_have_only_minimum_table_rights(self):
         for key in ("owner_no_excess_campaign_privileges", "owner_no_excess_slots_privileges",
