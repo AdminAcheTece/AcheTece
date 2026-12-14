@@ -45,9 +45,9 @@ GRANT SELECT ON TABLE public.campanhas_adesoes TO cp045_owner;
 GRANT INSERT ON TABLE public.campanhas_eventos TO cp045_owner;
 
 GRANT SELECT ON TABLE public.campanhas_promocionais, public.campanhas_adesoes,
-    public.campanhas_eventos, public.empresa TO cp045_operador;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
-    ON TABLE public.empresa FROM cp045_operador;
+    public.campanhas_eventos TO cp045_operador;
+REVOKE ALL ON TABLE public.empresa FROM cp045_operador;
+GRANT SELECT (id, nome, apelido) ON public.empresa TO cp045_operador;
 
 DO $$
 DECLARE v_seq text;

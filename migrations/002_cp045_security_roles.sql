@@ -91,7 +91,9 @@ REVOKE ALL ON TABLE public.campanhas_promocionais, public.campanhas_vagas,
     public.campanhas_adesoes, public.campanhas_eventos, public.campanhas_notificacoes
     FROM PUBLIC, cp045_operador;
 GRANT SELECT ON TABLE public.campanhas_promocionais, public.campanhas_adesoes,
-    public.campanhas_eventos, public.empresa TO cp045_operador;
+    public.campanhas_eventos TO cp045_operador;
+REVOKE ALL ON TABLE public.empresa FROM cp045_operador;
+GRANT SELECT (id, nome, apelido) ON public.empresa TO cp045_operador;
 
 -- No CP045 function is callable by PUBLIC. Grant only the two admin entry points.
 REVOKE ALL ON FUNCTION public.cp_admin_save(bigint,text,text,integer,integer,integer,timestamptz,timestamptz,text) FROM PUBLIC, cp045_operador;

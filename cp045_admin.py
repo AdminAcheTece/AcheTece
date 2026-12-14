@@ -59,7 +59,14 @@ SELECT
     has_table_privilege(current_user, 'public.campanhas_promocionais', 'SELECT') AS can_read_campaigns,
     has_table_privilege(current_user, 'public.campanhas_adesoes', 'SELECT') AS can_read_joins,
     has_table_privilege(current_user, 'public.campanhas_eventos', 'SELECT') AS can_read_events,
-    has_table_privilege(current_user, 'public.empresa', 'SELECT') AS can_read_companies,
+    (NOT has_table_privilege(current_user, 'public.empresa', 'SELECT')
+     AND NOT has_any_column_privilege(current_user, 'public.empresa', 'UPDATE,INSERT,REFERENCES')
+     AND NOT EXISTS (
+        SELECT FROM pg_attribute
+        WHERE attrelid = 'public.empresa'::regclass AND attnum > 0 AND NOT attisdropped
+          AND has_column_privilege(current_user, attrelid, attnum, 'SELECT')
+              <> (attname IN ('id','nome','apelido'))
+     )) AS can_read_companies,
     NOT (has_table_privilege(current_user, 'public.campanhas_promocionais', 'INSERT') OR has_table_privilege(current_user, 'public.campanhas_promocionais', 'UPDATE') OR has_table_privilege(current_user, 'public.campanhas_promocionais', 'DELETE') OR has_table_privilege(current_user, 'public.campanhas_promocionais', 'TRUNCATE') OR has_table_privilege(current_user, 'public.campanhas_promocionais', 'REFERENCES') OR has_table_privilege(current_user, 'public.campanhas_promocionais', 'TRIGGER')) AS cannot_write_campaigns_directly,
     NOT (has_table_privilege(current_user, 'public.campanhas_vagas', 'INSERT') OR has_table_privilege(current_user, 'public.campanhas_vagas', 'UPDATE') OR has_table_privilege(current_user, 'public.campanhas_vagas', 'DELETE') OR has_table_privilege(current_user, 'public.campanhas_vagas', 'TRUNCATE') OR has_table_privilege(current_user, 'public.campanhas_vagas', 'REFERENCES') OR has_table_privilege(current_user, 'public.campanhas_vagas', 'TRIGGER')) AS cannot_write_slots_directly,
     NOT (has_table_privilege(current_user, 'public.campanhas_adesoes', 'INSERT') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'UPDATE') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'DELETE') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'TRUNCATE') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'REFERENCES') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'TRIGGER')) AS cannot_write_joins_directly,
