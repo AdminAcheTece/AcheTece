@@ -5072,6 +5072,7 @@ if _env_bool("CP_CAMPAIGNS_ADMIN_ENABLED", False):
     _cp045_engine = create_campaign_engine(
         os.getenv("CP045_DATABASE_URL"),
         os.getenv("CP045_EXPECTED_DATABASE"),
+        os.getenv("CP045_CONNECTION_MODE"),
     )
     try:
         with app.app_context():
