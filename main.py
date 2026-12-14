@@ -3847,9 +3847,17 @@ def performance_acesso():
 # --------------------------------------------------------------------
 # Admin: empresas
 # --------------------------------------------------------------------
+app.config['CP_ADMIN_LOGIN_CSRF_READY'] = True
 @app.route('/admin/login', methods=['GET', 'POST'])
 def admin_login():
+    secret = app.config.get('SECRET_KEY')
+    if not isinstance(secret, str) or len(secret) < 32 or secret == 'dev-key-unsafe':
+        abort(503, 'Autenticacao administrativa indisponivel.')
     if request.method == 'POST':
+        if (set(request.form.keys()) != {'email', 'senha', 'csrf_token'}
+                or any(len(request.form.getlist(k)) != 1 for k in ('email', 'senha', 'csrf_token'))):
+            abort(400, 'Formulario de login invalido.')
+        _validar_csrf_admin()
         email = (request.form.get('email') or '').strip().lower()
         senha = request.form.get('senha') or ''
         valid = False
@@ -3857,9 +3865,8 @@ def admin_login():
             try:
                 valid = check_password_hash(ADMIN_PASSWORD_HASH, senha)
             except (ValueError, TypeError):
-                app.logger.error('[ADMIN] ADMIN_PASSWORD_HASH inválido')
+                app.logger.error('[ADMIN] ADMIN_PASSWORD_HASH invalido')
         if valid:
-            # Elimina dados antigos e impede que outro perfil seja herdado.
             session.clear()
             session['admin_email'] = ADMIN_EMAIL
             session['admin_auth_version'] = 'v2'
@@ -3869,9 +3876,7 @@ def admin_login():
         session.pop('admin_auth_version', None)
         flash('E-mail ou senha incorretos.', 'error')
         return redirect(url_for('admin_login'))
-    return render_template('admin_login.html')
-
-
+    return render_template('admin_login.html', csrf_token=_csrf_admin())
 @app.get('/admin_login')
 def admin_login_compat():
     return redirect(url_for('admin_login'), code=302)
@@ -5058,5 +5063,30 @@ contexto_portal, dados_cadastrais_portal, guardar_dados_empresa = instalar(app, 
 
 # Entry point local
 # --------------------------------------------------------------------
+# CP045-PRD.5B: integração administrativa fail-closed com engine PostgreSQL dedicado; sem migrações ou provedor.
+if _env_bool("CP_CAMPAIGNS_ADMIN_ENABLED", False):
+    app.config["CP_CAMPAIGNS_ADMIN_ENABLED"] = True
+    from cp045_admin import create_campaign_engine, install_campaign_admin
+    # CP045 uses its own least-privilege database login. The primary AcheTece
+    # SQLAlchemy engine remains untouched and continues serving existing flows.
+    _cp045_engine = create_campaign_engine(
+        os.getenv("CP045_DATABASE_URL"),
+        os.getenv("CP045_EXPECTED_DATABASE"),
+        os.getenv("CP045_CONNECTION_MODE"),
+    )
+    try:
+        with app.app_context():
+            install_campaign_admin(
+                app, _cp045_engine,
+                is_admin=_admin_autenticado,
+                csrf_token=_csrf_admin,
+                validate_csrf=_validar_csrf_admin,
+                actor=lambda: session.get("admin_email"),
+                expected_database=os.getenv("CP045_EXPECTED_DATABASE"),
+            )
+    except Exception:
+        _cp045_engine.dispose()
+        raise
+    app.extensions["cp045_campaign_engine"] = _cp045_engine
 if __name__ == '__main__':
     app.run(debug=False, host='127.0.0.1', port=5000)
