@@ -24,3 +24,20 @@ for privilege in ("SELECT (email)", "SELECT", "UPDATE (nome)"):
             conn.execute(text(f"REVOKE {privilege} ON public.empresa FROM cp045_operador"))
             conn.execute(text("GRANT SELECT (id, nome, apelido) ON public.empresa TO cp045_operador"))
     validate_production_config(operator)
+
+# Even an ADMIN-only edge from the bootstrap role must fail for any third party.
+for role, check in (("cp045_owner", "owner_members_safe"),
+                    ("cp045_operador", "operator_members_safe")):
+    with admin.begin() as conn:
+        conn.execute(text(f"GRANT {role} TO achetece_ci_app WITH ADMIN TRUE, INHERIT FALSE, SET FALSE"))
+    try:
+        validate_production_config(operator)
+    except RuntimeError as exc:
+        if check not in str(exc):
+            raise
+    else:
+        raise AssertionError(f"Startup accepted unrelated administrator for {role}")
+    finally:
+        with admin.begin() as conn:
+            conn.execute(text(f"REVOKE {role} FROM achetece_ci_app"))
+    validate_production_config(operator)

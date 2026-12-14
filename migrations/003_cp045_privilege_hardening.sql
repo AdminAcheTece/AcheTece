@@ -25,7 +25,11 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM pg_auth_members
         WHERE member IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador'))
-           OR roleid IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador'))) THEN
+           OR (roleid IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador')) AND NOT (
+                   grantor = 10 AND admin_option AND NOT inherit_option AND NOT set_option
+                   AND member = (SELECT datdba FROM pg_database WHERE datname=current_database())
+                   AND member IN (SELECT oid FROM pg_roles WHERE rolcreaterole AND NOT rolsuper)
+               ))) THEN
         RAISE EXCEPTION 'CP045 role memberships require manual reconciliation';
     END IF;
 END $$;

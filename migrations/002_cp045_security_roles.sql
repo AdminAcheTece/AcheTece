@@ -50,15 +50,17 @@ BEGIN
         RAISE EXCEPTION 'Existing cp045_operador role is not least-privilege; manual review required';
     END IF;
 END $$;
+-- PostgreSQL grants the creator ADMIN only through the bootstrap role (OID 10).
+-- Reject inherited privileges, SET ROLE, outgoing edges and all other principals.
 DO $$ BEGIN
-    IF EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname='cp045_owner')
-               OR member=(SELECT oid FROM pg_roles WHERE rolname='cp045_owner')) THEN
-        RAISE EXCEPTION 'Existing cp045_owner role memberships require manual reconciliation';
-    END IF;
     IF EXISTS (SELECT 1 FROM pg_auth_members
-               WHERE member=(SELECT oid FROM pg_roles WHERE rolname='cp045_operador')
-                  OR roleid=(SELECT oid FROM pg_roles WHERE rolname='cp045_operador')) THEN
-        RAISE EXCEPTION 'Existing cp045_operador role memberships require manual reconciliation';
+               WHERE member IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador'))
+                  OR (roleid IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador')) AND NOT (
+                   grantor = 10 AND admin_option AND NOT inherit_option AND NOT set_option
+                   AND member = (SELECT datdba FROM pg_database WHERE datname=current_database())
+                   AND member IN (SELECT oid FROM pg_roles WHERE rolcreaterole AND NOT rolsuper)
+               ))) THEN
+        RAISE EXCEPTION 'CP045 role memberships require manual reconciliation';
     END IF;
 END $$;
 
@@ -118,7 +120,7 @@ GRANT EXECUTE ON FUNCTION public.cp_admin_transition(bigint,text,text,boolean) T
 
 -- Temporarily grant schema CREATE and role membership only for ownership transfer.
 GRANT CREATE ON SCHEMA public TO cp045_owner;
-GRANT cp045_owner TO CURRENT_USER WITH ADMIN TRUE, INHERIT FALSE, SET TRUE;
+GRANT cp045_owner TO CURRENT_USER WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
 ALTER FUNCTION public.cp_admin_save(bigint,text,text,integer,integer,integer,timestamptz,timestamptz,text) OWNER TO cp045_owner;
 ALTER FUNCTION public.cp_admin_transition(bigint,text,text,boolean) OWNER TO cp045_owner;
 ALTER FUNCTION public.cp_proteger_termos() OWNER TO cp045_owner;
@@ -126,6 +128,20 @@ ALTER FUNCTION public.cp_proteger_adesao() OWNER TO cp045_owner;
 ALTER FUNCTION public.cp043_expire_reservations(integer) OWNER TO cp045_owner;
 REVOKE cp045_owner FROM CURRENT_USER;
 REVOKE CREATE ON SCHEMA public FROM cp045_owner;
+
+-- PostgreSQL grants the creator ADMIN only through the bootstrap role (OID 10).
+-- Reject inherited privileges, SET ROLE, outgoing edges and all other principals.
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_auth_members
+               WHERE member IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador'))
+                  OR (roleid IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador')) AND NOT (
+                   grantor = 10 AND admin_option AND NOT inherit_option AND NOT set_option
+                   AND member = (SELECT datdba FROM pg_database WHERE datname=current_database())
+                   AND member IN (SELECT oid FROM pg_roles WHERE rolcreaterole AND NOT rolsuper)
+               ))) THEN
+        RAISE EXCEPTION 'CP045 role memberships require manual reconciliation';
+    END IF;
+END $$;
 
 INSERT INTO public.cp045_schema_migrations(version, description)
 VALUES ('002_cp045_least_privilege_security', 'Dedicated operator, non-login definer owner and least-privilege grants');

@@ -49,8 +49,16 @@ SELECT
         AND NOT rolsuper AND NOT rolinherit AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolbypassrls) AS owner_role_safe,
     NOT pg_has_role(current_user, 'cp045_owner', 'MEMBER') AS operator_not_owner_member,
     NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS operator_has_no_memberships,
-    NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS operator_has_no_members,
-    NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname='cp045_owner')) AS owner_has_no_members,
+    NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname=current_user) AND NOT (
+                   grantor = 10 AND admin_option AND NOT inherit_option AND NOT set_option
+                   AND member = (SELECT datdba FROM pg_database WHERE datname=current_database())
+                   AND member IN (SELECT oid FROM pg_roles WHERE rolcreaterole AND NOT rolsuper)
+               )) AS operator_members_safe,
+    NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname='cp045_owner') AND NOT (
+                   grantor = 10 AND admin_option AND NOT inherit_option AND NOT set_option
+                   AND member = (SELECT datdba FROM pg_database WHERE datname=current_database())
+                   AND member IN (SELECT oid FROM pg_roles WHERE rolcreaterole AND NOT rolsuper)
+               )) AS owner_members_safe,
     NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='cp045_owner')) AS owner_has_no_memberships,
     NOT has_schema_privilege('cp045_owner', 'public', 'CREATE') AS owner_cannot_create_in_public_schema,
     has_schema_privilege(current_user, 'public', 'USAGE') AS can_use_public_schema,
@@ -145,8 +153,8 @@ def validate_production_config(engine: Any, expected_database: str | None = None
 
         required_true = (
             "is_campaign_operator", "operator_role_safe", "owner_role_safe",
-            "operator_not_owner_member", "operator_has_no_memberships", "operator_has_no_members",
-            "owner_has_no_members", "owner_has_no_memberships", "owner_cannot_create_in_public_schema",
+            "operator_not_owner_member", "operator_has_no_memberships", "operator_members_safe",
+            "owner_members_safe", "owner_has_no_memberships", "owner_cannot_create_in_public_schema",
             "can_use_public_schema", "cannot_create_in_public_schema",
             "campaigns_table", "slots_table", "joins_table", "events_table", "notifications_table",
             "save_function", "transition_function", "terms_guard_function", "joins_guard_function",

@@ -34,7 +34,7 @@ class ProductionGateTests(unittest.TestCase):
     def setUp(self):
         true_fields = (
             "is_campaign_operator", "operator_role_safe", "owner_role_safe",
-            "operator_not_owner_member", "operator_has_no_memberships", "operator_has_no_members", "owner_has_no_members",
+            "operator_not_owner_member", "operator_has_no_memberships", "operator_members_safe", "owner_members_safe",
             "owner_has_no_memberships", "owner_cannot_create_in_public_schema",
             "can_use_public_schema", "cannot_create_in_public_schema",
             "campaigns_table", "slots_table", "joins_table", "events_table", "notifications_table",
@@ -104,11 +104,11 @@ class ProductionGateTests(unittest.TestCase):
         with self.assertRaises(RuntimeError): self.run_gate(CP045_PUBLIC_SIGNUPS_ENABLED="true")
 
     def test_operator_role_must_be_restricted(self):
-        for key in ("operator_role_safe", "operator_not_owner_member", "operator_has_no_memberships", "operator_has_no_members", "cannot_create_in_public_schema"):
+        for key in ("operator_role_safe", "operator_not_owner_member", "operator_has_no_memberships", "operator_members_safe", "cannot_create_in_public_schema"):
             with self.subTest(key=key), self.assertRaises(RuntimeError): self.run_gate({**self.row, key:False})
 
     def test_owner_role_must_be_non_login_and_restricted(self):
-        for key in ("owner_role_safe", "owner_has_no_members", "owner_has_no_memberships",
+        for key in ("owner_role_safe", "owner_members_safe", "owner_has_no_memberships",
                     "owner_cannot_create_in_public_schema"):
             with self.subTest(key=key), self.assertRaises(RuntimeError): self.run_gate({**self.row, key:False})
 
