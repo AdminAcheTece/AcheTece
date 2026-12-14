@@ -6,7 +6,7 @@ services:
     region: oregon
     branch: feature/cp045-prd7-6b-hml
     autoDeployTrigger: "off"
-    buildCommand: pip install "sqlalchemy>=2,<3" "psycopg[binary]>=3.2,<4"
+    buildCommand: pip install -r requirements.txt
     startCommand: python -m ops.cp045_hml
     envVars:
       - key: HML_DATABASE_URL

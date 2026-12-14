@@ -1,6 +1,8 @@
 """One-shot smoke test for a single disposable Render database."""
 import os
 import secrets
+import subprocess
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -17,6 +19,36 @@ ROOT = Path(__file__).resolve().parents[1]
 def check(ok):
     if not ok:
         raise RuntimeError('CP045 guard failed')
+
+
+def app_suite(admin, url, operator):
+    from werkzeug.security import generate_password_hash
+    password = secrets.token_hex(20)
+    env = {k: os.environ[k] for k in ('PATH','HOME','PYTHONPATH','LD_LIBRARY_PATH') if k in os.environ}
+    env.update(DATABASE_URL=url.update_query_dict({'sslmode':'require'}).render_as_string(hide_password=False),
+               CP045_DATABASE_URL=operator.render_as_string(hide_password=False),
+               CP045_EXPECTED_DATABASE=DB, CP045_CONNECTION_MODE='render-internal',
+               CP045_TEST_PASSWORD=password, ADMIN_PASSWORD_HASH=generate_password_hash(password),
+               SECRET_KEY=secrets.token_hex(32), ADMIN_EMAIL='admin@example.test',
+               ED01_HOMOLOGACAO='true', CP045_PUBLIC_SIGNUPS_ENABLED='false', CP045_PROVIDER_ENABLED='false')
+    # Preserve the empty 7.6B fixture. Flask creates its complete model on first request.
+    if not admin.execute("SELECT to_regclass('public.cp045_empresa_fixture')").fetchone()[0]:
+        check(admin.execute("SELECT count(*) FROM public.empresa").fetchone()[0] == 0)
+        check(admin.execute("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='empresa'").fetchone()[0] == 5)
+        admin.execute("ALTER TABLE public.empresa RENAME TO cp045_empresa_fixture")
+    for mode, marker in [('off','CP045_GATE_OFF_TESTS=7'), ('on','CP045_REAL_APP_TESTS=40')]:
+        env['CP_CAMPAIGNS_ADMIN_ENABLED'] = str(mode == 'on').lower()
+        result = subprocess.run([sys.executable, 'tests/test_cp045_real_app.py', mode],
+                                env=env, capture_output=True, text=True, timeout=120, cwd=ROOT)
+        if result.returncode or marker not in result.stdout.splitlines():
+            import re
+            passed = re.findall(r'^[A-Z0-9_]+_OK$', result.stdout, re.M)
+            print('CP045_CHECK_FAILED',mode,len(passed),passed[-1:] or '-',flush=True)
+            raise RuntimeError('Application test failed')
+        print(marker,flush=True)
+        if mode == 'off':
+            admin.execute("GRANT SELECT (id,nome,apelido) ON public.empresa TO cp045_operador")
+    admin.execute("INSERT INTO public.cp045_hml_marker VALUES (77)")
 
 
 def exercise(admin, url):
@@ -42,6 +74,7 @@ def exercise(admin, url):
             check(admin.execute("SELECT count(*) FROM public.campanhas_promocionais").fetchone()[0] == 0)
         finally:
             engine.dispose()
+        app_suite(admin,url,operator)
     finally:
         admin.execute("ALTER ROLE cp045_operador PASSWORD NULL")
 
@@ -72,6 +105,9 @@ def run():
             check(not end.strip())
             admin.execute(body + f'\nINSERT INTO public.cp045_hml_marker VALUES ({step}); COMMIT;')
             print('CP045_MIGRATION_OK',step,flush=True)
+        if admin.execute("SELECT 1 FROM public.cp045_hml_marker WHERE step=77").fetchone():
+            print("CP045_ALREADY_TESTED",flush=True)
+            return
         exercise(admin, url)
         print('CP045_HML_OK',flush=True)
 
