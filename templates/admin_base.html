@@ -26,6 +26,9 @@
           <a href="{{ url_for('admin_empresas') }}"{% if request.endpoint == 'admin_empresas' %} aria-current="page"{% endif %}>{{ icone('empresa') }} Empresas cadastradas</a>
           <a href="{% if request.endpoint != 'admin_empresas' %}{{ url_for('admin_empresas') }}{% endif %}#filtros">{{ icone('config') }} Filtrar empresas</a>
           <a href="{% if request.endpoint != 'admin_empresas' %}{{ url_for('admin_empresas') }}{% endif %}#resultados">{{ icone('grafico') }} Resultados</a>
+          {% if config.get('CP_CAMPAIGNS_ADMIN_ENABLED') and 'cp045_pages' in config.get('CP045_REGISTERED_BLUEPRINTS', ()) %}
+          <a href="{{ url_for('cp045_pages.index') }}"{% if request.endpoint == 'cp045_pages.index' %} aria-current="page"{% endif %}>{{ icone('megafone') }} Campanhas promocionais</a>
+          {% endif %}
           <div class="admin-nav-exit">
 <form action="{{ url_for('admin_logout') }}" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

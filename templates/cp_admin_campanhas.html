@@ -1,0 +1,15 @@
+{% extends 'admin_base.html' %}
+{% block title %}Campanhas promocionais{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='cp045_campaigns.css') }}">
+<div id="cp-preview">
+  <h1>Campanhas promocionais</h1>
+  <p class="admin-muted">Gerencie os benefícios comerciais e acompanhe as adesões das malharias.</p>
+  <p class="admin-feedback" role="status">Painel administrativo. Campanhas permanecem em rascunho; ativação, adesões públicas e integração financeira estão desabilitadas nesta versão.</p>
+  <nav class="cp-toolbar" aria-label="Navegação de campanhas"><a class="admin-button" href="#lista">Todas as campanhas</a><a class="admin-button cp-primary" href="#nova">+ Nova campanha</a></nav>
+  <div id="cp-message" role="status" aria-live="polite"></div>
+  <div id="cp-content"></div>
+  <noscript>Ative o JavaScript para navegar no painel.</noscript>
+</div>
+<script src="{{ url_for('static', filename='cp045_campaigns.js') }}" defer></script>
+{% endblock %}
