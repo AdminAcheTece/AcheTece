@@ -17,13 +17,44 @@ done
 python tests/test_cp043_login_csrf.py main.py templates/admin_login.html
 CP_CAMPAIGNS_ADMIN_ENABLED=false python tests/test_cp045_real_app.py off
 psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE achetece_ci_app NOLOGIN'
-for script in migrations/001_* tests/001_* migrations/002_* migrations/003_*; do
-    psql -X -v ON_ERROR_STOP=1 -f "$script"
-done
+migrator=$PGUSER
+if [[ ${CP045_PROFILE:-super} != super ]]; then
+    migrator=cp045_ci_migrator
+    psql -X -v ON_ERROR_STOP=1 <<'SQL'
+CREATE ROLE cp045_ci_migrator LOGIN NOSUPERUSER CREATEROLE PASSWORD 'postgres';
+ALTER DATABASE achetece_cp045_ci OWNER TO cp045_ci_migrator;
+ALTER TABLE public.empresa OWNER TO cp045_ci_migrator;
+SQL
+fi
+migrate() {
+    psql -X -v ON_ERROR_STOP=1 -U "$migrator" -f "$1"
+}
+migrate migrations/001_*
+psql -X -v ON_ERROR_STOP=1 -f tests/001_*
+if [[ ${CP045_PROFILE:-super} == recovery ]]; then
+    # Force a genuine unexpected membership, verify atomic rollback, then resume at 002.
+    psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE cp045_owner NOLOGIN NOINHERIT; GRANT cp045_owner TO achetece_ci_app'
+    if failure=$(migrate migrations/002_* 2>&1); then exit 1; fi
+    grep -F 'memberships require manual reconciliation' <<<"$failure"
+    psql -X -v ON_ERROR_STOP=1 <<'SQL'
+DO $$ BEGIN
+    IF to_regrole('cp045_operador') IS NOT NULL
+       OR (SELECT count(*) FROM public.cp045_schema_migrations) <> 1
+       OR NOT pg_has_role('achetece_ci_app','cp045_owner','MEMBER') THEN
+        RAISE EXCEPTION 'Unexpected state after failed 002';
+    END IF;
+END $$;
+-- Remove only the synthetic conflict introduced by this test.
+DROP ROLE cp045_owner;
+SQL
+fi
+migrate migrations/002_*
+migrate migrations/003_*
 # Verify fresh permissions, then simulate upgrading a previous broad grant.
 psql -X -v ON_ERROR_STOP=1 -f tests/004_cp045_empresa.sql \
     -c 'GRANT SELECT ON public.empresa TO cp045_operador'
-for script in migrations/004_* tests/002_* tests/003_* tests/004_* tests/test_cp043_reservation_expiration.sql; do
+migrate migrations/004_*
+for script in tests/002_* tests/003_* tests/004_* tests/test_cp043_reservation_expiration.sql; do
     psql -X -v ON_ERROR_STOP=1 -f "$script"
 done
 # The service uses the same disposable password for both test logins.
