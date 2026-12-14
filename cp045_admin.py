@@ -66,6 +66,7 @@ SELECT
     NOT (has_table_privilege(current_user, 'public.campanhas_adesoes', 'INSERT') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'UPDATE') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'DELETE') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'TRUNCATE') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'REFERENCES') OR has_table_privilege(current_user, 'public.campanhas_adesoes', 'TRIGGER')) AS cannot_write_joins_directly,
     NOT (has_table_privilege(current_user, 'public.campanhas_eventos', 'INSERT') OR has_table_privilege(current_user, 'public.campanhas_eventos', 'UPDATE') OR has_table_privilege(current_user, 'public.campanhas_eventos', 'DELETE') OR has_table_privilege(current_user, 'public.campanhas_eventos', 'TRUNCATE') OR has_table_privilege(current_user, 'public.campanhas_eventos', 'REFERENCES') OR has_table_privilege(current_user, 'public.campanhas_eventos', 'TRIGGER')) AS cannot_write_events_directly,
     NOT (has_table_privilege(current_user, 'public.campanhas_notificacoes', 'INSERT') OR has_table_privilege(current_user, 'public.campanhas_notificacoes', 'UPDATE') OR has_table_privilege(current_user, 'public.campanhas_notificacoes', 'DELETE') OR has_table_privilege(current_user, 'public.campanhas_notificacoes', 'TRUNCATE') OR has_table_privilege(current_user, 'public.campanhas_notificacoes', 'REFERENCES') OR has_table_privilege(current_user, 'public.campanhas_notificacoes', 'TRIGGER')) AS cannot_write_notifications_directly,
+    NOT (has_table_privilege(current_user, 'public.empresa', 'INSERT') OR has_table_privilege(current_user, 'public.empresa', 'UPDATE') OR has_table_privilege(current_user, 'public.empresa', 'DELETE') OR has_table_privilege(current_user, 'public.empresa', 'TRUNCATE') OR has_table_privilege(current_user, 'public.empresa', 'REFERENCES') OR has_table_privilege(current_user, 'public.empresa', 'TRIGGER')) AS cannot_write_companies_directly,
 
     has_function_privilege(current_user, 'public.cp_admin_save(bigint,text,text,integer,integer,integer,timestamp with time zone,timestamp with time zone,text)', 'EXECUTE') AS can_save,
     has_function_privilege(current_user, 'public.cp_admin_transition(bigint,text,text,boolean)', 'EXECUTE') AS can_transition,
@@ -91,7 +92,12 @@ SELECT
     has_table_privilege('cp045_owner', 'public.campanhas_adesoes', 'SELECT') AS owner_can_read_joins,
     has_table_privilege('cp045_owner', 'public.campanhas_eventos', 'INSERT') AS owner_can_insert_events,
     has_sequence_privilege('cp045_owner', pg_get_serial_sequence('public.campanhas_promocionais','id'), 'USAGE') AS owner_can_use_campaign_sequence,
-    has_sequence_privilege('cp045_owner', pg_get_serial_sequence('public.campanhas_eventos','id'), 'USAGE') AS owner_can_use_event_sequence
+    has_sequence_privilege('cp045_owner', pg_get_serial_sequence('public.campanhas_eventos','id'), 'USAGE') AS owner_can_use_event_sequence,
+    NOT (has_table_privilege('cp045_owner', 'public.campanhas_promocionais', 'DELETE') OR has_table_privilege('cp045_owner', 'public.campanhas_promocionais', 'TRUNCATE') OR has_table_privilege('cp045_owner', 'public.campanhas_promocionais', 'REFERENCES') OR has_table_privilege('cp045_owner', 'public.campanhas_promocionais', 'TRIGGER')) AS owner_no_excess_campaign_privileges,
+    NOT (has_table_privilege('cp045_owner', 'public.campanhas_vagas', 'UPDATE') OR has_table_privilege('cp045_owner', 'public.campanhas_vagas', 'TRUNCATE') OR has_table_privilege('cp045_owner', 'public.campanhas_vagas', 'REFERENCES') OR has_table_privilege('cp045_owner', 'public.campanhas_vagas', 'TRIGGER')) AS owner_no_excess_slots_privileges,
+    NOT (has_table_privilege('cp045_owner', 'public.campanhas_adesoes', 'INSERT') OR has_table_privilege('cp045_owner', 'public.campanhas_adesoes', 'UPDATE') OR has_table_privilege('cp045_owner', 'public.campanhas_adesoes', 'DELETE') OR has_table_privilege('cp045_owner', 'public.campanhas_adesoes', 'TRUNCATE') OR has_table_privilege('cp045_owner', 'public.campanhas_adesoes', 'REFERENCES') OR has_table_privilege('cp045_owner', 'public.campanhas_adesoes', 'TRIGGER')) AS owner_no_write_joins,
+    NOT (has_table_privilege('cp045_owner', 'public.campanhas_eventos', 'SELECT') OR has_table_privilege('cp045_owner', 'public.campanhas_eventos', 'UPDATE') OR has_table_privilege('cp045_owner', 'public.campanhas_eventos', 'DELETE') OR has_table_privilege('cp045_owner', 'public.campanhas_eventos', 'TRUNCATE') OR has_table_privilege('cp045_owner', 'public.campanhas_eventos', 'REFERENCES') OR has_table_privilege('cp045_owner', 'public.campanhas_eventos', 'TRIGGER')) AS owner_no_excess_events_privileges,
+    NOT (has_table_privilege('cp045_owner', 'public.campanhas_notificacoes', 'SELECT') OR has_table_privilege('cp045_owner', 'public.campanhas_notificacoes', 'INSERT') OR has_table_privilege('cp045_owner', 'public.campanhas_notificacoes', 'UPDATE') OR has_table_privilege('cp045_owner', 'public.campanhas_notificacoes', 'DELETE') OR has_table_privilege('cp045_owner', 'public.campanhas_notificacoes', 'TRUNCATE') OR has_table_privilege('cp045_owner', 'public.campanhas_notificacoes', 'REFERENCES') OR has_table_privilege('cp045_owner', 'public.campanhas_notificacoes', 'TRIGGER')) AS owner_no_notifications_privileges
 """)
 
 _REQUIRED_COLUMNS = {
@@ -144,6 +150,9 @@ def validate_production_config(engine: Any, expected_database: str | None = None
             "joins_search_path_safe", "expiry_search_path_safe",
             "owner_can_manage_campaigns", "owner_can_manage_slots", "owner_can_read_joins",
             "owner_can_insert_events", "owner_can_use_campaign_sequence", "owner_can_use_event_sequence",
+            "cannot_write_companies_directly", "owner_no_excess_campaign_privileges",
+            "owner_no_excess_slots_privileges", "owner_no_write_joins",
+            "owner_no_excess_events_privileges", "owner_no_notifications_privileges",
         )
         missing = [key for key in required_true if row.get(key) is not True]
         if missing:
@@ -173,36 +182,88 @@ def validate_production_config(engine: Any, expected_database: str | None = None
 
 
 def create_campaign_engine(database_url: str | None = None,
-                           expected_database: str | None = None) -> Any:
-    """Create a separate SQLAlchemy engine for the least-privilege CP045 login.
-
-    The primary application engine is deliberately not reused or modified.
-    """
+                           expected_database: str | None = None,
+                           connection_mode: str | None = None) -> Any:
+    # Render internal: TLS require (self-signed cert; verify-full is unsupported).
+    # External: verify-full with a trusted CA. Loopback test is restricted to disposable ED01 DBs.
     raw_url = (database_url or os.getenv("CP045_DATABASE_URL", "")).strip()
     expected = (expected_database or os.getenv("CP045_EXPECTED_DATABASE", "")).strip()
     if not raw_url:
-        raise RuntimeError("CP045_DATABASE_URL ausente; conexão administrativa isolada bloqueada.")
+        raise RuntimeError("CP045_DATABASE_URL ausente; conexao isolada bloqueada.")
     if not expected or not _DB_NAME.fullmatch(expected):
-        raise RuntimeError("CP045_EXPECTED_DATABASE ausente ou inválido; conexão bloqueada.")
+        raise RuntimeError("CP045_EXPECTED_DATABASE ausente ou invalido.")
     try:
         from sqlalchemy import create_engine, make_url
         url = make_url(raw_url)
     except Exception as exc:
-        raise RuntimeError("CP045_DATABASE_URL inválida; conexão bloqueada.") from exc
+        raise RuntimeError("CP045_DATABASE_URL invalida.") from exc
     if url.get_backend_name() not in ("postgresql", "postgres"):
         raise RuntimeError("CP045_DATABASE_URL deve apontar para PostgreSQL.")
     if url.database != expected:
         raise RuntimeError("CP045_DATABASE_URL aponta para banco diferente do esperado.")
     if url.username != "cp045_operador":
-        raise RuntimeError("CP045_DATABASE_URL deve utilizar o usuário dedicado cp045_operador.")
+        raise RuntimeError("CP045_DATABASE_URL deve utilizar cp045_operador.")
     if url.drivername in ("postgres", "postgresql"):
         url = url.set(drivername="postgresql+psycopg")
     if url.drivername != "postgresql+psycopg":
-        raise RuntimeError("CP045 exige o driver PostgreSQL psycopg 3.")
-    return create_engine(
-        url, pool_pre_ping=True, pool_recycle=280, pool_timeout=30,
-        connect_args={"connect_timeout": 5},
-    )
+        raise RuntimeError("CP045 exige psycopg 3.")
+
+    mode = (connection_mode or os.getenv("CP045_CONNECTION_MODE", "")).strip().lower()
+    loopback = {"127.0.0.1", "localhost", "::1"}
+    if not mode and _enabled("ED01_HOMOLOGACAO") and expected.startswith("achetece_cp045_") and url.host in loopback:
+        mode = "loopback-test"
+    if mode not in {"render-internal", "external-verify-full", "loopback-test"}:
+        raise RuntimeError("CP045_CONNECTION_MODE ausente/invalido: use render-internal ou external-verify-full.")
+
+    query = dict(url.query)
+    sslmode = query.get("sslmode")
+    if isinstance(sslmode, (tuple, list)):
+        if len(sslmode) != 1: raise RuntimeError("sslmode deve ter um unico valor.")
+        sslmode = sslmode[0]
+    sslmode = str(sslmode).strip().lower() if sslmode is not None else ""
+
+    if mode == "render-internal":
+        if sslmode and sslmode != "require":
+            raise RuntimeError("Render internal exige sslmode=require; verify-full nao e compativel com certificado autoassinado.")
+        if query.get("sslrootcert"):
+            raise RuntimeError("Nao configure sslrootcert na conexao interna Render.")
+        query["sslmode"] = "require"
+
+    elif mode == "external-verify-full":
+        if sslmode and sslmode != "verify-full":
+            raise RuntimeError("Conexao externa exige sslmode=verify-full; modo mais fraco recusado.")
+        query["sslmode"] = "verify-full"
+        rootcert = str(query.get("sslrootcert") or os.getenv("CP045_SSLROOTCERT", "system")).strip()
+        if not rootcert:
+            raise RuntimeError("CP045_SSLROOTCERT vazio.")
+        if rootcert.lower() == "system":
+            try:
+                from psycopg import pq
+                version = int(pq.version())
+            except Exception as exc:
+                raise RuntimeError("Nao foi possivel verificar libpq para sslrootcert=system.") from exc
+            if version < 160000:
+                raise RuntimeError("sslrootcert=system exige libpq 16+; informe um arquivo CA confiavel.")
+            query["sslrootcert"] = "system"
+        else:
+            if not os.path.isfile(rootcert):
+                raise RuntimeError("CP045_SSLROOTCERT nao aponta para arquivo existente.")
+            query["sslrootcert"] = rootcert
+
+    else:
+        if not _enabled("ED01_HOMOLOGACAO"):
+            raise RuntimeError("loopback-test permitido somente com ED01_HOMOLOGACAO=true.")
+        if not expected.startswith("achetece_cp045_") or url.host not in loopback:
+            raise RuntimeError("loopback-test exige banco achetece_cp045_* e host local.")
+        if sslmode and sslmode != "disable":
+            raise RuntimeError("loopback-test exige sslmode=disable no PostgreSQL descartavel.")
+        if query.get("sslrootcert"):
+            raise RuntimeError("loopback-test nao aceita CA.")
+        query["sslmode"] = "disable"
+
+    url = url.set(query=query)
+    return create_engine(url, pool_pre_ping=True, pool_recycle=280, pool_timeout=30,
+                         connect_args={"connect_timeout": 5})
 
 
 def install_campaign_admin(app: Any, engine: Any, *, is_admin, csrf_token,

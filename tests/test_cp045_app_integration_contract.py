@@ -21,6 +21,7 @@ class CP045ApplicationIntegrationContract(unittest.TestCase):
         block = matches[0]
         self.assertIn("create_campaign_engine", block)
         self.assertIn('os.getenv("CP045_DATABASE_URL")', block)
+        self.assertIn('os.getenv("CP045_CONNECTION_MODE")', block)
         self.assertIn("install_campaign_admin(\n                app, _cp045_engine", block)
         self.assertNotIn("app, db.engine", block)
         self.assertIn('_cp045_engine.dispose()', block)
@@ -44,6 +45,16 @@ class CP045ApplicationIntegrationContract(unittest.TestCase):
         self.assertTrue((ROOT / "static" / "cp045_campaigns.css").is_file())
         self.assertTrue((ROOT / "static" / "cp045_campaigns.js").is_file())
 
+    def test_tls_modes_are_explicit_and_fail_closed(self):
+        adapter = (ROOT / "cp045_admin.py").read_text(encoding="utf-8-sig")
+        self.assertIn("CP045_CONNECTION_MODE", adapter)
+        self.assertIn("render-internal", adapter)
+        self.assertIn("external-verify-full", adapter)
+        self.assertIn('query["sslmode"] = "require"', adapter)
+        self.assertIn('query["sslmode"] = "verify-full"', adapter)
+        self.assertIn("sslrootcert", adapter)
+        self.assertIn("loopback-test", adapter)
+
     def test_migrations_are_versioned_and_atomic(self):
         schema = (ROOT / "migrations" / "001_cp045_campaigns_schema.sql").read_text(encoding="utf-8-sig")
         security = (ROOT / "migrations" / "002_cp045_security_roles.sql").read_text(encoding="utf-8-sig")
@@ -55,6 +66,13 @@ class CP045ApplicationIntegrationContract(unittest.TestCase):
         self.assertIn("GRANT cp045_owner TO CURRENT_USER WITH ADMIN TRUE, INHERIT FALSE, SET TRUE", security)
         self.assertIn("REVOKE cp045_owner FROM CURRENT_USER", security)
         self.assertIn("REVOKE CREATE ON SCHEMA public FROM cp045_owner", security)
+        security003 = (ROOT / "migrations" / "003_cp045_privilege_hardening.sql").read_text(encoding="utf-8-sig")
+        self.assertEqual(sum(line.strip().upper() == "BEGIN;" for line in security003.splitlines()), 1)
+        self.assertEqual(sum(line.strip().upper() == "COMMIT;" for line in security003.splitlines()), 1)
+        self.assertIn("002_cp045_least_privilege_security", security003)
+        self.assertIn("REVOKE CREATE ON SCHEMA public FROM PUBLIC, cp045_operador, cp045_owner", security003)
+        self.assertIn("REVOKE TEMPORARY ON DATABASE", security003)
+        self.assertIn("REVOKE ALL ON TABLE", security003)
 
 
 if __name__ == "__main__":

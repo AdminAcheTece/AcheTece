@@ -44,7 +44,10 @@ class ProductionGateTests(unittest.TestCase):
             "can_read_campaigns", "can_read_joins", "can_read_events", "can_read_companies",
             "cannot_write_campaigns_directly", "cannot_write_slots_directly",
             "cannot_write_joins_directly", "cannot_write_events_directly",
-            "cannot_write_notifications_directly", "can_save", "can_transition",
+            "cannot_write_notifications_directly", "cannot_write_companies_directly",
+            "owner_no_excess_campaign_privileges", "owner_no_excess_slots_privileges",
+            "owner_no_write_joins", "owner_no_excess_events_privileges",
+            "owner_no_notifications_privileges", "can_save", "can_transition",
             "cannot_expire_reservations", "cannot_execute_terms_guard", "cannot_execute_joins_guard",
             "save_owned_by_owner", "transition_owned_by_owner",
             "save_security_definer", "transition_security_definer",
@@ -53,6 +56,9 @@ class ProductionGateTests(unittest.TestCase):
             "joins_search_path_safe", "expiry_search_path_safe",
             "owner_can_manage_campaigns", "owner_can_manage_slots", "owner_can_read_joins",
             "owner_can_insert_events", "owner_can_use_campaign_sequence", "owner_can_use_event_sequence",
+            "cannot_write_companies_directly", "owner_no_excess_campaign_privileges",
+            "owner_no_excess_slots_privileges", "owner_no_write_joins",
+            "owner_no_excess_events_privileges", "owner_no_notifications_privileges",
         )
         self.row = {"database_name":"achetece_db", "database_user":"cp045_operador", "server_version_num":180007,
                     **{k: True for k in true_fields}}
@@ -134,6 +140,17 @@ class ProductionGateTests(unittest.TestCase):
                     "owner_can_insert_events", "owner_can_use_campaign_sequence", "owner_can_use_event_sequence"):
             with self.subTest(key=key), self.assertRaises(RuntimeError): self.run_gate({**self.row, key:False})
 
+    def test_company_table_must_be_read_only_to_operator(self):
+        with self.assertRaises(RuntimeError):
+            self.run_gate({**self.row, "cannot_write_companies_directly":False})
+
+    def test_owner_must_have_only_minimum_table_rights(self):
+        for key in ("owner_no_excess_campaign_privileges", "owner_no_excess_slots_privileges",
+                    "owner_no_write_joins", "owner_no_excess_events_privileges",
+                    "owner_no_notifications_privileges"):
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                self.run_gate({**self.row, key:False})
+
     def test_missing_column_fails_closed(self):
         self.columns = [(t,c) for t,c in self.columns if not (t == "campanhas_eventos" and c == "admin_actor")]
         with self.assertRaises(RuntimeError): self.run_gate()
@@ -148,25 +165,72 @@ class CampaignEngineTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True), self.assertRaises(RuntimeError):
             create_campaign_engine()
 
+    def test_missing_connection_mode_fails_closed(self):
+        with self.assertRaises(RuntimeError):
+            create_campaign_engine("postgresql://cp045_operador:secret@localhost:5432/achetece_db", "achetece_db")
+
     def test_non_postgres_url_fails_closed(self):
-        with self.assertRaises(RuntimeError): create_campaign_engine("sqlite:///x.db", "achetece_db")
+        with self.assertRaises(RuntimeError):
+            create_campaign_engine("sqlite:///x.db", "achetece_db", "render-internal")
 
     def test_wrong_database_fails_before_connect(self):
-        with self.assertRaises(RuntimeError): create_campaign_engine("postgresql://cp045_operador:secret@localhost:5432/other", "achetece_db")
+        with self.assertRaises(RuntimeError):
+            create_campaign_engine("postgresql://cp045_operador:secret@localhost:5432/other", "achetece_db", "render-internal")
 
     def test_wrong_login_fails_before_connect(self):
-        with self.assertRaises(RuntimeError): create_campaign_engine("postgresql://postgres:secret@localhost:5432/achetece_db", "achetece_db")
+        with self.assertRaises(RuntimeError):
+            create_campaign_engine("postgresql://postgres:secret@localhost:5432/achetece_db", "achetece_db", "render-internal")
 
-    def test_creates_dedicated_psycopg_engine(self):
+    def test_render_internal_requires_tls(self):
         import sqlalchemy
         marker = object()
         with patch.object(sqlalchemy, "create_engine", return_value=marker) as factory:
-            result = create_campaign_engine("postgresql://cp045_operador:secret@localhost:5432/achetece_db", "achetece_db")
+            result = create_campaign_engine("postgresql://cp045_operador:secret@dpg-test:5432/achetece_db", "achetece_db", "render-internal")
         self.assertIs(result, marker)
-        args, kwargs = factory.call_args
-        self.assertEqual(args[0].drivername, "postgresql+psycopg")
-        self.assertTrue(kwargs["pool_pre_ping"])
-        self.assertEqual(kwargs["connect_args"], {"connect_timeout":5})
+        self.assertEqual(factory.call_args.args[0].query["sslmode"], "require")
+        self.assertTrue(factory.call_args.kwargs["pool_pre_ping"])
+        self.assertEqual(factory.call_args.kwargs["connect_args"], {"connect_timeout":5})
+
+    def test_render_internal_rejects_verify_full(self):
+        with self.assertRaises(RuntimeError):
+            create_campaign_engine("postgresql://cp045_operador:secret@dpg-test:5432/achetece_db?sslmode=verify-full", "achetece_db", "render-internal")
+
+    def test_external_mode_requires_verify_full_and_system_ca(self):
+        import sqlalchemy, psycopg.pq
+        marker = object()
+        with patch.object(psycopg.pq, "version", return_value=160000):
+            with patch.object(sqlalchemy, "create_engine", return_value=marker) as factory:
+                result = create_campaign_engine("postgresql://cp045_operador:secret@db.example.com:5432/achetece_db", "achetece_db", "external-verify-full")
+        self.assertIs(result, marker)
+        self.assertEqual(factory.call_args.args[0].query["sslmode"], "verify-full")
+        self.assertEqual(factory.call_args.args[0].query["sslrootcert"], "system")
+
+    def test_external_mode_rejects_weaker_sslmode(self):
+        with self.assertRaises(RuntimeError):
+            create_campaign_engine("postgresql://cp045_operador:secret@db.example.com:5432/achetece_db?sslmode=require", "achetece_db", "external-verify-full")
+
+    def test_external_mode_requires_libpq_16_for_system_ca(self):
+        import sqlalchemy, psycopg.pq
+        with patch.object(psycopg.pq, "version", return_value=150000):
+            with patch.object(sqlalchemy, "create_engine") as factory:
+                with self.assertRaises(RuntimeError):
+                    create_campaign_engine("postgresql://cp045_operador:secret@db.example.com:5432/achetece_db", "achetece_db", "external-verify-full")
+        factory.assert_not_called()
+
+    def test_loopback_test_mode_is_restricted_to_disposable_homologation(self):
+        import sqlalchemy
+        marker = object()
+        url = "postgresql://cp045_operador:secret@127.0.0.1:5432/achetece_cp045_prd5b?sslmode=disable"
+        with patch.dict(os.environ, {"ED01_HOMOLOGACAO":"true"}, clear=True):
+            with patch.object(sqlalchemy, "create_engine", return_value=marker) as factory:
+                result = create_campaign_engine(url, "achetece_cp045_prd5b")
+        self.assertIs(result, marker)
+        self.assertEqual(factory.call_args.args[0].query["sslmode"], "disable")
+
+    def test_loopback_test_mode_rejects_non_test_database(self):
+        with patch.dict(os.environ, {"ED01_HOMOLOGACAO":"true"}, clear=True):
+            with self.assertRaises(RuntimeError):
+                create_campaign_engine("postgresql://cp045_operador:secret@127.0.0.1:5432/achetece_db", "achetece_db")
 
 
 if __name__ == "__main__": unittest.main(verbosity=2)
