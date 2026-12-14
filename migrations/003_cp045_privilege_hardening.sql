@@ -1,5 +1,5 @@
 -- CP045-PRD.7.1 | privilege hardening release 003
--- Grants only; no campaign/business data is modified.
+-- CP045 object grants only; shared database/schema PUBLIC privileges are preserved.
 BEGIN;
 SET LOCAL search_path = pg_catalog, public;
 DO $$
@@ -25,14 +25,14 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM pg_auth_members
         WHERE member IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador'))
-           OR roleid=(SELECT oid FROM pg_roles WHERE rolname='cp045_owner')) THEN
+           OR roleid IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador'))) THEN
         RAISE EXCEPTION 'CP045 role memberships require manual reconciliation';
     END IF;
 END $$;
 
-REVOKE CREATE ON SCHEMA public FROM PUBLIC, cp045_operador, cp045_owner;
+REVOKE CREATE ON SCHEMA public FROM cp045_operador, cp045_owner;
 DO $$ BEGIN
-    EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC, cp045_operador, cp045_owner', current_database());
+    EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM cp045_operador, cp045_owner', current_database());
 END $$;
 
 REVOKE ALL ON TABLE public.campanhas_promocionais, public.campanhas_vagas,
@@ -60,9 +60,17 @@ BEGIN
     IF v_seq IS NULL THEN RAISE EXCEPTION 'Campaign event sequence missing'; END IF;
     EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC, cp045_operador, cp045_owner', v_seq::regclass);
     EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %s TO cp045_owner', v_seq::regclass);
+
+    v_seq := pg_get_serial_sequence('public.campanhas_adesoes','id');
+    IF v_seq IS NULL THEN RAISE EXCEPTION 'Adhesion sequence missing'; END IF;
+    EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC, cp045_operador, cp045_owner', v_seq::regclass);
+
+    v_seq := pg_get_serial_sequence('public.campanhas_notificacoes','id');
+    IF v_seq IS NULL THEN RAISE EXCEPTION 'Notification sequence missing'; END IF;
+    EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC, cp045_operador, cp045_owner', v_seq::regclass);
 END $$;
 
 INSERT INTO public.cp045_schema_migrations(version, description)
 VALUES ('003_cp045_privilege_hardening',
-        'Revoke inherited PUBLIC grants and restore exact CP045 table and sequence privileges');
+        'Restrict CP045 objects while preserving shared database and schema PUBLIC privileges');
 COMMIT;

@@ -50,13 +50,14 @@ BEGIN
         RAISE EXCEPTION 'Existing cp045_operador role is not least-privilege; manual review required';
     END IF;
 END $$;
-REVOKE cp045_owner FROM cp045_operador;
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid=(SELECT oid FROM pg_roles WHERE rolname='cp045_owner')
                OR member=(SELECT oid FROM pg_roles WHERE rolname='cp045_owner')) THEN
         RAISE EXCEPTION 'Existing cp045_owner role memberships require manual reconciliation';
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='cp045_operador')) THEN
+    IF EXISTS (SELECT 1 FROM pg_auth_members
+               WHERE member=(SELECT oid FROM pg_roles WHERE rolname='cp045_operador')
+                  OR roleid=(SELECT oid FROM pg_roles WHERE rolname='cp045_operador')) THEN
         RAISE EXCEPTION 'Existing cp045_operador role memberships require manual reconciliation';
     END IF;
 END $$;
@@ -65,7 +66,7 @@ GRANT USAGE ON SCHEMA public TO cp045_owner, cp045_operador;
 REVOKE CREATE ON SCHEMA public FROM cp045_operador;
 DO $$ BEGIN
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO cp045_operador', current_database());
-    EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC, cp045_operador, cp045_owner', current_database());
+    EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM cp045_operador, cp045_owner', current_database());
 END $$;
 
 -- The definer role receives only the table rights required by cp_admin_save/transition.

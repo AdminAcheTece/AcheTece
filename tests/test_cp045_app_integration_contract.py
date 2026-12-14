@@ -62,6 +62,9 @@ class CP045ApplicationIntegrationContract(unittest.TestCase):
         self.assertEqual(sum(line.strip().upper() == "COMMIT;" for line in schema.splitlines()), 1)
         self.assertIn("001_cp045_campaigns_schema", security)
         self.assertIn("REVOKE TEMPORARY ON DATABASE", security)
+        self.assertNotIn("REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC", security)
+        self.assertNotIn("REVOKE cp045_owner FROM cp045_operador", security)
+        self.assertIn("roleid=(SELECT oid FROM pg_roles WHERE rolname='cp045_operador')", security)
         self.assertIn("must run as the database owner or superuser", security)
         self.assertIn("GRANT cp045_owner TO CURRENT_USER WITH ADMIN TRUE, INHERIT FALSE, SET TRUE", security)
         self.assertIn("REVOKE cp045_owner FROM CURRENT_USER", security)
@@ -70,9 +73,24 @@ class CP045ApplicationIntegrationContract(unittest.TestCase):
         self.assertEqual(sum(line.strip().upper() == "BEGIN;" for line in security003.splitlines()), 1)
         self.assertEqual(sum(line.strip().upper() == "COMMIT;" for line in security003.splitlines()), 1)
         self.assertIn("002_cp045_least_privilege_security", security003)
-        self.assertIn("REVOKE CREATE ON SCHEMA public FROM PUBLIC, cp045_operador, cp045_owner", security003)
+        self.assertIn("REVOKE CREATE ON SCHEMA public FROM cp045_operador, cp045_owner", security003)
+        self.assertNotIn("REVOKE CREATE ON SCHEMA public FROM PUBLIC", security003)
         self.assertIn("REVOKE TEMPORARY ON DATABASE", security003)
+        self.assertNotIn("REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC", security003)
+        self.assertIn("roleid IN (SELECT oid FROM pg_roles WHERE rolname IN ('cp045_owner','cp045_operador'))", security003)
+        self.assertIn("campanhas_adesoes", security003)
+        self.assertIn("campanhas_notificacoes", security003)
         self.assertIn("REVOKE ALL ON TABLE", security003)
+
+
+    def test_prd72_workflow_pins_actions_and_runs_postgresql_migrations(self):
+        workflow = (ROOT / ".github" / "workflows" / "cp045-prd7-2.yml").read_text(encoding="utf-8-sig")
+        self.assertIn("actions/checkout@11d5960a326750d5838078e36cf38b85af677262", workflow)
+        self.assertIn("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", workflow)
+        self.assertIn("image: postgres:18", workflow)
+        self.assertIn("migrations/003_cp045_privilege_hardening.sql", workflow)
+        self.assertIn("tests/002_cp045_operational_role.sql", workflow)
+        self.assertIn("tests/003_cp045_prd7_2_security.sql", workflow)
 
 
 if __name__ == "__main__":
