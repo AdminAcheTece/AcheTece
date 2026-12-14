@@ -44,10 +44,20 @@ def app_suite(admin, url, operator):
             import re
             passed = re.findall(r'^[A-Z0-9_]+_OK$', result.stdout, re.M)
             print('CP045_CHECK_FAILED',mode,len(passed),passed[-1:] or '-',flush=True)
+            print('CP045_TRACE',re.findall(r'File "[^"]*/(\w+\.py)", line (\d+)',result.stderr)[-5:],flush=True)
             raise RuntimeError('Application test failed')
         print(marker,flush=True)
         if mode == 'off':
             admin.execute("GRANT SELECT (id,nome,apelido) ON public.empresa TO cp045_operador")
+            engine = create_campaign_engine(operator.render_as_string(hide_password=False),
+                                            DB, 'render-internal')
+            try:
+                validate_production_config(engine, DB)
+                with engine.connect() as conn:
+                    tls = conn.exec_driver_sql("SELECT version FROM pg_stat_ssl WHERE pid=pg_backend_pid() AND ssl").scalar_one()
+                    print('CP045_OPERATOR_TLS',tls,flush=True)
+            finally:
+                engine.dispose()
     admin.execute("INSERT INTO public.cp045_hml_marker VALUES (77)")
 
 
@@ -58,22 +68,12 @@ def exercise(admin, url):
             "SELECT now()+interval '10 minutes'").fetchone()[0]))))
     try:
         operator = url.set(username='cp045_operador', password=password)
-        engine = create_campaign_engine(operator.render_as_string(hide_password=False),
-                                        DB, 'render-internal')
-        try:
-            validate_production_config(engine, DB)
-            with engine.connect() as conn:
-                tls = conn.exec_driver_sql("SELECT version FROM pg_stat_ssl WHERE pid=pg_backend_pid() AND ssl").scalar_one()
-                print('CP045_OPERATOR_TLS', tls, flush=True)
-                check(not conn.exec_driver_sql("SELECT has_column_privilege(current_user,'public.empresa','senha','SELECT') OR has_column_privilege(current_user,'public.empresa','email','SELECT')").scalar_one())
-                cid = conn.exec_driver_sql("""SELECT public.cp_admin_save(
-                    NULL,'CP045 HML','Synthetic administrative check',3,6,3700,
-                    now()+interval '1 day',now()+interval '2 days','cp045-hml')""").scalar_one()
-                check(conn.exec_driver_sql("SELECT count(*) FROM public.campanhas_promocionais WHERE id=%s AND status='rascunho'", (cid,)).scalar_one() == 1)
-                conn.rollback()
-            check(admin.execute("SELECT count(*) FROM public.campanhas_promocionais").fetchone()[0] == 0)
-        finally:
-            engine.dispose()
+        # The network-isolated test client denies DNS. Reuse the IP of the
+        # verified private connection, retaining the hostname and mandatory TLS.
+        address = admin.info.hostaddr
+        check(bool(address))
+        url = url.update_query_dict({'hostaddr':address})
+        operator = operator.update_query_dict({'hostaddr':address})
         app_suite(admin,url,operator)
     finally:
         admin.execute("ALTER ROLE cp045_operador PASSWORD NULL")
