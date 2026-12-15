@@ -848,6 +848,16 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_opts
 db.init_app(app)
 
+import cp045_access as campanha_access
+
+_ACESSO_CP045 = campanha_access.habilitado(os.environ, FINAL_DB_URI)
+
+
+def _beneficio(empresa):
+    if not _ACESSO_CP045 or empresa.id is None:
+        return None
+    return campanha_access.consultar(db.session, empresa.id)
+
 # --- DB status + offline page (checa DB por request) -------------------------
 _DB_READY = None
 _DB_LAST_CHECK = 0
@@ -1087,11 +1097,10 @@ class Empresa(db.Model):
 
     @hybrid_property
     def assinatura_ativa(self) -> bool:
-        """ED01: fail closed; apenas ATIVO e pagamento com vigência não expirada.
+        """Vigência legada ou benefício CP045 válido no ambiente isolado."""
+        return self._vigencia_legada() or bool(getattr(_beneficio(self), "liberado", False))
 
-        Mantém temporariamente as durações legadas (35/370 dias). ED02
-        substituirá por data contratual explícita após conciliação de registros.
-        """
+    def _vigencia_legada(self):
         if (self.status_pagamento or "").strip().lower() != "ativo":
             return False
         if self.data_pagamento is None:
@@ -1108,14 +1117,22 @@ class Empresa(db.Model):
              cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_ANUAL)),
             else_=cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_MENSAL),
         )
-        return and_(
+        legado = and_(
             func.lower(func.coalesce(cls.status_pagamento, "")) == "ativo",
             cls.data_pagamento.isnot(None),
             vencimento > func.now(),
         )
 
+        if _ACESSO_CP045:
+            return db.or_(legado, campanha_access.publica(cls.id))
+        return legado
+
     @property
     def assinatura_expira_em(self):
+        if _ACESSO_CP045 and not self._vigencia_legada():
+            beneficio = _beneficio(self)
+            if beneficio:
+                return beneficio.ate.astimezone(campanha_access.UTC).replace(tzinfo=None) if beneficio.ate else None
         if self.data_pagamento is None:
             return None
         dias = self._dias_por_plano(getattr(self, "plano", "mensal"))
@@ -1370,7 +1387,8 @@ def assinatura_ativa_requerida(f):
         if is_demo:
             return f(*args, **kwargs)
         status = (emp.status_pagamento or "pendente").lower()
-        if status not in ("ativo", "aprovado"):
+        habilitada = emp.assinatura_ativa if _ACESSO_CP045 else status in ("ativo", "aprovado")
+        if not habilitada:
             flash("Ative seu plano para acessar esta funcionalidade.", "error")
             return redirect(url_for("painel_malharia"))
         return f(*args, **kwargs)
@@ -2574,8 +2592,12 @@ _SITUACOES_ASSINATURA = {
 
 
 def _situacao_assinatura(empresa):
-    """Interpreta somente o que o cadastro informa sobre a assinatura."""
+    """Preserva a vigência legada e consulta o benefício quando habilitado."""
     status = (empresa.status_pagamento or "").strip().lower()
+    if _ACESSO_CP045 and not empresa._vigencia_legada():
+        beneficio = _beneficio(empresa)
+        if beneficio:
+            return ("ativa" if beneficio.liberado else "vencida"), campanha_access.ROTULOS[beneficio.estado]
     if empresa.assinatura_ativa:
         situacao = "ativa"
     elif status == "ativo" and empresa.data_pagamento:
@@ -2624,10 +2646,13 @@ def painel_malharia():
             tear.finura, tear.diametro, tear.alimentadores,
         ))
     }
+    beneficio = _beneficio(emp)
     situacao, rotulo = _situacao_assinatura(emp)
     fim_vigencia = emp.assinatura_expira_em if situacao in {"ativa", "vencida"} else None
-    renovar = bool(situacao == "ativa" and fim_vigencia <= datetime.utcnow() + timedelta(days=7))
-    mostrar_pagamento = not arquivada and (
+    if beneficio and beneficio.ate and not emp._vigencia_legada():
+        fim_vigencia = beneficio.ate.astimezone(campanha_access.BR)
+    renovar = bool(not beneficio and situacao == "ativa" and fim_vigencia and fim_vigencia <= datetime.utcnow() + timedelta(days=7))
+    mostrar_pagamento = not arquivada and not campanha_access.bloqueia_checkout(beneficio) and (
         renovar or situacao in {"pendente", "vencida", "sem_assinatura", "cancelada"}
     )
 
@@ -2643,6 +2668,8 @@ def painel_malharia():
         dados_incompletos=dados_incompletos,
         perfil_ok=_empresa_basica_completa(emp),
         arquivada=arquivada,
+        beneficio_cp045=beneficio if beneficio and not emp._vigencia_legada() else None,
+        bloquear_avulso=campanha_access.bloqueia_checkout(beneficio),
         situacao_assinatura=situacao,
         rotulo_assinatura=rotulo,
         plano=Empresa._plano_norm(emp.plano),
@@ -3327,7 +3354,7 @@ def cadastrar_teares():
         def formulario_erro(mensagem, status):
             return render_template("cadastrar_teares.html", empresa=emp, tear=t,
                                    erro_codigo_interno=mensagem,
-                                   assinatura_ativa=(emp.status_pagamento or "pendente") in ("ativo", "aprovado")), status
+                                   assinatura_ativa=emp.assinatura_ativa if _ACESSO_CP045 else (emp.status_pagamento or "pendente") in ("ativo", "aprovado")), status
         if erro_codigo:
             return formulario_erro(erro_codigo, 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400)
         db.session.add(t)
@@ -3349,7 +3376,7 @@ def cadastrar_teares():
         empresa=emp,
         teares=teares,
         tear=None,
-        assinatura_ativa=(emp.status_pagamento or "pendente") in ("ativo", "aprovado"),
+        assinatura_ativa=emp.assinatura_ativa if _ACESSO_CP045 else (emp.status_pagamento or "pendente") in ("ativo", "aprovado"),
     )
 
 # Alias amigável do painel: /painel/teares
@@ -3917,8 +3944,10 @@ def _csv_safe_cell(valor):
 
 def _situacao_assinatura_admin_sql():
     situacao = func.lower(func.trim(func.coalesce(Empresa.status_pagamento, '')))
+    adicionais = [(campanha_access.tem_contrato(Empresa.id), "vencida")] if _ACESSO_CP045 else []
     return db.case(
         (Empresa.assinatura_ativa, 'ativa'),
+        *adicionais,
         (db.and_(situacao == 'ativo', Empresa.data_pagamento.isnot(None)), 'vencida'),
         *[(situacao == origem, destino)
           for origem, destino in _SITUACOES_ASSINATURA.items() if origem],
@@ -4610,6 +4639,9 @@ def checkout():
     if not empresa:
         session.clear()
         return redirect(url_for('login'))
+
+    if campanha_access.bloqueia_checkout(_beneficio(empresa)):
+        return redirect(url_for("painel_malharia", secao="financeiro"))
 
     base = _public_base_url()
 

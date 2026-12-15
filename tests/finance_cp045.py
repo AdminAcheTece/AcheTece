@@ -606,6 +606,60 @@ class Finance(unittest.TestCase):
         )
         self.assertIsNone(self.q("SELECT 1 FROM cp045_fin.contrato").fetchone())
 
+    def acesso(self, agora, esperado, liberado):
+        acesso = self.q(
+            "SELECT estado,liberado,ate FROM cp045_fin.acessos(%s) WHERE empresa_id=1",
+            (agora,),
+        ).fetchone()
+        self.assertIsNotNone(acesso)
+        self.assertEqual(acesso[:2], (esperado, liberado))
+        calculo = self.estado(agora)
+        self.assertEqual(calculo["acesso"], liberado)
+        self.assertEqual(calculo["estado"], esperado)
+        if esperado != "conciliar":
+            self.assertEqual(calculo["ate"], acesso[2])
+
+    def test_acesso_inadimplencia(self):
+        self.webhook()
+        self.enviar()
+        self.processar()
+        self.acesso(self.v - D, "gratuita", True)
+        self.acesso(self.v, "aguardando", False)
+        self.evento("recusada", self.v)
+        self.evento("recusada", self.v + D, pid="nova", chave="tentativa")
+        self.acesso(self.v + 5 * D - timedelta(seconds=1), "tolerancia", True)
+        self.acesso(self.v + 5 * D, "suspensa", False)
+        self.acesso(self.v + 30 * D, "cancelar", False)
+        self.cancelar(self.v + 30 * D)
+        self.acesso(self.v + 31 * D, "cancelada", False)
+
+    def test_acesso_regularizacao(self):
+        self.webhook()
+        self.enviar()
+        self.processar()
+        self.evento("recusada", self.v)
+        self.acesso(self.v + 6 * D, "suspensa", False)
+        self.evento("aprovada", self.v + 7 * D, chave="regular")
+        self.acesso(self.v + 7 * D, "paga", True)
+        self.cancelar(self.v + 8 * D)
+        self.acesso(self.v + 9 * D, "cancelada", True)
+        self.acesso(f.mes(mp.data(self.sub["date_created"]), 7), "cancelada", False)
+
+    def test_acesso_cancelamento_dias(self):
+        self.webhook("dias180")
+        fim = mp.data(self.sub["date_created"]) + 180 * D
+        self.sub["next_payment_date"] = fim.isoformat()
+        self.enviar()
+        self.processar()
+        self.cancelar(fim - D)
+        self.acesso(fim - timedelta(seconds=1), "cancelada", True)
+        self.acesso(fim, "cancelada", False)
+        self.assertFalse(
+            self.q(
+                "SELECT has_function_privilege('cp045_operador','cp045_fin.acessos(timestamptz)','EXECUTE')"
+            ).fetchone()[0]
+        )
+
     def test_ancora(self):
         t = datetime(2028, 1, 31, 12, tzinfo=f.BR)
         self.assertEqual(f.mes(t, 1).day, 29)

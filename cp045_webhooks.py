@@ -1,10 +1,6 @@
 """Webhook CP045 para o banco descartável. Sem registro automático no app comercial."""
 
-import hashlib
-import hmac
-import re
 import secrets
-import time
 
 import psycopg
 from flask import Blueprint, request
@@ -12,8 +8,7 @@ from psycopg.rows import dict_row
 
 import cp045_finance as fin
 import cp045_mp_hml as mp
-
-ASSUNTOS = {"subscription_preapproval", "subscription_authorized_payment", "payment"}
+from cp045_signature import AssinaturaInvalida, validar_entrega
 
 
 def _local(db):
@@ -37,28 +32,6 @@ def preparar(db, adesao, *, conta, aplicativo, pagador, aceite, calendario="mese
         return ref
 
 
-def autenticar(segredo, assinatura, pedido, recurso):
-    mp.identificador(recurso)
-    mp.identificador(pedido)
-    partes = {}
-    mp.exigir(isinstance(assinatura, str) and len(assinatura) <= 160, "assinatura")
-    for parte in assinatura.split(","):
-        k, _, v = parte.strip().partition("=")
-        mp.exigir(k in ("ts", "v1") and k not in partes, "assinatura")
-        partes[k] = v
-    ts = partes.get("ts", "")
-    digest = partes.get("v1", "")
-    mp.exigir(
-        re.fullmatch("[0-9]{10}", ts) and re.fullmatch("[0-9a-f]{64}", digest),
-        "assinatura",
-    )
-    mp.exigir(abs(time.time() - int(ts)) <= 300, "prazo")
-    manifest = f"id:{recurso.lower()};request-id:{pedido};ts:{ts};"
-    esperado = hmac.new(segredo, manifest.encode(), hashlib.sha256).hexdigest()
-    mp.exigir(hmac.compare_digest(esperado, digest), "assinatura")
-    return hashlib.sha256(pedido.encode()).hexdigest()
-
-
 def criar_blueprint(conectar, segredo):
     """conectar devolve uma conexão nova. O 202 só sai depois do commit."""
     mp.exigir(isinstance(segredo, bytes) and len(segredo) >= 16, "segredo")
@@ -67,29 +40,14 @@ def criar_blueprint(conectar, segredo):
     @bp.post("/hml/cp045/webhook")
     def receber():
         try:
-            ids = request.args.getlist("data.id")
-            mp.exigir(len(ids) == 1, "id")
-            recurso = ids[0].lower()
-            chave = autenticar(
-                segredo,
-                request.headers.get("X-Signature"),
-                request.headers.get("X-Request-Id"),
-                recurso,
-            )
-        except mp.Conciliar:
+            chave, assunto, recurso = validar_entrega(request, segredo)
+        except AssinaturaInvalida:
             return "", 401
-        if request.content_length is None or request.content_length > 16384:
+        except OverflowError:
             return "", 413
+        except (ValueError, RecursionError):
+            return "", 400
         try:
-            msg = mp.objeto(request.get_json(silent=True))
-            assunto = msg.get("type")
-            mp.exigir(
-                isinstance(assunto, str)
-                and assunto in ASSUNTOS
-                and msg.get("live_mode") is False
-                and str(mp.objeto(msg.get("data")).get("id") or "").lower() == recurso,
-                "mensagem",
-            )
             with conectar() as db:
                 _local(db)
                 with db.transaction():
