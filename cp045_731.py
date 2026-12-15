@@ -48,7 +48,7 @@ def preparar(c):
 def contratar(c, v):
     p = v.plano()
     v.validar_plano(p)
-    exigir(all(s["status"] in ("cancelled", "canceled") for s in v.listar(p["id"])))
+    exigir(not v.listar(p["id"]))
     with c.transaction():
         c.execute("SELECT pg_advisory_xact_lock(450732)")
         exigir(
@@ -99,7 +99,7 @@ def retomar(c, v):
         (p["id"], v.conta, p["application_id"], v.comprador)
         == (pid, conta, app, comprador)
     )
-    exigir(all(s["status"] in ("cancelled", "canceled") for s in v.listar(pid)))
+    exigir(not v.listar(pid))
     exigir(
         c.execute("""SELECT 1 FROM cp045_hml.ensaio e JOIN public.campanhas_adesoes a ON a.id=e.adesao
        WHERE NOT e.revisao AND e.sid IS NULL AND a.status='aguardando_provedor'
@@ -190,6 +190,13 @@ def ciclo(c, fabrica=Vendedor):
 
 def rotina(app, db):
     print("CP045HML731 rotina_ativa", flush=True)
+    from cp045_verificar731 import conferir
+
+    try:
+        with app.app_context(), conectar(db.engine) as c:
+            conferir(c)
+    except ERROS as exc:
+        print("CP045HML732 erro", type(exc).__name__, flush=True)
     while True:
         try:
             with app.app_context(), conectar(db.engine) as c:

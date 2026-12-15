@@ -38,7 +38,7 @@ class Fake:
     def __call__(self, tipo, codigo):
         return {
             "preapproval_plan": self.plano(),
-            "preapproval": self.itens[0],
+            "preapproval": self.itens[0] if self.itens else None,
             "authorized_payments/search": {"results": [], "paging": {"total": 0}},
         }[tipo]
 
@@ -51,6 +51,14 @@ def testar(c):
             v = Fake()
             assert m.contratar(c, v) == v.plano()["init_point"]
             v.itens = [{"status": "cancelled"}]
+            for acao in (m.retomar, m.contratar):
+                try:
+                    acao(c, v)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("comprador anterior")
+            v.itens = []
             assert m.retomar(c, v) == v.plano()["init_point"]
             assert (
                 c.execute("SELECT count(*) FROM public.campanhas_adesoes").fetchone()[0]
