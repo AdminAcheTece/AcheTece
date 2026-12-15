@@ -138,6 +138,27 @@ def descobrir(c, v, row):
         and s["payer_id"] == comprador
         and s.get("external_reference") in (None, "", ref)
     )
+    try:
+        exigir(
+            fin.prazo_180(
+                mp.data(s["date_created"]), mp.data(s.get("next_payment_date"))
+            )
+        )
+        resumo = mp.objeto(s.get("summarized"))
+        for campo in (
+            "charged_quantity",
+            "charged_amount",
+            "pending_charge_quantity",
+            "pending_charge_amount",
+        ):
+            mp.valor(resumo.get(campo), 0)
+    except ValueError:
+        c.execute(
+            "UPDATE cp045_hml.ensaio SET sid=%s,revisao=true WHERE adesao=%s AND sid IS NULL",
+            (sid, aid),
+        )
+        print("CP045HML731 gratuidade_nao_comprovada", flush=True)
+        return
     with c.transaction():
         exigir(
             c.execute(
@@ -190,13 +211,6 @@ def ciclo(c, fabrica=Vendedor):
 
 def rotina(app, db):
     print("CP045HML731 rotina_ativa", flush=True)
-    from cp045_verificar731 import conferir
-
-    try:
-        with app.app_context(), conectar(db.engine) as c:
-            conferir(c)
-    except ERROS as exc:
-        print("CP045HML732 erro", type(exc).__name__, flush=True)
     while True:
         try:
             with app.app_context(), conectar(db.engine) as c:
@@ -204,6 +218,11 @@ def rotina(app, db):
         except ERROS as exc:
             print("CP045HML731 pausa", type(exc).__name__, flush=True)
         time.sleep(45)
+
+
+def _checkout_permitido():
+    # Ensaio suspenso após divergência de gratuidade e live_mode.
+    return False
 
 
 def registrar(app, db, limiter):
@@ -250,6 +269,11 @@ def registrar(app, db, limiter):
         try:
             with conectar(db.engine) as c:
                 if request.method == "POST":
+                    if not _checkout_permitido():
+                        return (
+                            "Checkout suspenso para revisão da gratuidade. Não tente outro pagamento.",
+                            409,
+                        )
                     if request.form.get("retomar") == "sim":
                         return redirect(retomar(c, Vendedor()), 303)
                     if request.form.get("aceite") != ACEITE:
@@ -261,7 +285,13 @@ def registrar(app, db, limiter):
                     EXISTS(SELECT FROM cp045_fin.caixa WHERE recurso=e.sid AND estado='revisar'),e.sid IS NULL AND a.reserva_expira_em>clock_timestamp()
                     FROM cp045_hml.ensaio e JOIN public.campanhas_adesoes a ON a.id=e.adesao
                     LEFT JOIN cp045_fin.acessos(now()) x ON x.empresa_id=a.empresa_id""").fetchone()
-                return render_template("cp045_731.html", r=r, aceite=ACEITE, br=fin.BR)
+                return render_template(
+                    "cp045_731.html",
+                    r=r,
+                    aceite=ACEITE,
+                    br=fin.BR,
+                    suspenso=not _checkout_permitido(),
+                )
         except ERROS:
             return (
                 "Não foi possível confirmar a operação. Volte à página para consultar a reserva antes de tentar novamente.",

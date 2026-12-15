@@ -46,7 +46,7 @@ class Fake:
 def testar(c):
     assert c.info.host == "127.0.0.1" and c.info.dbname == "achetece_release_v1_test"
     m.preparar(c)
-    for modo in ["ok", "duas", "incompleto", "errado", "expirado"]:
+    for modo in ["ok", "duas", "incompleto", "errado", "expirado", "cobranca", "prazo"]:
         with c.transaction(force_rollback=True):
             v = Fake()
             assert m.contratar(c, v) == v.plano()["init_point"]
@@ -101,6 +101,10 @@ def testar(c):
                 v.itens.append(dict(s, id="outro"))
             if modo == "incompleto":
                 del s["summarized"]
+            if modo == "cobranca":
+                s["summarized"]["charged_amount"] = 37
+            if modo == "prazo":
+                s["next_payment_date"] = (t + timedelta(days=31)).isoformat()
             if modo == "errado":
                 s["payer_id"] = 31
             try:
@@ -108,6 +112,11 @@ def testar(c):
             except ValueError:
                 if modo != "errado":
                     raise
+            if modo in ("cobranca", "prazo", "incompleto"):
+                assert c.execute("select revisao from cp045_hml.ensaio").fetchone()[0]
+                assert (
+                    c.execute("select count(*) from cp045_fin.caixa").fetchone()[0] == 0
+                )
             acesso = c.execute(
                 "select estado,liberado from cp045_fin.acessos(clock_timestamp())"
             ).fetchall()

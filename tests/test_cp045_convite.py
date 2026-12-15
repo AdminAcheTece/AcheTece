@@ -72,10 +72,30 @@ class TestConvite(unittest.TestCase):
                 ).status_code,
                 303,
             )
-            self.assertEqual(post(url, data={"csrf_token": token()}).status_code, 400)
-            reservar.assert_not_called()
+            self.assertIn("Contratação suspensa", c.get(url).text)
+            with patch.object(m, "_checkout_permitido", return_value=True):
+                anterior = token()
             self.assertEqual(
-                post(url, data={"csrf_token": token(), "aceite": m.ACEITE}).status_code,
-                303,
+                post(
+                    url, data={"csrf_token": anterior, "aceite": m.ACEITE}
+                ).status_code,
+                409,
             )
-            reservar.assert_called_once()
+            self.assertEqual(
+                post(url, data={"csrf_token": anterior, "retomar": "sim"}).status_code,
+                409,
+            )
+            reservar.assert_not_called()
+            limiter.enabled = False
+            with patch.object(m, "_checkout_permitido", return_value=True):
+                self.assertEqual(
+                    post(url, data={"csrf_token": token()}).status_code, 400
+                )
+                reservar.assert_not_called()
+                self.assertEqual(
+                    post(
+                        url, data={"csrf_token": token(), "aceite": m.ACEITE}
+                    ).status_code,
+                    303,
+                )
+                reservar.assert_called_once()

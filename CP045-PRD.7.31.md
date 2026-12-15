@@ -1,5 +1,7 @@
 # Ensaio integrado em homologação
 
+**Ensaio suspenso em 15/12/2026.** A segunda adesão do comprador ao plano resultou em pagamento aprovado de R$ 37 com live_mode verdadeiro, sem gratuidade. A próxima data indicada foi 15/01/2027. Conferir a fatura externa antes de concluir se houve débito real. O bloqueio do checkout não cancela a recorrência nem efetua estorno. O roteiro abaixo descreve o fluxo anterior e não deve ser executado enquanto o incidente estiver aberto.
+
 O serviço achetece-assinaturas-hml usa uma vaga fictícia, sem vínculo com um cadastro comercial. Acesse /hml/cp045/adesao com CP045_HML_CONVITE obtido no painel privado do Render. Alterar o convite invalida as sessões do ensaio. O convite não concede privilégios administrativos. Nunca copie credenciais do Mercado Pago para o formulário.
 
 Aceitar o teste abre o checkout em outra aba. A reserva dura 30 minutos. Usar comprador e cartão de teste. Verificar 180 dias e R$ 37 mensais. O aceite se limita ao ensaio, sem alterar as condições da produção. Voltar à primeira aba e atualizar a situação. O retorno do navegador não confirma o benefício.
