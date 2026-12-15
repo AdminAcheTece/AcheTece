@@ -55,6 +55,8 @@ psql -X -v ON_ERROR_STOP=1 -f tests/004_cp045_empresa.sql \
     -c 'GRANT SELECT ON public.empresa TO cp045_operador'
 migrate migrations/004_*
 migrate migrations/005_*
+migrate migrations/006_*
+PYTHONPATH=".:${PYTHONPATH:-}" PGUSER="$migrator" python tests/finance_cp045.py
 psql -X -v ON_ERROR_STOP=1 -f tests/005_cp045_commercial_limits.sql
 for script in tests/002_* tests/003_* tests/004_* tests/test_cp043_reservation_expiration.sql; do
     psql -X -v ON_ERROR_STOP=1 -f "$script"
@@ -63,3 +65,4 @@ done
 psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE cp045_operador PASSWORD 'postgres'"
 PYTHONPATH=".:${PYTHONPATH:-}" python tests/cp045_check_acl.py
 CP_CAMPAIGNS_ADMIN_ENABLED=true python tests/test_cp045_real_app.py on
+PYTHONPATH=".:${PYTHONPATH:-}" PGUSER="$migrator" python tests/finance_concurrency.py
