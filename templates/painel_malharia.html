@@ -73,6 +73,18 @@
       {% endif %}
       {% if arquivada %}
         <p class="painel-resumo">A malharia está arquivada. Fale com o suporte para revisar a publicação.</p>
+      {% elif beneficio_cp045 %}
+        <p class="painel-resumo">
+          {% if beneficio_cp045.estado == 'cancelada' %}
+            A renovação foi cancelada. {{ 'Seu acesso continua até o fim da vigência.' if beneficio_cp045.liberado else 'A vigência terminou.' }}
+          {% elif beneficio_cp045.estado in ('tolerancia','suspensa') %}
+            Regularize o pagamento da assinatura no Mercado Pago. A publicação será restabelecida após a confirmação.
+          {% elif beneficio_cp045.estado == 'gratuita' %}
+            Você está no período gratuito da campanha.
+          {% elif beneficio_cp045.estado == 'conciliar' %}
+            Fale com o suporte para conferir a assinatura.
+          {% endif %}
+        </p>
       {% elif situacao_assinatura in assinatura_descricao %}
         <p class="painel-resumo">{{ assinatura_descricao[situacao_assinatura] }}</p>
       {% endif %}
@@ -92,7 +104,7 @@
         <ul><li>Teares disponíveis na busca durante a vigência</li><li>Acompanhamento das visitas e dos contatos</li>
           {% if chave == 'anual' and desconto_anual %}<li>Economia de 15% sobre 12 mensalidades</li>{% endif %}</ul>
         <div><strong class="plano-preco">{{ valor }}</strong> / {{ 'mês' if chave == 'mensal' else 'ano' }}</div>
-        {% if not arquivada %}<a class="painel-botao" href="{{ url_for('checkout', plano=chave) }}">Pagar no Mercado Pago <img class="portal-mp" src="{{ url_for('static', filename='mercado-pago-icone.png') }}" alt="" width="23" height="16"></a>{% endif %}
+        {% if not arquivada and not bloquear_avulso %}<a class="painel-botao" href="{{ url_for('checkout', plano=chave) }}">Pagar no Mercado Pago <img class="portal-mp" src="{{ url_for('static', filename='mercado-pago-icone.png') }}" alt="" width="23" height="16"></a>{% endif %}
       </article>
     {% endfor %}
     </div>

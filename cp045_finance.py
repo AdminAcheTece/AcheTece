@@ -21,6 +21,8 @@ def mes(inicio, n):
 
 
 def _elegivel(q, cnpj, empresa):
+    # Serializa inclusive tentativas com outro CNPJ para a mesma empresa.
+    q.execute("SELECT pg_advisory_xact_lock(450732,%s::integer)", (empresa,))
     registro = q.execute(
         """
         SELECT verificada_em,valida_ate FROM cp045_fin.elegibilidade WHERE cnpj=%s AND empresa_id=%s
@@ -31,6 +33,16 @@ def _elegivel(q, cnpj, empresa):
     agora = _agora(q)
     if not registro or not registro["verificada_em"] <= agora < registro["valida_ate"]:
         raise ValueError("Histórico desconhecido, vencido ou impeditivo")
+    if q.execute(
+        """SELECT 1 FROM cp045_fin.elegibilidade
+            WHERE empresa_id=%s AND cnpj<>%s AND (ja_pagou OR ja_usou)
+            UNION ALL SELECT 1 FROM public.campanhas_adesoes
+            WHERE empresa_id=%s AND cnpj<>%s AND
+            (confirmada_em IS NOT NULL OR status IN ('reservada','aguardando_provedor','reconciliacao'))
+            LIMIT 1""",
+        (empresa, cnpj, empresa, cnpj),
+    ).fetchone():
+        raise ValueError("Empresa com histórico impeditivo ou reserva em andamento")
     return agora
 
 
@@ -72,7 +84,14 @@ def reservar(db, campanha, empresa, cnpj, referencia):
 
 def encaminhar(db, adesao):
     """Antes do contato externo. Não repetir criação quando o resultado for incerto."""
-    with db.transaction():
+    with db.transaction(), db.cursor(row_factory=dict_row) as q:
+        dados = q.execute(
+            "SELECT cnpj,empresa_id FROM public.campanhas_adesoes WHERE id=%s AND status='reservada' FOR UPDATE",
+            (adesao,),
+        ).fetchone()
+        if not dados:
+            raise ValueError("Reserva indisponível")
+        _elegivel(q, dados["cnpj"], dados["empresa_id"])
         row = db.execute(
             """UPDATE public.campanhas_adesoes SET status='aguardando_provedor'
             WHERE id=%s AND status='reservada' AND reserva_expira_em>clock_timestamp()
@@ -119,7 +138,24 @@ def _entrega(q, chave, original):
         raise ValueError("Identificador de entrega já associado a outro evento")
 
 
-def confirmar(db, adesao, assinatura, aceite, chave, instante):
+def prazo_180(inicio, fim):
+    """Tolera até um segundo de atraso, sem antecipação."""
+    esperado = inicio.astimezone(BR) + 180 * DIA
+    return (
+        fim.tzinfo is not None
+        and fim.astimezone(BR).date() == esperado.date()
+        and 0 <= (fim - esperado).total_seconds() <= 1
+    )
+
+
+def vencimento(c, pagos):
+    # O contrato de meses mantém a âncora original, inclusive nos dias 29 a 31.
+    if c["fim_gratis"] == mes(c["inicio"], c["meses_gratis"]):
+        return mes(c["inicio"], c["meses_gratis"] + pagos)
+    return mes(c["fim_gratis"], pagos)
+
+
+def confirmar(db, adesao, assinatura, aceite, chave, instante, *, fim_dias=None):
     """Após autorização verificada pelo adaptador. Aceite identifica a prova versionada."""
     with db.transaction(), db.cursor(row_factory=dict_row) as q:
         a = q.execute(
@@ -149,6 +185,18 @@ def confirmar(db, adesao, assinatura, aceite, chave, instante):
         ):
             raise ValueError("Autorização fora da reserva, conciliar")
         fim = mes(instante, a["meses_gratis"])
+        if fim_dias is not None:
+            if not (
+                a["meses_gratis"] == 6
+                and prazo_180(instante, fim_dias)
+                and q.execute(
+                    """SELECT 1 FROM cp045_fin.intencao
+                        WHERE adesao=%s AND aceite=%s AND calendario='dias180'""",
+                    (adesao, aceite),
+                ).fetchone()
+            ):
+                raise ValueError("Calendário sem aceite compatível")
+            fim = fim_dias.astimezone(BR)
         q.execute(
             """UPDATE public.campanhas_adesoes SET status='autorizada',
             mp_assinatura_id=%s,confirmada_em=%s,gratuidade_inicio_em=%s,
@@ -195,7 +243,7 @@ def _ler(q, assinatura):
 
 def _estado(c, eventos, agora):
     pagos = sum(e["tipo"] == "aprovada" for e in eventos)
-    ate = mes(c["inicio"], c["meses_gratis"] + pagos)
+    ate = vencimento(c, pagos)
     falha = min(
         (
             e["instante"].astimezone(BR)
@@ -294,11 +342,11 @@ def registrar(
             ):
                 raise ValueError("Conferir pagamento original")
         elif tipo != "cancelada":
-            vencimento = mes(c["inicio"], c["meses_gratis"] + pagos)
+            limite = vencimento(c, pagos)
             if (
                 estado in ("cancelar", "cancelada", "conciliar")
                 or ciclo != pagos + 1
-                or instante < vencimento
+                or instante < limite
                 or (falha and instante < falha)
             ):
                 raise ValueError("Compensação fora do ciclo, conciliar")
