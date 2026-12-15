@@ -5374,6 +5374,8 @@ from cp045_observador import auditar
 auditar(app, db)
 from cp045_recibos import preparar, amostra
 preparar(app, db)
+from cp045_730 import iniciar730
+iniciar730(app, db)
 
 # Entry point local
 # --------------------------------------------------------------------
