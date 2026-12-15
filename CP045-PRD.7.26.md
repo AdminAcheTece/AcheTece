@@ -16,3 +16,22 @@ Antes de integrar a contratação, validar os IDs do recebedor, aplicativo e
 pagador por fonte confiável, coletar o aceite versionado e definir reconciliação
 para respostas incompletas. O módulo não cria nem cancela assinaturas, não
 captura dados de cartão e não usa as variáveis de pagamento da produção.
+
+## Evidência de homologação de 15/12/2026
+
+No serviço achetece-assinaturas-hml, o teste confirmou o vendedor brasileiro
+de teste por users/me e consultou preapproval_plan/search e preapproval/search
+com HTTP 200. A consulta inicial não encontrou planos. O POST de um plano
+AcheTece CP045 HML 6M BRL37 retornou 201. O GET pelo identificador retornou 200
+com vendedor, nome, identificador, estado ativo, recorrência mensal em BRL 37,
+free_trial de seis meses e init_point presente. A URL não foi aberta.
+Execução temporária no commit bcb3f61 da branch release/assinaturas-v1.
+Código restaurado em 66d3fd5. O plano de teste foi mantido.
+
+Para continuar, localizar o plano pelo vendedor e nome, conferir a identidade
+e os termos atuais e reutilizar o plano. Não recriar ao repetir o teste.
+Ainda é necessário validar o vínculo de uma adesão com a reserva, o aceite do
+comprador de teste, o calendário efetivo da primeira cobrança, a ausência de
+cobrança antecipada e o cancelamento. A consulta de homologação usou as
+credenciais configuradas no serviço. O prefixo do token não foi registrado
+e a compatibilidade do filtro do módulo local permanece em aberto.
