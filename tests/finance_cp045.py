@@ -8,6 +8,7 @@ from unittest.mock import patch
 import psycopg
 
 import cp045_finance as f
+import cp045_mp_hml as mp
 
 D = f.DIA
 CNPJ = "12345678000195"
@@ -205,6 +206,120 @@ class Finance(unittest.TestCase):
                 "SELECT has_schema_privilege('cp045_operador','cp045_fin','USAGE')"
             ).fetchone()[0]
         )
+
+    def preparar_mp(self):
+        self.a = f.reservar(self.db, self.c, 1, CNPJ, "ref")["id"]
+        f.encaminhar(self.db, self.a)
+        inicio = self.q("SELECT clock_timestamp()").fetchone()[0]
+        self.v = f.mes(inicio, 6)
+        mensal = {
+            "frequency": 1,
+            "frequency_type": "months",
+            "currency_id": "BRL",
+            "transaction_amount": 37,
+        }
+        self.plano = {
+            "id": "1",
+            "status": "active",
+            "collector_id": 10,
+            "application_id": 20,
+            "auto_recurring": {
+                **mensal,
+                "free_trial": {"frequency": 6, "frequency_type": "months"},
+            },
+        }
+        self.sub = {
+            "id": "sub",
+            "status": "authorized",
+            "preapproval_plan_id": "1",
+            "external_reference": "ref",
+            "collector_id": 10,
+            "application_id": 20,
+            "payer_id": 30,
+            "auto_recurring": mensal,
+            "date_created": inicio.isoformat(),
+            "next_payment_date": self.v.isoformat(),
+            "summarized": {
+                "charged_quantity": 0,
+                "charged_amount": 0,
+                "pending_charge_quantity": 0,
+                "pending_charge_amount": 0,
+            },
+        }
+
+    def verificar_mp(self):
+        def simular(recurso, codigo):
+            return {
+                ("preapproval_plan", "1"): self.plano,
+                ("preapproval", "sub"): self.sub,
+            }[recurso, codigo]
+
+        return mp.verificar(
+            self.db,
+            self.a,
+            "sub",
+            conta=10,
+            app=20,
+            pagador=30,
+            aceite="v1",
+            consultar=simular,
+        )
+
+    def test_mp_autorizacao(self):
+        self.preparar_mp()
+        self.assertTrue(self.verificar_mp())
+        self.assertFalse(self.verificar_mp())
+        self.assertEqual(self.estado(self.v - D)["estado"], "gratuita")
+        self.assertEqual(self.estado(self.v)["pagas"], 0)
+
+    def test_mp_divergencias(self):
+        self.preparar_mp()
+        for alvo, campo, v in [
+            (self.sub, "live_mode", True),
+            (self.sub, "status", "pending"),
+            (self.sub, "payer_id", 31),
+            (self.sub, "collector_id", 11),
+            (self.plano, "application_id", 21),
+            (self.sub, "external_reference", "outra"),
+            (self.sub, "preapproval_plan_id", "2"),
+            (self.plano["auto_recurring"]["free_trial"], "frequency", 5),
+            (self.sub["auto_recurring"], "transaction_amount", 38),
+            (self.plano["auto_recurring"], "currency_id", "USD"),
+            (self.sub["summarized"], "charged_amount", 37),
+            (self.sub["summarized"], "pending_charge_quantity", 1),
+            (self.sub, "next_payment_date", (self.v - D).isoformat()),
+            (self.sub, "next_payment_date", None),
+        ]:
+            with (
+                self.subTest(campo=campo),
+                patch.dict(alvo, {campo: v}),
+                self.assertRaises(mp.Conciliar),
+            ):
+                self.verificar_mp()
+        self.assertIsNone(self.q("SELECT 1 FROM cp045_fin.contrato").fetchone())
+
+    def test_mp_sem_reenvio(self):
+        self.preparar_mp()
+        with self.assertRaises(mp.Conciliar):
+            mp.consulta_teste("invalido")
+        with patch("cp045_mp_hml.requests.Session") as sessao:
+            get = sessao.return_value.__enter__.return_value.get
+            get.side_effect = mp.requests.Timeout()
+            with self.assertRaises(mp.Conciliar):
+                mp.verificar(
+                    self.db,
+                    self.a,
+                    "sub",
+                    conta=10,
+                    app=20,
+                    pagador=30,
+                    aceite="v1",
+                    consultar=mp.consulta_teste("TEST-ficticio"),
+                )
+            self.assertEqual(get.call_count, 1)
+        self.assertIsNone(self.q("SELECT 1 FROM cp045_fin.contrato").fetchone())
+        with self.assertRaises(ValueError):
+            f.encaminhar(self.db, self.a)
 
     def test_ancora(self):
         t = datetime(2028, 1, 31, 12, tzinfo=f.BR)
