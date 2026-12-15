@@ -1,14 +1,14 @@
-"""Webhook CP045 para o banco descartável. Sem registro automático no app comercial."""
+"""Webhook CP045 para os bancos de teste. Sem registro automático no app comercial."""
 
 import secrets
 
 import psycopg
-from cp045_730 import autorizado
 from flask import Blueprint, request
 from psycopg.rows import dict_row
 
 import cp045_finance as fin
 import cp045_mp_hml as mp
+from cp045_730 import autorizado
 from cp045_signature import AssinaturaInvalida, validar_entrega
 
 
@@ -33,15 +33,17 @@ def preparar(db, adesao, *, conta, aplicativo, pagador, aceite, calendario="mese
         return ref
 
 
-def criar_blueprint(conectar, segredo):
+def criar_blueprint(conectar, segredo, *, rota="/hml/cp045/webhook"):
     """conectar devolve uma conexão nova. O 202 só sai depois do commit."""
     mp.exigir(isinstance(segredo, bytes) and len(segredo) >= 16, "segredo")
     bp = Blueprint("cp045_webhooks", __name__)
 
-    @bp.post("/hml/cp045/webhook")
+    @bp.post(rota)
     def receber():
         try:
             chave, assunto, recurso = validar_entrega(request, segredo)
+            if recurso == "123456":
+                return "", 400
         except AssinaturaInvalida:
             return "", 401
         except OverflowError:

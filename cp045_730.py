@@ -3,6 +3,7 @@
 import hashlib
 import os
 from pathlib import Path
+
 import psycopg
 
 BASE = "achetece_release_v1_test"
@@ -95,26 +96,6 @@ def instalar(c):
             c.execute("SELECT count(*)=0 FROM cp045_fin.acessos(now())").fetchone()[0]
         )
     return "instalada"
-
-
-def iniciar730(app, db):
-    if "cp045_simulacao" not in app.view_functions:
-        return
-    try:
-        with app.app_context(), conectar(db.engine) as c:
-            verificar(c)
-            from ensaio730 import executar
-
-            executar(c)
-            resultado = "verificada"
-        print("CP045HML730", resultado, flush=True)
-    except Exception as exc:
-        print(
-            "CP045HML730 bloqueada",
-            type(exc).__name__,
-            getattr(exc, "sqlstate", None),
-            flush=True,
-        )
 
 
 def autorizado(c):

@@ -5,10 +5,10 @@ from datetime import datetime
 from decimal import Decimal
 
 import requests
-from cp045_730 import autorizado
 from psycopg.rows import dict_row
 
 import cp045_finance as fin
+from cp045_730 import autorizado
 
 
 class Conciliar(ValueError):
@@ -129,7 +129,7 @@ def verificar(
     consultar,
     calendario="meses",
 ):
-    """Somente banco de CI local. IDs esperados vêm do servidor, nunca do retorno do navegador."""
+    """Somente CI local ou serviço de homologação validado. IDs esperados vêm do servidor, nunca do retorno do navegador."""
     exigir(
         autorizado(db),
         "banco de teste",
