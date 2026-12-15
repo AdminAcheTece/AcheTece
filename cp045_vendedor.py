@@ -67,7 +67,7 @@ class Vendedor:
         )
         identificador(codigo)
         if tipo == "authorized_payments/search":
-            return self._ler(tipo, preapproval_id=codigo, limit=100)
+            return self._ler(tipo, preapproval_id=codigo)
         return self._ler(tipo + "/" + codigo)
 
     def plano(self):

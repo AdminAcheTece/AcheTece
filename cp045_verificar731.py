@@ -50,7 +50,48 @@ def conferir(c):
                 "UPDATE cp045_hml.ensaio SET revisao=true WHERE sid=%s AND NOT revisao",
                 (sid,),
             )
-    page = v("authorized_payments/search", sid)
+    print(
+        "CP045HML732 resumo37",
+        (s.get("summarized") or {}).get("charged_amount") == 37,
+        flush=True,
+    )
+    try:
+        extrato = v._ler(
+            "v1/payments/search",
+            range="date_created",
+            begin_date="2026-12-15T19:19:00.000Z",
+            end_date="NOW",
+            limit=50,
+        )
+        for item in extrato["results"][:5]:
+            x = v("v1/payments", str(item["id"]))
+            if x.get("collector_id") != conta:
+                continue
+            vinculo = (
+                x.get("preapproval_id")
+                or (x.get("metadata") or {}).get("preapproval_id")
+                or x.get("subscription_id")
+            )
+            print(
+                "CP045HML732 extrato teste",
+                x.get("live_mode") is False,
+                "live",
+                x.get("live_mode") is True,
+                "aprovado",
+                x.get("status") == "approved",
+                "brl37",
+                x.get("currency_id") == "BRL" and x.get("transaction_amount") == 37,
+                "comprador",
+                str((x.get("payer") or {}).get("id")) == str(buyer),
+                "vinculo",
+                vinculo == sid,
+                "estornado",
+                x.get("transaction_amount_refunded") == 37,
+                flush=True,
+            )
+    except (ValueError, TypeError, KeyError):
+        print("CP045HML732 extrato_incompleto", flush=True)
+    page = v._ler("authorized_payments/search", preapproval_id=sid)
     print("CP045HML732 faturas", len(page["results"]), flush=True)
     for item in page["results"][:3]:
         f = v("authorized_payments", str(item["id"]))
