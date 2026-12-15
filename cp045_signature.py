@@ -66,19 +66,22 @@ def validar_entrega(request, segredo, *, simulador=False):
     # Somente o observador sem efeitos aceita a amostra v8 sem live_mode.
     amostra = (
         simulador
-        and "live_mode" not in msg
+        and msg.get("live_mode", False) is False
         and recurso == "123456"
         and assunto == "subscription_preapproval"
         and msg.get("entity") == "preapproval"
-        and msg.get("version") == 8
+        and msg.get("version") in (8, "8")
         and msg.get("action") == "updated"
     )
+    # O simulador agrupa planos e assinaturas sob outro tópico na URL.
+    topicos = request.args.getlist("type")
+    divergencia_simulada = amostra and topicos == ["subscription_authorized_payment"]
     if (
         not isinstance(assunto, str)
         or assunto not in ASSUNTOS
         or (msg.get("live_mode") is not False and not amostra)
         or str(msg["data"].get("id") or "").lower() != recurso
-        or request.args.getlist("type") not in ([], [assunto])
+        or (topicos not in ([], [assunto]) and not divergencia_simulada)
     ):
         raise ValueError
-    return chave, assunto, recurso
+    return chave, ("simulacao_v8" if amostra else assunto), recurso

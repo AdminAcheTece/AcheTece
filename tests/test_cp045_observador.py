@@ -94,3 +94,22 @@ class TestObservador(unittest.TestCase):
                 self.assertEqual(
                     c.post(url, json=sample, headers=headers).status_code, 401
                 )
+            mp = url + "&type=subscription_authorized_payment"
+            self.assertEqual(c.post(mp, json=sample, headers=headers).status_code, 200)
+            self.assertEqual(c.post(mp, json=sample).status_code, 401)
+            for changes in (
+                {"live_mode": True},
+                {"data": {"id": "987"}},
+                {"action": "created"},
+                {"version": 7},
+            ):
+                self.assertEqual(
+                    c.post(
+                        mp, json=dict(sample, **changes), headers=headers
+                    ).status_code,
+                    400,
+                )
+            self.assertEqual(
+                c.post(mp + "&type=payment", json=sample, headers=headers).status_code,
+                400,
+            )
