@@ -9,4 +9,7 @@
 {% else %}<h1>{{'Benefício de teste liberado' if r[4] else 'Benefício de teste indisponível'}}</h1>
 {% if r[2] or r[6] or r[0]=='reconciliacao' %}<aside>Reserva em revisão. Não faça outra assinatura.</aside>
 {% elif r[3] %}<p>Situação da assinatura • {{r[3]}}</p>{% if r[5] %}<p>Fim da vigência • {{r[5].strftime('%d/%m/%Y %H:%M %Z')}}</p>{% endif %}
-{% else %}<p>Aguardando confirmação do Mercado Pago. A reserva termina em {{r[1].strftime('%d/%m/%Y %H:%M %Z')}}. Não faça outra assinatura.</p>{% endif %}<a href="">Atualizar situação</a>{% endif %}</main></html>
+{% else %}<p>Aguardando confirmação do Mercado Pago. A reserva termina em {{r[1].astimezone(br).strftime('%d/%m/%Y %H:%M (Brasília)')}}. Não faça outra assinatura.</p>
+{% if r[7] %}<aside>Somente se o Mercado Pago recusou o e-mail e você ainda não autorizou o teste, entre com o comprador de teste em uma janela privativa e retome esta reserva.</aside>
+<form method="post" target="_blank" rel="noopener"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button name="retomar" value="sim">Retomar a mesma reserva</button></form>{% endif %}
+{% endif %}<a href="">Atualizar situação</a>{% endif %}</main></html>

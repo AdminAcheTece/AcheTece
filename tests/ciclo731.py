@@ -50,6 +50,12 @@ def testar(c):
         with c.transaction(force_rollback=True):
             v = Fake()
             assert m.contratar(c, v) == v.plano()["init_point"]
+            v.itens = [{"status": "cancelled"}]
+            assert m.retomar(c, v) == v.plano()["init_point"]
+            assert (
+                c.execute("SELECT count(*) FROM public.campanhas_adesoes").fetchone()[0]
+                == 1
+            )
             try:
                 m.contratar(c, v)
             except ValueError:
@@ -77,6 +83,12 @@ def testar(c):
                 },
             }
             v.itens = [s]
+            try:
+                m.retomar(c, v)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("retomada indevida")
             if modo == "duas":
                 v.itens.append(dict(s, id="outro"))
             if modo == "incompleto":

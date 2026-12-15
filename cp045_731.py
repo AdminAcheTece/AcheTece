@@ -82,6 +82,32 @@ def contratar(c, v):
     return p["init_point"]
 
 
+def retomar(c, v):
+    row = c.execute(
+        """SELECT p.mp_plano_id,i.conta,i.aplicativo,i.pagador
+      FROM cp045_hml.ensaio e JOIN cp045_fin.intencao i USING(adesao)
+      JOIN public.campanhas_adesoes a ON a.id=e.adesao JOIN public.campanhas_promocionais p ON p.id=a.campanha_id
+      WHERE NOT e.revisao AND e.sid IS NULL AND a.status='aguardando_provedor'
+      AND a.reserva_expira_em>clock_timestamp() AND i.aceite=%s""",
+        (ACEITE,),
+    ).fetchone()
+    exigir(row)
+    pid, conta, app, comprador = row
+    p = v("preapproval_plan", pid)
+    v.validar_plano(p)
+    exigir(
+        (p["id"], v.conta, p["application_id"], v.comprador)
+        == (pid, conta, app, comprador)
+    )
+    exigir(all(s["status"] in ("cancelled", "canceled") for s in v.listar(pid)))
+    exigir(
+        c.execute("""SELECT 1 FROM cp045_hml.ensaio e JOIN public.campanhas_adesoes a ON a.id=e.adesao
+       WHERE NOT e.revisao AND e.sid IS NULL AND a.status='aguardando_provedor'
+       AND a.reserva_expira_em>clock_timestamp()""").fetchone()
+    )
+    return p["init_point"]
+
+
 def descobrir(c, v, row):
     aid, pid, inicio, fim, conta, app, comprador, ref = row
     exigir((conta, comprador) == (v.conta, v.comprador))
@@ -90,12 +116,20 @@ def descobrir(c, v, row):
     exigir(p["id"] == pid and p["application_id"] == app)
     itens = [x for x in v.listar(pid) if inicio <= mp.data(x["date_created"]) < fim]
     if not itens:
+        print("CP045HML731 reserva_sem_candidata", flush=True)
         return
     if len(itens) != 1:
         c.execute("UPDATE cp045_hml.ensaio SET revisao=true WHERE adesao=%s", (aid,))
         return
     s = itens[0]
     sid = mp.identificador(s["id"])
+    print(
+        "CP045HML731 candidata",
+        s["status"]
+        if s["status"] in ("authorized", "cancelled", "canceled", "pending", "paused")
+        else "outro",
+        flush=True,
+    )
     if s["status"] == "pending":
         return
     mp.validar(s, sid, "authorized", conta, app, 3700)
@@ -209,16 +243,18 @@ def registrar(app, db, limiter):
         try:
             with conectar(db.engine) as c:
                 if request.method == "POST":
+                    if request.form.get("retomar") == "sim":
+                        return redirect(retomar(c, Vendedor()), 303)
                     if request.form.get("aceite") != ACEITE:
                         abort(400)
                     link = contratar(c, Vendedor())
                     return redirect(link, 303)
                 r = c.execute("""SELECT a.status,a.reserva_expira_em,e.revisao,
                     x.estado,x.liberado,x.ate,
-                    EXISTS(SELECT FROM cp045_fin.caixa WHERE recurso=e.sid AND estado='revisar')
+                    EXISTS(SELECT FROM cp045_fin.caixa WHERE recurso=e.sid AND estado='revisar'),e.sid IS NULL AND a.reserva_expira_em>clock_timestamp()
                     FROM cp045_hml.ensaio e JOIN public.campanhas_adesoes a ON a.id=e.adesao
                     LEFT JOIN cp045_fin.acessos(now()) x ON x.empresa_id=a.empresa_id""").fetchone()
-                return render_template("cp045_731.html", r=r, aceite=ACEITE)
+                return render_template("cp045_731.html", r=r, aceite=ACEITE, br=fin.BR)
         except ERROS:
             return (
                 "Não foi possível confirmar a operação. Volte à página para consultar a reserva antes de tentar novamente.",
