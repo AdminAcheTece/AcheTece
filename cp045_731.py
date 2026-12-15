@@ -211,6 +211,13 @@ def ciclo(c, fabrica=Vendedor):
 
 def rotina(app, db):
     print("CP045HML731 rotina_ativa", flush=True)
+    from cp045_cancelar731 import cancelar
+
+    try:
+        with app.app_context(), conectar(db.engine) as c:
+            cancelar(c)
+    except ERROS as exc:
+        print("CP045HML732 bloqueado", type(exc).__name__, flush=True)
     while True:
         try:
             with app.app_context(), conectar(db.engine) as c:
