@@ -35,3 +35,33 @@ comprador de teste, o calendário efetivo da primeira cobrança, a ausência de
 cobrança antecipada e o cancelamento. A consulta de homologação usou as
 credenciais configuradas no serviço. O prefixo do token não foi registrado
 e a compatibilidade do filtro do módulo local permanece em aberto.
+
+## 7.26B — autorização do comprador de teste
+
+Em 15/12/2026 a assinatura de teste foi localizada pelo plano e relida
+pelo identificador. Comprador e recebedor conferidos com a configuração
+de homologação. Estado authorized, BRL 37 mensais, criação às 14h27min22s
+de Brasília. A próxima cobrança indicada era 13/06/2027 às 14h27min21s.
+O checkout mostrou 180 dias e recorrência no dia 13. O módulo financeiro
+esperava 15/06/2027, seis meses de calendário. A agenda recebida antecipa
+a primeira mensalidade em dois dias e um segundo. Não liberar esse plano
+como oferta de seis meses de calendário. O teste cobre a agenda informada
+pelo provedor, sem esperar a liquidação de uma mensalidade.
+
+A consulta de faturas não encontrou registros antes e depois do cancelamento.
+Os campos de quantidade e valor cobrados do resumo não continham zeros
+explícitos. Não interpretar campos ausentes como prova de pagamento ou de
+saldo zero. O pedido com canceled recebeu HTTP 400. Após reconfirmar o estado
+authorized, a API aceitou cancelled com HTTP 200. Nova consulta confirmou
+o cancelamento e conservou next_payment_date. A presença isolada da data
+não determina que uma assinatura esteja ativa.
+
+O fluxo usou o link do plano de teste diretamente. Não houve integração
+do checkout com reserva, aceite ou acesso de uma empresa em produção.
+
+A releitura independente retornou cancelled e zero faturas. No extrato do
+vendedor entre 17h20 UTC e a consulta final de 15/12, o único pagamento
+encontrado tinha valor zero, mesmo comprador e estado approved. Não foi
+possível atribuí-lo diretamente à assinatura nem comprovar live_mode=false
+nesse registro. Não equivale a uma mensalidade. A identificação de teste
+se baseou na conta do vendedor, no comprador configurado e no plano HML.

@@ -265,6 +265,26 @@ class Finance(unittest.TestCase):
             consultar=simular,
         )
 
+    def test_mp_180_dias_nao_sao_seis_meses(self):
+        self.preparar_mp()
+        inicio = datetime(2026, 12, 15, 14, 27, 22, tzinfo=f.BR)
+        proxima = datetime(2027, 6, 13, 14, 27, 21, tzinfo=f.BR)
+        self.assertEqual((proxima.date() - inicio.date()).days, 180)
+        self.assertEqual(f.mes(inicio, 6).day, 15)
+        self.sub.update(
+            date_created=inicio.isoformat(), next_payment_date=proxima.isoformat()
+        )
+        with self.assertRaisesRegex(mp.Conciliar, "primeira cobrança"):
+            self.verificar_mp()
+        self.assertIsNone(self.q("SELECT 1 FROM cp045_fin.contrato").fetchone())
+
+    def test_mp_resumo_ausente_nao_equivale_a_zero(self):
+        self.preparar_mp()
+        self.sub["summarized"] = {}
+        with self.assertRaises(mp.Conciliar):
+            self.verificar_mp()
+        self.assertIsNone(self.q("SELECT 1 FROM cp045_fin.contrato").fetchone())
+
     def test_mp_autorizacao(self):
         self.preparar_mp()
         self.assertTrue(self.verificar_mp())
