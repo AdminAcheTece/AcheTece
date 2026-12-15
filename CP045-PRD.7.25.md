@@ -56,3 +56,16 @@ fluxo de CI existente. Os perfis super, managed e recovery utilizam bancos
 separados. O último teste confirma dados fictícios em duas conexões concorrentes.
 A migração rejeita instalações com adesões confirmadas ou reservas em andamento
 até revisão e reconciliação. Não há rotina automática de exclusão do histórico.
+
+## Revisão 7.25A
+
+A confirmação consulta o relógio depois de obter os bloqueios da adesão e da
+elegibilidade. O instante de expiração já está fora do prazo. Cada identificador
+de entrega aceito fica associado a um único evento em cp045_fin.entrega,
+inclusive nas reentregas. Colisões revertem a transação. Essa tabela não
+substitui o registro futuro de mensagens ainda não verificadas ou rejeitadas.
+
+A migração interrompe a instalação se o operador herdar privilégios financeiros.
+Gatilhos barram UPDATE, DELETE e TRUNCATE do histórico. Proprietários e
+superusuários ainda podem alterar o esquema. Não usar essas identidades
+na integração. O teste concorrente usa uma base descartável e dados fictícios.

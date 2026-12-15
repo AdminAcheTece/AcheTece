@@ -137,6 +137,28 @@ class Finance(unittest.TestCase):
             self.evento("aprovada", self.v + D)
         self.assertEqual(self.estado(self.v + D)["pagas"], 0)
 
+    def test_limite_reserva(self):
+        r = f.reservar(self.db, self.c, 1, CNPJ, "limite")
+        f.encaminhar(self.db, r["id"])
+        fim = r["reserva_expira_em"]
+        with patch.object(f, "_agora", return_value=fim), self.assertRaises(ValueError):
+            f.confirmar(
+                self.db, r["id"], "sub", "v1", "aut", fim - timedelta(minutes=1)
+            )
+        self.assertIsNone(self.q("SELECT FROM cp045_fin.contrato").fetchone())
+
+    def test_entrega_reutilizada(self):
+        self.iniciar()
+        self.evento("recusada", self.v)
+        self.assertFalse(self.evento("recusada", self.v, chave="segunda"))
+        with self.assertRaises(ValueError):
+            self.evento("aprovada", self.v + D, chave="segunda")
+        self.assertEqual(self.estado(self.v + D)["pagas"], 0)
+        self.assertFalse(f.confirmar(self.db, self.a, "sub", "v1", "outro", self.t))
+        self.assertEqual(
+            self.q("SELECT count(*) FROM cp045_fin.entrega").fetchone()[0], 4
+        )
+
     def test_ciclo(self):
         self.iniciar()
         self.evento("recusada", self.v)
@@ -176,6 +198,8 @@ class Finance(unittest.TestCase):
         self.iniciar()
         with self.assertRaises(psycopg.Error), self.db.transaction():
             self.q("DELETE FROM cp045_fin.evento")
+        with self.assertRaises(psycopg.errors.RaiseException), self.db.transaction():
+            self.q("TRUNCATE cp045_fin.evento CASCADE")
         self.assertFalse(
             self.q(
                 "SELECT has_schema_privilege('cp045_operador','cp045_fin','USAGE')"

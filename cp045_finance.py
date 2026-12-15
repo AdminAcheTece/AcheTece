@@ -20,15 +20,18 @@ def mes(inicio, n):
     )
 
 
-def _elegivel(q, cnpj, empresa, agora):
-    if not q.execute(
+def _elegivel(q, cnpj, empresa):
+    registro = q.execute(
         """
-        SELECT 1 FROM cp045_fin.elegibilidade WHERE cnpj=%s AND empresa_id=%s
-        AND NOT ja_pagou AND NOT ja_usou AND verificada_em<=%s AND valida_ate>%s
+        SELECT verificada_em,valida_ate FROM cp045_fin.elegibilidade WHERE cnpj=%s AND empresa_id=%s
+        AND NOT ja_pagou AND NOT ja_usou
         FOR UPDATE""",
-        (cnpj, empresa, agora, agora),
-    ).fetchone():
+        (cnpj, empresa),
+    ).fetchone()
+    agora = _agora(q)
+    if not registro or not registro["verificada_em"] <= agora < registro["valida_ate"]:
         raise ValueError("Histórico desconhecido, vencido ou impeditivo")
+    return agora
 
 
 def reservar(db, campanha, empresa, cnpj, referencia):
@@ -37,8 +40,7 @@ def reservar(db, campanha, empresa, cnpj, referencia):
             "SELECT id FROM public.campanhas_promocionais WHERE id=%s FOR UPDATE",
             (campanha,),
         )
-        agora = q.execute("SELECT clock_timestamp() AS t").fetchone()["t"]
-        _elegivel(q, cnpj, empresa, agora)
+        agora = _elegivel(q, cnpj, empresa)
         vaga = q.execute(
             """
             SELECT numero FROM public.campanhas_vagas v WHERE campanha_id=%s
@@ -104,12 +106,25 @@ def _avisar(q, aid, ciclo, **avisos):
         )
 
 
+def _entrega(q, chave, original):
+    q.execute(
+        """INSERT INTO cp045_fin.entrega(chave,evento) VALUES (%s,%s)
+                 ON CONFLICT (chave) DO NOTHING""",
+        (chave, original),
+    )
+    if not q.execute(
+        "SELECT 1 FROM cp045_fin.entrega WHERE chave=%s AND evento=%s",
+        (chave, original),
+    ).fetchone():
+        raise ValueError("Identificador de entrega já associado a outro evento")
+
+
 def confirmar(db, adesao, assinatura, aceite, chave, instante):
     """Após autorização verificada pelo adaptador. Aceite identifica a prova versionada."""
     with db.transaction(), db.cursor(row_factory=dict_row) as q:
         a = q.execute(
             """
-            SELECT a.*,c.meses_gratis,c.mensalidade_centavos,clock_timestamp() AS agora
+            SELECT a.*,c.meses_gratis,c.mensalidade_centavos
             FROM public.campanhas_adesoes a JOIN public.campanhas_promocionais c
             ON c.id=a.campanha_id WHERE a.id=%s FOR UPDATE OF a""",
             (adesao,),
@@ -117,20 +132,22 @@ def confirmar(db, adesao, assinatura, aceite, chave, instante):
         if not a or instante.tzinfo is None:
             raise ValueError("Adesão ou instante inválido")
         if a["confirmada_em"]:
-            if q.execute(
-                """SELECT 1 FROM cp045_fin.contrato c JOIN cp045_fin.evento e
+            original = q.execute(
+                """SELECT chave FROM cp045_fin.contrato c JOIN cp045_fin.evento e
                 USING(adesao) WHERE adesao=%s AND assinatura=%s AND aceite=%s
-                AND inicio=%s AND chave=%s AND tipo='autorizada'""",
-                (adesao, assinatura, aceite, instante, chave),
-            ).fetchone():
+                AND inicio=%s AND tipo='autorizada'""",
+                (adesao, assinatura, aceite, instante),
+            ).fetchone()
+            if original:
+                _entrega(q, chave, original["chave"])
                 return False
             raise ValueError("Conferir autorização divergente")
+        agora = _elegivel(q, a["cnpj"], a["empresa_id"])
         if not (
             a["status"] == "aguardando_provedor"
-            and a["criado_em"] <= instante <= a["agora"] < a["reserva_expira_em"]
+            and a["criado_em"] <= instante <= agora < a["reserva_expira_em"]
         ):
             raise ValueError("Autorização fora da reserva, conciliar")
-        _elegivel(q, a["cnpj"], a["empresa_id"], a["agora"])
         fim = mes(instante, a["meses_gratis"])
         q.execute(
             """UPDATE public.campanhas_adesoes SET status='autorizada',
@@ -147,6 +164,7 @@ def confirmar(db, adesao, assinatura, aceite, chave, instante):
                      VALUES (%s,%s,0,'autorizada',%s)""",
             (chave, adesao, instante),
         )
+        _entrega(q, chave, chave)
         _avisar(q, adesao, 0, adesao=instante)
         _avisar(
             q,
@@ -263,6 +281,7 @@ def registrar(
             mesmo = (e["tipo"], e["pagamento"]) == (tipo, pagamento)
             if e["chave"] == chave or mesmo:
                 if mesmo and (e["ciclo"], e["instante"]) == (ciclo, instante):
+                    _entrega(q, chave, e["chave"])
                     return False
                 raise ValueError("Evento conflitante")
         estado, _, falha, pagos = _estado(c, eventos, agora)
@@ -297,6 +316,7 @@ def registrar(
             VALUES (%s,%s,%s,%s,%s,%s,%s)""",
             (chave, a, ciclo, tipo, instante, pagamento, centavos),
         )
+        _entrega(q, chave, chave)
         if tipo == "recusada":
             t = instante.astimezone(BR)
             _avisar(

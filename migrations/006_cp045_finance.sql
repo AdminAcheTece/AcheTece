@@ -48,6 +48,12 @@ CREATE TABLE tentativa (
  ciclo integer NOT NULL CHECK(ciclo>0), UNIQUE(pagamento,adesao,ciclo)
 );
 ALTER TABLE evento ADD FOREIGN KEY(pagamento,adesao,ciclo) REFERENCES tentativa(pagamento,adesao,ciclo);
+-- Cada reentrega com identificador diferente aponta para o fato original.
+CREATE TABLE entrega (
+ chave text PRIMARY KEY CHECK(btrim(chave)<>''),
+ evento text NOT NULL REFERENCES evento(chave),
+ recebido_em timestamptz NOT NULL DEFAULT clock_timestamp()
+);
 CREATE TABLE aviso (
  adesao bigint NOT NULL REFERENCES contrato, ciclo integer NOT NULL CHECK(ciclo>=0),
  tipo text NOT NULL CHECK(tipo IN ('adesao','fim_15','fim_7','primeira_1','aprovacao','recusa',
@@ -73,7 +79,21 @@ BEGIN RAISE EXCEPTION 'Registro financeiro imutavel'; END $$;
 CREATE TRIGGER preservar_evento BEFORE UPDATE OR DELETE ON evento FOR EACH ROW EXECUTE FUNCTION imutavel();
 CREATE TRIGGER preservar_contrato BEFORE UPDATE OR DELETE ON contrato FOR EACH ROW EXECUTE FUNCTION imutavel();
 CREATE TRIGGER preservar_tentativa BEFORE UPDATE OR DELETE ON tentativa FOR EACH ROW EXECUTE FUNCTION imutavel();
+CREATE TRIGGER preservar_entrega BEFORE UPDATE OR DELETE ON entrega FOR EACH ROW EXECUTE FUNCTION imutavel();
+CREATE TRIGGER truncar_entrega BEFORE TRUNCATE ON entrega EXECUTE FUNCTION imutavel();
+CREATE TRIGGER truncar_evento BEFORE TRUNCATE ON evento EXECUTE FUNCTION imutavel();
+CREATE TRIGGER truncar_contrato BEFORE TRUNCATE ON contrato EXECUTE FUNCTION imutavel();
+CREATE TRIGGER truncar_tentativa BEFORE TRUNCATE ON tentativa EXECUTE FUNCTION imutavel();
+REVOKE ALL ON FUNCTION imutavel() FROM PUBLIC, cp045_operador;
 REVOKE ALL ON ALL TABLES IN SCHEMA cp045_fin FROM PUBLIC, cp045_operador;
+DO $$ BEGIN
+ IF has_schema_privilege('cp045_operador','cp045_fin','USAGE,CREATE')
+ OR EXISTS (SELECT FROM pg_class WHERE relnamespace='cp045_fin'::regnamespace
+    AND relkind IN ('r','v') AND (has_table_privilege('cp045_operador',oid,
+       'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+       OR has_any_column_privilege('cp045_operador',oid,'SELECT,INSERT,UPDATE,REFERENCES')))
+ THEN RAISE EXCEPTION 'Privilegios financeiros indevidos para cp045_operador'; END IF;
+END $$;
 INSERT INTO public.cp045_schema_migrations(version,description)
  VALUES ('006_cp045_finance','Contrato, eventos financeiros e avisos CP045');
 COMMIT;
