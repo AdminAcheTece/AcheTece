@@ -102,7 +102,11 @@ def iniciar730(app, db):
         return
     try:
         with app.app_context(), conectar(db.engine) as c:
-            resultado = instalar(c)
+            verificar(c)
+            from ensaio730 import executar
+
+            executar(c)
+            resultado = "verificada"
         print("CP045HML730", resultado, flush=True)
     except Exception as exc:
         print(
@@ -111,3 +115,17 @@ def iniciar730(app, db):
             getattr(exc, "sqlstate", None),
             flush=True,
         )
+
+
+def autorizado(c):
+    return (c.info.host == "127.0.0.1" and c.info.dbname == "achetece_cp045_ci") or (
+        c.info.host == HOST
+        and c.info.dbname == BASE
+        and c.execute(
+            "SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"
+        ).fetchone()[0]
+        and os.getenv("RENDER_SERVICE_ID") == "srv-dbpl0qrrjlhs738ajv80"
+        and os.getenv("ACHETECE_BILLING_ENV") == "sandbox"
+        and os.getenv("ACHETECE_MP_TEST_TOKEN_CONFIRMED") == "1"
+        and os.getenv("ACHETECE_HML_EXPECTED_DB_NAME") == BASE
+    )
