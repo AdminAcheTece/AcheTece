@@ -1,5 +1,6 @@
 """Comparação somente leitura da proposta individual 734B."""
 
+from datetime import UTC
 from types import SimpleNamespace
 
 import cp045_mp_hml as mp
@@ -15,18 +16,24 @@ def comparar(s, inicio):
     previsto = mp.data(s["next_payment_date"]).astimezone(BR)
     solicitado = inicio.astimezone(BR)
     registrado = mp.data(r["start_date"]).astimezone(BR)
-    return dict(
-        criado=criado.isoformat(),
-        pedido=solicitado.isoformat(),
-        registrado=registrado.isoformat(),
-        proxima=previsto.isoformat(),
-        delta_s=(previsto - solicitado).total_seconds(),
-        delta_criacao_6m_s=(previsto - mes(criado, 6)).total_seconds(),
-        coincide=registrado == solicitado == previsto,
-    )
+    return {
+        "criado": criado.isoformat(),
+        "pedido": solicitado.isoformat(),
+        "registrado": registrado.isoformat(),
+        "proxima": previsto.isoformat(),
+        "delta_s": (previsto - solicitado).total_seconds(),
+        "delta_criacao_6m_s": (previsto - mes(criado, 6)).total_seconds(),
+        "coincide": registrado == solicitado == previsto,
+    }
 
 
 def ler(c):
+    from datetime import datetime
+
+    if datetime.now(UTC) >= datetime(
+        2026, 12, 15, 20, 20, tzinfo=UTC
+    ):
+        return
     sid, ref, inicio = c.execute(
         "SELECT sid,ref,inicio FROM cp045_hml.individual734 WHERE rodada=1 AND http=201"
     ).fetchone()
@@ -39,6 +46,16 @@ def ler(c):
     print("CP045HML735 estado", dados, flush=True)
     print("CP045HML735 datas", comparar(s, inicio), flush=True)
     r = s["auto_recurring"]
+    trial = r.get("free_trial") or {}
+    if isinstance(trial, dict):
+        n = trial.get("frequency")
+        unidade = trial.get("frequency_type")
+        print(
+            "CP045HML735 periodo",
+            n if type(n) is int else None,
+            unidade if unidade in ("days", "months") else None,
+            flush=True,
+        )
     for chave in (
         "first_invoice_offset",
         "billing_day",
