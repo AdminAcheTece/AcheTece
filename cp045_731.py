@@ -180,7 +180,7 @@ def registrar(app, db, limiter):
     def proteger731(response):
         if request.endpoint == "ensaio731":
             response.headers["Cache-Control"] = "no-store"
-            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Referrer-Policy"] = "same-origin"
             response.headers["X-Frame-Options"] = "DENY"
         return response
 

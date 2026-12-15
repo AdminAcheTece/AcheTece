@@ -19,6 +19,7 @@ class TestConvite(unittest.TestCase):
             template_folder=str(Path(__file__).resolve().parents[1] / "templates"),
         )
         app.secret_key = "somente-local"
+        app.config.update(PREFERRED_URL_SCHEME="https", SESSION_COOKIE_SECURE=True)
         CSRFProtect(app)
         app.view_functions["cp045_webhooks.receber"] = lambda: None
         limiter = Limiter(key_func=get_remote_address, app=app, storage_uri="memory://")
@@ -37,30 +38,44 @@ class TestConvite(unittest.TestCase):
             m.registrar(app, MagicMock(), limiter)
             c = app.test_client()
 
+            page = c.get(url)
+            self.assertTrue(page.request.is_secure)
+            self.assertEqual(page.headers["Referrer-Policy"], "same-origin")
+            self.assertIn('name="referrer" content="same-origin"', page.text)
+            ref = page.request.url
+
             def token():
                 return re.search('name="csrf_token" value="([^"]+)"', c.get(url).text)[
                     1
                 ]
 
-            self.assertEqual(c.post(url, data={"convite": "x" * 40}).status_code, 400)
+            def post(path, data):
+                return c.post(path, data=data, headers={"Referer": ref})
+
+            for headers in ({}, {"Referer": "https://example.org/"}):
+                r = c.post(
+                    url,
+                    data={"csrf_token": token(), "convite": "x" * 40},
+                    headers=headers,
+                )
+                self.assertEqual(r.status_code, 400)
+            self.assertEqual(post(url, data={"convite": "x" * 40}).status_code, 400)
             self.assertEqual(
-                c.post(
+                post(
                     url, data={"csrf_token": token(), "convite": "errado"}
                 ).status_code,
                 403,
             )
             self.assertEqual(
-                c.post(
+                post(
                     url, data={"csrf_token": token(), "convite": "x" * 40}
                 ).status_code,
                 303,
             )
-            self.assertEqual(c.post(url, data={"csrf_token": token()}).status_code, 400)
+            self.assertEqual(post(url, data={"csrf_token": token()}).status_code, 400)
             reservar.assert_not_called()
             self.assertEqual(
-                c.post(
-                    url, data={"csrf_token": token(), "aceite": m.ACEITE}
-                ).status_code,
+                post(url, data={"csrf_token": token(), "aceite": m.ACEITE}).status_code,
                 303,
             )
             reservar.assert_called_once()
