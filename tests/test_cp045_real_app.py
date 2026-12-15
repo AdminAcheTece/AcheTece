@@ -67,6 +67,14 @@ check(post(A+'/save',MultiDict([('csrf_token',t),('csrf_token',t),('payload',jso
 check(client.post(A+'/save',json=d,base_url=base).status_code==415,'JSON_DENIED')
 check(api('/save',{**d,'actor':'forged'}).status_code==400,'ACTOR_INJECTION_DENIED')
 check(api('/save',{**d,'limit':0}).status_code==400,'INVALID_TERMS_DENIED')
+for field,invalid in (
+    ('name', '   '), ('name', 'a'*161), ('description', 'a'*2001),
+    ('limit', 10001), ('months', 0), ('months', 61), ('cents', 0),
+    ('cents', 10_000_000), ('cents', 1.5), ('cents', True),
+    ('end', d['start']), ('end', '2019-01-01T00:00'),
+):
+    check(api('/save', {**d, field:invalid}).status_code==400, 'INVALID_'+field.upper())
+check(api('/save',dict(d,start='',end=d['start'])).status_code==400,'END_WITHOUT_START')
 check(rows()==[],'REJECTED_REQUESTS_NO_WRITES')
 r=api('/save',d);check(r.status_code==200,'SAVE_DRAFT');cid=r.get_json()['id'];c=rows()[0];check(c['id']==cid and c['status']=='rascunho' and not c['accepting'] and not c['linked'],'DRAFT_PERSISTED_BLOCKED')
 check(query('SELECT count(*) FROM public.campanhas_vagas WHERE campanha_id=:i',{'i':int(cid)})[0][0]==10,'SLOTS_PERSISTED')
@@ -98,4 +106,13 @@ check(get(P).status_code==404 and get(A+'/campaigns').status_code==404,'RUNTIME_
 app.config['CP_CAMPAIGNS_ADMIN_ENABLED']=True
 check(post('/admin/logout',{'csrf_token':t}).status_code==302,'LOGOUT')
 check(get(P).status_code==403 and get(A+'/campaigns').status_code==403 and get(A+'/csv/'+cid).status_code==403,'LOGOUT_REVOKES_ACCESS')
+login()
+for limit,months,cents in ((1,1,1),(10000,60,9_999_999)):
+    token_now=get(A+'/csrf').get_json()['csrf_token']
+    terms=dict(d,limit=limit,months=months,cents=cents,end='2020-01-16T09:00')
+    result=api('/save',terms,token_now)
+    check(result.status_code==200,'BOUNDARY_SAVE')
+    saved=next(row for row in rows() if row['id']==result.get_json()['id'])
+    check(all(saved[k]==terms[k] for k in ('limit','months','cents','start','end'))
+          and saved['status']=='rascunho' and not saved['accepting'],'BOUNDARY_READ')
 print('CP045_REAL_APP_TESTS='+str(n),flush=True)
