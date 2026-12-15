@@ -1,11 +1,11 @@
-"""Receptor de simulação sem acesso à base ou aos serviços de cobrança."""
+"""Observador de teste sem efeitos comerciais. Registra apenas recibos técnicos."""
 
 import os
 from cp045_signature import AssinaturaInvalida, validar_entrega
 from flask import request
 
 
-def registrar(app, csrf, limiter):
+def registrar(app, csrf, limiter, db=None):
     if (
         os.getenv("RENDER_SERVICE_ID") != "srv-dbpl0qrrjlhs738ajv80"
         or os.getenv("ACHETECE_BILLING_ENV") != "sandbox"
@@ -26,7 +26,7 @@ def registrar(app, csrf, limiter):
         if len(segredo) < 16:
             return "", 503
         try:
-            _, assunto, _ = validar_entrega(request, segredo, simulador=True)
+            chave, assunto, _ = validar_entrega(request, segredo, simulador=True)
         except AssinaturaInvalida as exc:
             motivo = (
                 "sem_assinatura"
@@ -42,6 +42,13 @@ def registrar(app, csrf, limiter):
         except (ValueError, RecursionError):
             print("CP045HML728 formato_incompativel", flush=True)
             return "", 400
+        if db is not None:
+            from cp045_recibos import gravar
+
+            try:
+                gravar(db, chave, assunto)
+            except Exception:
+                return "", 503
         print("CP045HML728 assinatura_valida " + assunto, flush=True)
         return "", 200
 

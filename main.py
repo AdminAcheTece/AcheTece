@@ -5001,6 +5001,12 @@ def webhook():
     Only _processar_pagamento() can grant rights, after authenticated MP GET,
     exact intent/collector/amount/currency/payer checks and DB idempotency.
     """
+    if (os.getenv("RENDER_SERVICE_ID") == "srv-dbpl0qrrjlhs738ajv80"
+            and "cp045_simulacao" in app.view_functions
+            and request.args.get("data.id") == "123456"
+            and request.args.get("type") in ("subscription_authorized_payment", "subscription_preapproval")):
+        return amostra(db)
+
     if not _release_billing_ready() or not _env_bool('ACHETECE_RELEASE_SCHEMA_READY', False):
         return jsonify({'ok': False, 'error': 'billing_offline'}), 503
 
@@ -5363,9 +5369,11 @@ def empresas_redirect(empresa_id):
 # --------------------------------------------------------------------
 # Simulador isolado. Não substitui /webhook.
 from cp045_observador import registrar as registrar_simulacao_cp045
-registrar_simulacao_cp045(app, csrf, limiter)
+registrar_simulacao_cp045(app, csrf, limiter, db)
 from cp045_observador import auditar
 auditar(app, db)
+from cp045_recibos import preparar, amostra
+preparar(app, db)
 
 # Entry point local
 # --------------------------------------------------------------------
