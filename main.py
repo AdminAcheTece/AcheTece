@@ -5361,6 +5361,10 @@ def empresas_redirect(empresa_id):
     return redirect(url_for("empresa_perfil", empresa_id=empresa_id), code=301)
 
 # --------------------------------------------------------------------
+# Simulador isolado. Não substitui /webhook.
+from cp045_observador import registrar as registrar_simulacao_cp045
+registrar_simulacao_cp045(app, csrf, limiter)
+
 # Entry point local
 # --------------------------------------------------------------------
 if __name__ == '__main__':
