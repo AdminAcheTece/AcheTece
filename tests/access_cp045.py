@@ -19,6 +19,7 @@ if not m._ACESSO_CP045 or os.environ["PGDATABASE"] != "achetece_cp045_ci":
 m.app.config["TESTING"] = True
 with m.app.app_context():
     emp = m.Empresa(
+        id=732001,
         nome="Malharia CP045",
         apelido="Malharia CP045",
         email="cp045@example.invalid",
@@ -74,7 +75,7 @@ with psycopg.connect("") as db:
     )
     reserva = fin.reservar(db, c, eid, "99999999000199", "portal")
     a = reserva["id"]
-    wh.preparar(db, a, conta=10, aplicativo=20, pagador=30, aceite="v1")
+    wh.preparar(db, a, conta=10, aplicativo=20, pagador=732002, aceite="v1")
     t = db.execute("SELECT clock_timestamp()").fetchone()[0]
 
 # O teste passa pela rota assinada, fila, releitura do provedor e cálculo de acesso.
@@ -88,6 +89,7 @@ rec = {
     "currency_id": "BRL",
 }
 plano = {
+    "live_mode": False,
     "id": "portal",
     "collector_id": 10,
     "application_id": 20,
@@ -98,11 +100,12 @@ plano = {
     },
 }
 sub = {
+    "live_mode": False,
     "id": "portal",
     "collector_id": 10,
     "application_id": 20,
     "status": "authorized",
-    "payer_id": 30,
+    "payer_id": 732002,
     "auto_recurring": rec,
     "preapproval_plan_id": "portal",
     "external_reference": "portal",
@@ -138,7 +141,11 @@ with psycopg.connect("") as db:
     assert (
         wh.processar(
             db,
-            lambda tipo, codigo: {"preapproval": sub, "preapproval_plan": plano}[tipo],
+            lambda tipo, codigo: {
+                "preapproval": sub,
+                "preapproval_plan": plano,
+                "authorized_payments/search": {"paging": {"total": 0}, "results": []},
+            }[tipo],
         )
         == "aplicado"
     )

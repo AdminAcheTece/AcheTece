@@ -81,6 +81,79 @@ class Finance(unittest.TestCase):
         with patch.object(f, "_agora", return_value=t):
             f.registrar(self.db, "sub", "cancel", "cancelada", t)
 
+    def test_732_mudanca_entre_reserva_e_envio(self):
+        r = f.reservar(self.db, self.c, 1, CNPJ, "alterada")
+        self.q("UPDATE cp045_fin.elegibilidade SET ja_pagou=true")
+        with self.assertRaises(ValueError):
+            wh.preparar(
+                self.db, r["id"], conta=10, aplicativo=20, pagador=30, aceite="v1"
+            )
+        self.assertIsNone(self.q("SELECT FROM cp045_fin.intencao").fetchone())
+        self.assertEqual(
+            self.q("SELECT status FROM public.campanhas_adesoes").fetchone()[0],
+            "reservada",
+        )
+
+    def test_732_empresa_e_pagador_entre_campanhas(self):
+        self.preparar_mp("meses")
+        outro = "22222222000122"
+        self.q(
+            "INSERT INTO cp045_fin.elegibilidade VALUES (%s,1,false,false,now(),now()+interval '1 hour')",
+            (outro,),
+        )
+        with self.assertRaises(ValueError):
+            f.reservar(self.db, self.c2, 1, outro, "outra")
+        self.q(
+            "UPDATE cp045_fin.elegibilidade SET empresa_id=2 WHERE cnpj=%s", (outro,)
+        )
+        a = f.reservar(self.db, self.c2, 2, outro, "outra")
+        with self.assertRaisesRegex(mp.Conciliar, "pagador"):
+            wh.preparar(
+                self.db, a["id"], conta=10, aplicativo=20, pagador=30, aceite="v1"
+            )
+        self.assertEqual(
+            self.q("SELECT count(*) FROM cp045_fin.intencao").fetchone()[0], 1
+        )
+
+    def test_732_sem_prova_de_teste(self):
+        self.preparar_mp()
+        for recurso in (self.plano, self.sub):
+            for valor in (True, None, 0, "false"):
+                with (
+                    patch.dict(recurso, {"live_mode": valor}),
+                    self.assertRaises(mp.Conciliar),
+                ):
+                    self.verificar_mp()
+            with patch.dict(recurso), self.assertRaises(mp.Conciliar):
+                del recurso["live_mode"]
+                self.verificar_mp()
+        self.assertIsNone(self.q("SELECT FROM cp045_fin.contrato").fetchone())
+
+    def test_732_fatura_ou_consulta_incompleta(self):
+        self.webhook()
+        for i, pagina in enumerate(
+            [
+                {},
+                {"paging": {"total": 1}, "results": []},
+                {"paging": {"total": False}, "results": []},
+                {"paging": {"total": 0}, "results": [{"id": "cobrada"}]},
+            ]
+        ):
+            self.api["authorized_payments/search", "sub"] = pagina
+            self.enviar("request" + str(i))
+            self.assertEqual(self.processar(), "pendente")
+        self.assertIsNone(self.q("SELECT FROM cp045_fin.contrato").fetchone())
+
+    def test_732_sem_antecipacao_de_um_segundo(self):
+        self.webhook("dias180")
+        inicio = mp.data(self.sub["date_created"])
+        self.sub["next_payment_date"] = (
+            inicio + 180 * D - timedelta(seconds=1)
+        ).isoformat()
+        self.enviar()
+        self.assertEqual(self.processar(), "pendente")
+        self.assertIsNone(self.q("SELECT FROM cp045_fin.contrato").fetchone())
+
     def test_cnpj(self):
         self.iniciar()
         self.assertFalse(f.confirmar(self.db, self.a, "sub", "v1", "aut", self.t))
@@ -235,6 +308,7 @@ class Finance(unittest.TestCase):
             "transaction_amount": 37,
         }
         self.plano = {
+            "live_mode": False,
             "id": "1",
             "status": "active",
             "collector_id": 10,
@@ -245,6 +319,7 @@ class Finance(unittest.TestCase):
             },
         }
         self.sub = {
+            "live_mode": False,
             "id": "sub",
             "status": "authorized",
             "preapproval_plan_id": "1",
@@ -267,6 +342,10 @@ class Finance(unittest.TestCase):
         def simular(recurso, codigo):
             return {
                 ("preapproval_plan", "1"): self.plano,
+                ("authorized_payments/search", "sub"): {
+                    "paging": {"total": 0},
+                    "results": [],
+                },
                 ("preapproval", "sub"): self.sub,
             }[recurso, codigo]
 
@@ -367,6 +446,10 @@ class Finance(unittest.TestCase):
         self.client = app.test_client()
         self.api = {
             ("preapproval_plan", "1"): self.plano,
+            ("authorized_payments/search", "sub"): {
+                "paging": {"total": 0},
+                "results": [],
+            },
             ("preapproval", "sub"): self.sub,
         }
 
@@ -447,7 +530,7 @@ class Finance(unittest.TestCase):
     def test_wh_calendario_dias(self):
         self.webhook("dias180")
         inicio = mp.data(self.sub["date_created"])
-        fim = inicio + 180 * D - timedelta(seconds=1)
+        fim = inicio + 180 * D
         self.sub["next_payment_date"] = fim.isoformat()
         self.enviar()
         self.assertEqual(self.processar(), "aplicado")
@@ -477,6 +560,7 @@ class Finance(unittest.TestCase):
     def fatura(self):
         self.webhook()
         self.api["authorized_payments", "fat"] = {
+            "live_mode": False,
             "id": "fat",
             "preapproval_id": "sub",
             "payment": {"id": 55, "status": "approved"},
