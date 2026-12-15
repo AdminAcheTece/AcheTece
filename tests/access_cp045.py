@@ -6,6 +6,7 @@ import time
 from datetime import timedelta
 from unittest.mock import patch
 
+import individual_cp045
 import psycopg
 from flask import Flask
 from sqlalchemy import literal
@@ -73,6 +74,7 @@ with psycopg.connect("") as db:
         ('99999999000199',%s,false,false,now(),now()+interval '1 day')""",
         (eid,),
     )
+    individual_cp045.testar(db, c, eid)
     reserva = fin.reservar(db, c, eid, "99999999000199", "portal")
     a = reserva["id"]
     wh.preparar(db, a, conta=10, aplicativo=20, pagador=732002, aceite="v1")
