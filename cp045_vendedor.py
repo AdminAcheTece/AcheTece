@@ -1,8 +1,11 @@
 """Leitura exclusiva da conta de testes brasileira do serviço de homologação."""
 
-import os, re
+import os
+import re
 from decimal import Decimal
+
 import requests
+
 from cp045_mp_hml import exigir, identificador, objeto, validar
 
 NOME = "AcheTece CP045 HML 6M BRL37"
@@ -104,36 +107,3 @@ class Vendedor:
             ),
             "termos",
         )
-
-
-def sondar():
-    print(
-        "CP045HML731 admin",
-        bool(os.getenv("ADMIN_EMAIL") and os.getenv("ADMIN_PASSWORD_HASH")),
-        flush=True,
-    )
-    try:
-        v = Vendedor()
-        p = v.plano()
-        itens = v.listar(p["id"])
-        print(
-            "CP045HML731 perfil",
-            type(p.get("application_id")).__name__,
-            type(p.get("collector_id")).__name__,
-            len(itens),
-            flush=True,
-        )
-        for item in itens[:3]:
-            print(
-                "CP045HML731 campos",
-                type(item.get("application_id")).__name__,
-                item.get("application_id") == p.get("application_id"),
-                type(item.get("payer_id")).__name__,
-                bool(item.get("external_reference")),
-                item.get("status") in ("cancelled", "canceled"),
-                flush=True,
-            )
-        v.validar_plano(p)
-        print("CP045HML731 plano_ok", flush=True)
-    except Exception as exc:
-        print("CP045HML731 bloqueio", type(exc).__name__, flush=True)

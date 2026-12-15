@@ -5376,6 +5376,8 @@ from cp045_recibos import preparar, amostra
 preparar(app, db)
 from cp045_integracao import integrar
 integrar(app, db, csrf, limiter)
+from cp045_731 import registrar as registrar731
+registrar731(app, db, limiter)
 
 # Entry point local
 # --------------------------------------------------------------------

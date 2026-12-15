@@ -90,6 +90,17 @@ def _vinculo(q, sub):
         "estado",
     )
     ref = sub.get("external_reference")
+    if ref in (None, ""):
+        from cp045_730 import BASE
+
+        mp.exigir(q.connection.info.dbname == BASE, "referência")
+        link = q.execute(
+            """SELECT a.referencia_externa FROM cp045_hml.ensaio e
+            JOIN public.campanhas_adesoes a ON a.id=e.adesao WHERE e.sid=%s AND NOT e.revisao""",
+            (sub["id"],),
+        ).fetchone()
+        mp.exigir(link, "referência")
+        ref = link["referencia_externa"]
     mp.exigir(isinstance(ref, str) and ref.strip(), "referência")
     dados = q.execute(
         """SELECT i.*,a.mp_assinatura_id,c.mp_plano_id,c.mensalidade_centavos,
@@ -107,6 +118,15 @@ def _vinculo(q, sub):
         and dados["mp_assinatura_id"] in (None, sub["id"]),
         "vínculo",
     )
+    if dados["aceite"] == "CP045-HML-731-v1-180d-BRL3700":
+        mp.exigir(
+            q.execute(
+                """SELECT 1 FROM cp045_hml.ensaio
+           WHERE adesao=%s AND sid=%s AND NOT revisao""",
+                (dados["adesao"], sub["id"]),
+            ).fetchone(),
+            "vínculo",
+        )
     mp.validar(
         sub,
         sub["id"],

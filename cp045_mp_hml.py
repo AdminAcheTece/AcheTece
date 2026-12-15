@@ -155,9 +155,22 @@ def verificar(
     )
     sub = objeto(consultar("preapproval", assinatura))
     validar(sub, assinatura, "authorized", *termos)
+    referencia = sub.get("external_reference")
+    if referencia in (None, ""):
+        from cp045_730 import BASE
+
+        exigir(
+            db.info.dbname == BASE
+            and db.execute(
+                """SELECT 1 FROM cp045_hml.ensaio WHERE adesao=%s AND sid=%s AND NOT revisao""",
+                (adesao, assinatura),
+            ).fetchone(),
+            "vínculo",
+        )
+        referencia = a["referencia_externa"]
     exigir(
         sub.get("preapproval_plan_id") == plano
-        and sub.get("external_reference") == a["referencia_externa"],
+        and referencia == a["referencia_externa"],
         "vínculo",
     )
     exigir(
