@@ -1,6 +1,6 @@
 # Ensaio integrado em homologação
 
-**Ensaio suspenso em 15/12/2026.** A segunda adesão do comprador ao plano resultou em pagamento aprovado de R$ 37 com live_mode verdadeiro, sem gratuidade. A próxima data indicada foi 15/01/2027. Conferir a fatura externa antes de concluir se houve débito real. O bloqueio do checkout não cancela a recorrência nem efetua estorno. O roteiro abaixo descreve o fluxo anterior e não deve ser executado enquanto o incidente estiver aberto.
+**Ensaio suspenso em 15/12/2026.** A segunda adesão do comprador ao plano resultou em pagamento aprovado de R$ 37 com live_mode verdadeiro, sem gratuidade. A próxima data indicada foi 15/01/2027. Conferir a fatura externa antes de concluir se houve débito real. A recorrência foi cancelada em operação separada às 16h29 de Brasília, com HTTP 200 e confirmação por nova consulta. Nenhum estorno foi solicitado. O roteiro abaixo descreve o fluxo anterior e não deve ser executado enquanto o incidente estiver aberto.
 
 O serviço achetece-assinaturas-hml usa uma vaga fictícia, sem vínculo com um cadastro comercial. Acesse /hml/cp045/adesao com CP045_HML_CONVITE obtido no painel privado do Render. Alterar o convite invalida as sessões do ensaio. O convite não concede privilégios administrativos. Nunca copie credenciais do Mercado Pago para o formulário.
 
