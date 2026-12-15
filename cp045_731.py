@@ -151,13 +151,6 @@ def ciclo(c, fabrica=Vendedor):
 
 
 def rotina(app, db):
-    try:
-        from cp045_734 import executar
-
-        with app.app_context(), conectar(db.engine) as c:
-            executar(c)
-    except ERROS as exc:
-        print("CP045HML734 interrompida", type(exc).__name__, flush=True)
     print("CP045HML731 rotina_ativa", flush=True)
     while True:
         try:

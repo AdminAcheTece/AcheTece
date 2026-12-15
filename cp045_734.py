@@ -1,16 +1,8 @@
 """Sondagem única de cronograma, sem cartão, autorização, checkout ou adesão."""
 
-import os
-import re
-from datetime import datetime, timedelta
-from uuid import uuid4
-
-import requests
-
 import cp045_mp_hml as mp
-from cp045_730 import exigir, verificar
-from cp045_finance import BR, mes
-from cp045_vendedor import BASE, Vendedor
+from cp045_730 import exigir
+from cp045_vendedor import BASE
 
 
 def proposta(email, ref, inicio):
@@ -56,62 +48,21 @@ def avaliar(s, v, ref, inicio):
     }
 
 
-def executar(c):
-    if datetime.now(BR).date().isoformat() != "2026-12-15":
-        return
-    verificar(c)
-    exigir(c.autocommit)
-    c.execute("""CREATE TABLE IF NOT EXISTS cp045_hml.sonda734 (
-        rodada integer PRIMARY KEY, ref text UNIQUE NOT NULL, inicio timestamptz NOT NULL,
-        sid text UNIQUE, estado text NOT NULL DEFAULT 'incerto')""")
-    if c.execute("SELECT 1 FROM cp045_hml.sonda734").fetchone():
-        return
-    v = Vendedor()
-    pid = os.environ["ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID"]
-    exigir(re.fullmatch(r"[0-9]{6,32}", pid))
-    pagamento = v("v1/payments", pid)
-    payer = pagamento["payer"]
-    email = payer["email"].lower()
+def consultar(v, sid, ref, inicio, aplicativo):
+    """Leitura de uma proposta existente. Não gera link nem libera contratação."""
+    s = mp.objeto(v("preapproval", mp.identificador(sid)))
     exigir(
-        str(pagamento["id"]) == pid
-        and pagamento["status"] == "approved"
-        and pagamento["currency_id"] == "BRL"
-        and str(pagamento["collector_id"]) == str(v.conta)
-        and str(payer["id"]) == str(v.comprador)
-        and re.fullmatch(
-            r"(?:test_user_[a-z0-9]{4,24}|testuser[0-9]{6,15})@testuser\.com", email
-        )
+        s.get("id") == sid
+        and type(aplicativo) is int
+        and aplicativo > 0
+        and s.get("application_id") == aplicativo
+        and bool(ref)
     )
-    ref = "hml734-" + uuid4().hex
-    inicio = mes(datetime.now(BR).replace(microsecond=0) + timedelta(minutes=30), 6)
-    if not c.execute(
-        """INSERT INTO cp045_hml.sonda734(rodada,ref,inicio) VALUES (1,%s,%s)
-        ON CONFLICT DO NOTHING RETURNING rodada""",
-        (ref, inicio),
-    ).fetchone():
-        return
-    print("CP045HML734 proposta", inicio.isoformat(), flush=True)
-    with requests.Session() as cliente:
-        cliente.trust_env = False
-        resp = cliente.post(
-            "https://api.mercadopago.com/preapproval",
-            headers={"Authorization": "Bearer " + v.token, "X-Idempotency-Key": ref},
-            json=proposta(email, ref, inicio),
-            allow_redirects=False,
-            timeout=(3, 12),
-        )
-    print("CP045HML734 http", resp.status_code, flush=True)
-    exigir(resp.status_code in (200, 201))
-    sid = mp.identificador(resp.json()["id"])
-    c.execute("UPDATE cp045_hml.sonda734 SET sid=%s WHERE ref=%s", (sid, ref))
-    s = v("preapproval", sid)
-    exigir(s["id"] == sid)
-    print("CP045HML734 leitura", avaliar(s, v, ref, inicio), flush=True)
-    f = v("authorized_payments/search", sid)
-    total = f["paging"]["total"]
-    print(
-        "CP045HML734 sem_fatura",
-        type(total) is int and total == 0 and f["results"] == [],
-        flush=True,
+    dados = avaliar(s, v, ref, inicio)
+    pagina = mp.objeto(v("authorized_payments/search", sid))
+    total = mp.objeto(pagina.get("paging")).get("total")
+    dados["sem_fatura"] = (
+        type(total) is int and total == 0 and pagina.get("results") == []
     )
-    c.execute("UPDATE cp045_hml.sonda734 SET estado='consultada' WHERE ref=%s", (ref,))
+    dados["checkout_liberado"] = False
+    return dados
