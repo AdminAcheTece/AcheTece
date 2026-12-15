@@ -45,76 +45,17 @@ def preparar(c):
         )
 
 
-def contratar(c, v):
-    p = v.plano()
-    v.validar_plano(p)
-    exigir(not v.listar(p["id"]))
-    with c.transaction():
-        c.execute("SELECT pg_advisory_xact_lock(450732)")
-        exigir(
-            c.execute(
-                "SELECT NOT EXISTS(SELECT FROM cp045_hml.ensaio) AND NOT EXISTS(SELECT FROM public.empresa WHERE id=%s)",
-                (EMPRESA,),
-            ).fetchone()[0]
-        )
-        cid = c.execute(
-            """INSERT INTO public.campanhas_promocionais
-          (nome,limite_vagas,meses_gratis,mensalidade_centavos,status,inicio_em,mp_plano_id)
-          VALUES ('CP045 HML 731 • 180 dias',1,6,3700,'ativa',now(),%s) RETURNING id""",
-            (p["id"],),
-        ).fetchone()[0]
-        c.execute("INSERT INTO public.campanhas_vagas VALUES (%s,1,1)", (cid,))
-        c.execute(
-            "INSERT INTO cp045_fin.elegibilidade VALUES (%s,%s,false,false,now(),now()+interval '31 minutes')",
-            (CNPJ, EMPRESA),
-        )
-        aid = fin.reservar(c, cid, EMPRESA, CNPJ, secrets.token_hex(24))["id"]
-        wh.preparar(
-            c,
-            aid,
-            conta=v.conta,
-            aplicativo=p["application_id"],
-            pagador=v.comprador,
-            aceite=ACEITE,
-            calendario="dias180",
-        )
-        c.execute("INSERT INTO cp045_hml.ensaio(adesao) VALUES (%s)", (aid,))
-    return p["init_point"]
-
-
-def retomar(c, v):
-    row = c.execute(
-        """SELECT p.mp_plano_id,i.conta,i.aplicativo,i.pagador
-      FROM cp045_hml.ensaio e JOIN cp045_fin.intencao i USING(adesao)
-      JOIN public.campanhas_adesoes a ON a.id=e.adesao JOIN public.campanhas_promocionais p ON p.id=a.campanha_id
-      WHERE NOT e.revisao AND e.sid IS NULL AND a.status='aguardando_provedor'
-      AND a.reserva_expira_em>clock_timestamp() AND i.aceite=%s""",
-        (ACEITE,),
-    ).fetchone()
-    exigir(row)
-    pid, conta, app, comprador = row
-    p = v("preapproval_plan", pid)
-    v.validar_plano(p)
-    exigir(
-        (p["id"], v.conta, p["application_id"], v.comprador)
-        == (pid, conta, app, comprador)
-    )
-    exigir(not v.listar(pid))
-    exigir(
-        c.execute("""SELECT 1 FROM cp045_hml.ensaio e JOIN public.campanhas_adesoes a ON a.id=e.adesao
-       WHERE NOT e.revisao AND e.sid IS NULL AND a.status='aguardando_provedor'
-       AND a.reserva_expira_em>clock_timestamp()""").fetchone()
-    )
-    return p["init_point"]
-
-
 def descobrir(c, v, row):
     aid, pid, inicio, fim, conta, app, comprador, ref = row
     exigir((conta, comprador) == (v.conta, v.comprador))
     p = v("preapproval_plan", pid)
     v.validar_plano(p)
     exigir(p["id"] == pid and p["application_id"] == app)
-    itens = [x for x in v.listar(pid) if inicio <= mp.data(x["date_created"]) < fim]
+    historico = v.listar(pid)
+    if any(mp.data(x["date_created"]) < inicio for x in historico):
+        c.execute("UPDATE cp045_hml.ensaio SET revisao=true WHERE adesao=%s", (aid,))
+        return
+    itens = [x for x in historico if mp.data(x["date_created"]) < fim]
     if not itens:
         print("CP045HML731 reserva_sem_candidata", flush=True)
         return
@@ -132,13 +73,13 @@ def descobrir(c, v, row):
     )
     if s["status"] == "pending":
         return
-    mp.validar(s, sid, "authorized", conta, app, 3700)
-    exigir(
-        s["preapproval_plan_id"] == pid
-        and s["payer_id"] == comprador
-        and s.get("external_reference") in (None, "", ref)
-    )
     try:
+        mp.validar(s, sid, "authorized", conta, app, 3700)
+        exigir(
+            s.get("preapproval_plan_id") == pid
+            and s.get("payer_id") == comprador
+            and s.get("external_reference") == ref
+        )
         exigir(
             fin.prazo_180(
                 mp.data(s["date_created"]), mp.data(s.get("next_payment_date"))
@@ -154,8 +95,8 @@ def descobrir(c, v, row):
             mp.valor(resumo.get(campo), 0)
     except ValueError:
         c.execute(
-            "UPDATE cp045_hml.ensaio SET sid=%s,revisao=true WHERE adesao=%s AND sid IS NULL",
-            (sid, aid),
+            "UPDATE cp045_hml.ensaio SET revisao=true WHERE adesao=%s AND sid IS NULL",
+            (aid,),
         )
         print("CP045HML731 gratuidade_nao_comprovada", flush=True)
         return
@@ -220,11 +161,6 @@ def rotina(app, db):
         time.sleep(45)
 
 
-def _checkout_permitido():
-    # Ensaio suspenso após divergência de gratuidade e live_mode.
-    return False
-
-
 def registrar(app, db, limiter):
     if "cp045_webhooks.receber" not in app.view_functions:
         return
@@ -266,34 +202,9 @@ def registrar(app, db, limiter):
         n, codigo, ate = session.get("731", ["", "", 0])
         if ate <= time.time() or not hmac.compare_digest(codigo, assinatura(n)):
             return render_template("cp045_731.html", login=True)
-        try:
-            with conectar(db.engine) as c:
-                if request.method == "POST":
-                    if not _checkout_permitido():
-                        return (
-                            "Checkout suspenso para revisão da gratuidade. Não tente outro pagamento.",
-                            409,
-                        )
-                    if request.form.get("retomar") == "sim":
-                        return redirect(retomar(c, Vendedor()), 303)
-                    if request.form.get("aceite") != ACEITE:
-                        abort(400)
-                    link = contratar(c, Vendedor())
-                    return redirect(link, 303)
-                r = c.execute("""SELECT a.status,a.reserva_expira_em,e.revisao,
-                    x.estado,x.liberado,x.ate,
-                    EXISTS(SELECT FROM cp045_fin.caixa WHERE recurso=e.sid AND estado='revisar'),e.sid IS NULL AND a.reserva_expira_em>clock_timestamp()
-                    FROM cp045_hml.ensaio e JOIN public.campanhas_adesoes a ON a.id=e.adesao
-                    LEFT JOIN cp045_fin.acessos(now()) x ON x.empresa_id=a.empresa_id""").fetchone()
-                return render_template(
-                    "cp045_731.html",
-                    r=r,
-                    aceite=ACEITE,
-                    br=fin.BR,
-                    suspenso=not _checkout_permitido(),
-                )
-        except ERROS:
+        if request.method == "POST":
             return (
-                "Não foi possível confirmar a operação. Volte à página para consultar a reserva antes de tentar novamente.",
+                "Contratação suspensa para revisão da gratuidade. Não tente outro pagamento.",
                 409,
             )
+        return render_template("cp045_731.html", login=False)

@@ -3,14 +3,8 @@
 <style>body{background:#eff4fa;color:#162f46;font:17px/1.55 system-ui;margin:7vh auto;max-width:580px;padding:16px}main{background:white;padding:clamp(20px,5vw,42px);border-radius:18px;box-shadow:0 6px 28px #1231}small{color:#165779;font-weight:700}h1{font-size:1.65rem;line-height:1.15}button,a{display:block;background:#125b9f;color:white;border:none;padding:14px;border-radius:9px;font:inherit;cursor:pointer;text-align:center;margin-top:20px}input[type=password]{padding:12px;width:100%;box-sizing:border-box;font-size:1rem}aside{padding:14px;background:#fff5d7;border-radius:10px;margin:20px 0}</style>
 <main><small>AcheTece &nbsp; / &nbsp; HOMOLOGAÇÃO</small>
 {% if login %}<h1>Acesso ao ensaio</h1><form method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><label>Convite de teste<input name="convite" type="password" required autocomplete="off"></label><button>Entrar</button></form>
-{% elif suspenso %}<h1>Contratação suspensa</h1><aside>O período gratuito não foi aplicado. O AcheTece não liberou o benefício. Não faça outro pagamento.</aside><p>A suspensão desta tela não cancela a assinatura no Mercado Pago nem estorna o pagamento. Confira a assinatura e o extrato na conta compradora.</p>
-{% elif not r %}<h1>180 dias gratuitos</h1><p>Depois do teste, a mensalidade simulada será de <b>R$ 37,00</b>, com renovação automática até o cancelamento.</p>
-<aside>Use apenas a conta do comprador de teste e um cartão de teste do Mercado Pago. A reserva da malharia fictícia dura 30 minutos.</aside>
-<form method="post" target="_blank" rel="noopener"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><label><input type="checkbox" name="aceite" required value="{{aceite}}"> Aceito iniciar a simulação com 180 dias gratuitos e autorizar a recorrência de teste.</label><button>Reservar e abrir o Mercado Pago</button></form><p>Após autorizar, volte a esta aba para consultar o resultado.</p><a href="">Consultar reserva</a>
-{% else %}<h1>{{'Benefício de teste liberado' if r[4] else 'Benefício de teste indisponível'}}</h1>
-{% if r[2] or r[6] or r[0]=='reconciliacao' %}<aside>Reserva em revisão. Não faça outra assinatura.</aside>
-{% elif r[3] %}<p>Situação da assinatura • {{r[3]}}</p>{% if r[5] %}<p>Fim da vigência • {{r[5].strftime('%d/%m/%Y %H:%M %Z')}}</p>{% endif %}
-{% else %}<p>Aguardando confirmação do Mercado Pago. A reserva termina em {{r[1].astimezone(br).strftime('%d/%m/%Y %H:%M (Brasília)')}}. Não faça outra assinatura.</p>
-{% if r[7] %}<aside>Somente se o Mercado Pago recusou o e-mail e você ainda não autorizou o teste, entre com o comprador de teste em uma janela privativa e retome esta reserva.</aside>
-<form method="post" target="_blank" rel="noopener"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button name="retomar" value="sim">Retomar a mesma reserva</button></form>{% endif %}
-{% endif %}<a href="">Atualizar situação</a>{% endif %}</main></html>
+{% else %}
+<h1>Contratação suspensa</h1>
+<aside>O período gratuito não foi aplicado. O AcheTece não liberou o benefício. Não faça outro pagamento.</aside>
+<p>A recorrência deste ensaio foi cancelada no Mercado Pago. O cancelamento não estorna a cobrança anterior.</p>
+{% endif %}</main></html>

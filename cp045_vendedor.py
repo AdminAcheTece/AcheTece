@@ -1,7 +1,6 @@
 """Leitura exclusiva da conta de testes brasileira do serviço de homologação."""
 
 import os
-import re
 from decimal import Decimal
 
 import requests
@@ -70,19 +69,18 @@ class Vendedor:
             return self._ler(tipo, preapproval_id=codigo)
         return self._ler(tipo + "/" + codigo)
 
-    def plano(self):
-        itens = self._ler("preapproval_plan/search", limit=50)["results"]
-        ids = [x["id"] for x in itens if x.get("reason") == NOME]
-        exigir(len(ids) == 1, "plano")
-        return self("preapproval_plan", ids[0])
-
     def listar(self, pid):
         page = self._ler(
             "preapproval/search", preapproval_plan_id=identificador(pid), limit=100
         )
         itens = page["results"]
         exigir(
-            isinstance(itens, list) and page["paging"]["total"] == len(itens) <= 100,
+            isinstance(itens, list)
+            and type(page["paging"]["total"]) is int
+            and all(
+                x.get("payer_id") and x.get("preapproval_plan_id") == pid for x in itens
+            )
+            and page["paging"]["total"] == len(itens) <= 100,
             "paginacao",
         )
         return [
@@ -99,11 +97,6 @@ class Vendedor:
         exigir(
             p["reason"] == NOME
             and trial["frequency"] == 6
-            and trial["frequency_type"] == "months"
-            and re.fullmatch(
-                r"https://(?:www\.|sandbox\.)?mercadopago\.com\.br/subscriptions/checkout\?preapproval_plan_id="
-                + pid,
-                p["init_point"],
-            ),
+            and trial["frequency_type"] == "months",
             "termos",
         )

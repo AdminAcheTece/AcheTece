@@ -23,6 +23,21 @@ def preparar(db, adesao, *, conta, aplicativo, pagador, aceite, calendario="mese
     """O servidor grava os termos já aceitos antes de iniciar o contato externo."""
     _local(db)
     with db.transaction():
+        mp.exigir(type(pagador) is int and pagador > 0, "pagador")
+        db.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s,450732))", (str(pagador),)
+        )
+        mp.exigir(
+            not db.execute(
+                """SELECT 1 FROM cp045_fin.intencao i
+              JOIN public.campanhas_adesoes a ON a.id=i.adesao
+              WHERE i.pagador=%s AND (a.confirmada_em IS NOT NULL OR
+                 a.status IN ('reservada','aguardando_provedor','reconciliacao'))
+              LIMIT 1""",
+                (pagador,),
+            ).fetchone(),
+            "pagador com histórico ou reserva",
+        )
         ref = fin.encaminhar(db, adesao)
         db.execute(
             """INSERT INTO cp045_fin.intencao
@@ -77,9 +92,7 @@ def criar_blueprint(conectar, segredo, *, rota="/hml/cp045/webhook"):
 def _buscar(consultar, tipo, codigo):
     mp.identificador(codigo)
     r = mp.objeto(consultar(tipo, codigo))
-    mp.exigir(
-        str(r.get("id")) == codigo and r.get("live_mode", False) is False, "identidade"
-    )
+    mp.exigir(str(r.get("id")) == codigo and r.get("live_mode") is False, "identidade")
     return r
 
 
@@ -90,17 +103,6 @@ def _vinculo(q, sub):
         "estado",
     )
     ref = sub.get("external_reference")
-    if ref in (None, ""):
-        from cp045_730 import BASE
-
-        mp.exigir(q.connection.info.dbname == BASE, "referência")
-        link = q.execute(
-            """SELECT a.referencia_externa FROM cp045_hml.ensaio e
-            JOIN public.campanhas_adesoes a ON a.id=e.adesao WHERE e.sid=%s AND NOT e.revisao""",
-            (sub["id"],),
-        ).fetchone()
-        mp.exigir(link, "referência")
-        ref = link["referencia_externa"]
     mp.exigir(isinstance(ref, str) and ref.strip(), "referência")
     dados = q.execute(
         """SELECT i.*,a.mp_assinatura_id,c.mp_plano_id,c.mensalidade_centavos,

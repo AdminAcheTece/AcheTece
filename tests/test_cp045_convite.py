@@ -29,10 +29,7 @@ class TestConvite(unittest.TestCase):
             patch.object(m, "conectar") as cn,
             patch.object(m, "verificar"),
             patch.object(m, "preparar"),
-            patch.object(m, "Vendedor"),
-            patch.object(
-                m, "contratar", return_value="https://example.test/"
-            ) as reservar,
+            patch.object(m, "Vendedor") as vendedor,
         ):
             cn.return_value.__enter__.return_value.execute.return_value.fetchone.return_value = None
             m.registrar(app, MagicMock(), limiter)
@@ -73,29 +70,16 @@ class TestConvite(unittest.TestCase):
                 303,
             )
             self.assertIn("Contratação suspensa", c.get(url).text)
-            with patch.object(m, "_checkout_permitido", return_value=True):
-                anterior = token()
-            self.assertEqual(
-                post(
-                    url, data={"csrf_token": anterior, "aceite": m.ACEITE}
-                ).status_code,
-                409,
-            )
-            self.assertEqual(
-                post(url, data={"csrf_token": anterior, "retomar": "sim"}).status_code,
-                409,
-            )
-            reservar.assert_not_called()
-            limiter.enabled = False
-            with patch.object(m, "_checkout_permitido", return_value=True):
+            self.assertNotIn("mercadopago.com", c.get(url).text)
+            with c.session_transaction() as sess:
+                sess["csrf_token"] = "stale"
+            from itsdangerous import URLSafeTimedSerializer
+
+            anterior = URLSafeTimedSerializer(
+                app.secret_key, salt="wtf-csrf-token"
+            ).dumps("stale")
+            for dados in [{"aceite": m.ACEITE}, {"retomar": "sim"}]:
                 self.assertEqual(
-                    post(url, data={"csrf_token": token()}).status_code, 400
+                    post(url, data={"csrf_token": anterior, **dados}).status_code, 409
                 )
-                reservar.assert_not_called()
-                self.assertEqual(
-                    post(
-                        url, data={"csrf_token": token(), "aceite": m.ACEITE}
-                    ).status_code,
-                    303,
-                )
-                reservar.assert_called_once()
+            vendedor.assert_not_called()

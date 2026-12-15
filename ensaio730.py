@@ -87,6 +87,7 @@ class Finance(unittest.TestCase):
             "transaction_amount": 37,
         }
         self.plano = {
+            "live_mode": False,
             "id": "1",
             "status": "active",
             "collector_id": 10,
@@ -97,6 +98,7 @@ class Finance(unittest.TestCase):
             },
         }
         self.sub = {
+            "live_mode": False,
             "id": "sub",
             "status": "authorized",
             "preapproval_plan_id": "1",
@@ -125,6 +127,10 @@ class Finance(unittest.TestCase):
         self.client = app.test_client()
         self.api = {
             ("preapproval_plan", "1"): self.plano,
+            ("authorized_payments/search", "sub"): {
+                "paging": {"total": 0},
+                "results": [],
+            },
             ("preapproval", "sub"): self.sub,
         }
 

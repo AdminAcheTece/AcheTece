@@ -104,7 +104,7 @@ def validar(recurso, codigo, status, conta, app, centavos):
             and r[chave] == esperado,
             chave,
         )
-    exigir(r.get("live_mode", False) is False, "produção")
+    exigir(r.get("live_mode") is False, "produção")
     rec = objeto(r.get("auto_recurring"))
     exigir(
         type(rec.get("frequency")) is int
@@ -155,22 +155,9 @@ def verificar(
     )
     sub = objeto(consultar("preapproval", assinatura))
     validar(sub, assinatura, "authorized", *termos)
-    referencia = sub.get("external_reference")
-    if referencia in (None, ""):
-        from cp045_730 import BASE
-
-        exigir(
-            db.info.dbname == BASE
-            and db.execute(
-                """SELECT 1 FROM cp045_hml.ensaio WHERE adesao=%s AND sid=%s AND NOT revisao""",
-                (adesao, assinatura),
-            ).fetchone(),
-            "vínculo",
-        )
-        referencia = a["referencia_externa"]
     exigir(
         sub.get("preapproval_plan_id") == plano
-        and referencia == a["referencia_externa"],
+        and sub.get("external_reference") == a["referencia_externa"],
         "vínculo",
     )
     exigir(
@@ -198,6 +185,13 @@ def verificar(
             a["meses_gratis"] == 6 and fin.prazo_180(inicio, proxima),
             "primeira cobrança",
         )
+    # A ausência de valores no resumo ou de uma página completa não prova gratuidade.
+    pagina = objeto(consultar("authorized_payments/search", assinatura))
+    total = objeto(pagina.get("paging")).get("total")
+    exigir(
+        type(total) is int and total == 0 and pagina.get("results") == [],
+        "fatura anterior à gratuidade",
+    )
     return fin.confirmar(
         db,
         adesao,
