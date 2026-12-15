@@ -124,7 +124,7 @@ class CampaignRepository:
         ident = data["id"]
         if ident is not None and (not isinstance(ident, str) or not _ID_RE.fullmatch(ident)):
             raise ValueError("Identificador inválido.")
-        for field, low, high in (("limit", 1, 10000), ("months", 1, 60), ("cents", 1, 99999999)):
+        for field, low, high in (("limit", 1, 10000), ("months", 1, 60), ("cents", 1, 9_999_999)):
             value = data[field]
             if type(value) is not int or not low <= value <= high:
                 raise ValueError("Condições comerciais inválidas.")

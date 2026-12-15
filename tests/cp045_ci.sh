@@ -54,6 +54,8 @@ migrate migrations/003_*
 psql -X -v ON_ERROR_STOP=1 -f tests/004_cp045_empresa.sql \
     -c 'GRANT SELECT ON public.empresa TO cp045_operador'
 migrate migrations/004_*
+migrate migrations/005_*
+psql -X -v ON_ERROR_STOP=1 -f tests/005_cp045_commercial_limits.sql
 for script in tests/002_* tests/003_* tests/004_* tests/test_cp043_reservation_expiration.sql; do
     psql -X -v ON_ERROR_STOP=1 -f "$script"
 done
