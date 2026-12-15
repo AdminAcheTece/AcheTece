@@ -44,3 +44,32 @@ def registrar(app, csrf, limiter):
             return "", 400
         print("CP045HML728 assinatura_valida " + assunto, flush=True)
         return "", 200
+
+
+def auditar(app, db):
+    if "cp045_simulacao" not in app.view_functions:
+        return
+    try:
+        with app.app_context(), db.engine.connect() as conn:
+            conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+            conn.exec_driver_sql("SET LOCAL statement_timeout='3s'")
+            if (
+                conn.exec_driver_sql("SELECT current_database()").scalar()
+                != "achetece_release_v1_test"
+            ):
+                print("CP045HML729 destino_incorreto", flush=True)
+                return
+            flags = conn.exec_driver_sql("""
+                SELECT to_regclass('public.empresa') IS NOT NULL,
+                       to_regclass('public.billing_intent') IS NOT NULL,
+                       to_regclass('public.campanhas_promocionais') IS NOT NULL,
+                       to_regclass('public.cp045_schema_migrations') IS NOT NULL,
+                       to_regclass('cp045_fin.contrato') IS NOT NULL,
+                       to_regclass('cp045_fin.intencao') IS NOT NULL,
+                       to_regprocedure('cp045_fin.acessos(timestamptz)') IS NOT NULL
+            """).one()
+            print(
+                "CP045HML729 schema " + "".join(str(int(v)) for v in flags), flush=True
+            )
+    except Exception:
+        print("CP045HML729 indisponivel", flush=True)

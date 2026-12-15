@@ -5364,6 +5364,8 @@ def empresas_redirect(empresa_id):
 # Simulador isolado. Não substitui /webhook.
 from cp045_observador import registrar as registrar_simulacao_cp045
 registrar_simulacao_cp045(app, csrf, limiter)
+from cp045_observador import auditar
+auditar(app, db)
 
 # Entry point local
 # --------------------------------------------------------------------
