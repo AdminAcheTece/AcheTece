@@ -18,16 +18,29 @@ def registrar(app, csrf, limiter):
     @csrf.exempt
     @limiter.limit("60 per minute")
     def cp045_simulacao():
-        segredo = os.getenv("MP_WEBHOOK_SECRET", "").encode()
+        segredo = (
+            os.getenv("CP045_HML_WEBHOOK_SECRET", os.getenv("MP_WEBHOOK_SECRET", ""))
+            .strip()
+            .encode()
+        )
         if len(segredo) < 16:
             return "", 503
         try:
-            _, assunto, _ = validar_entrega(request, segredo)
-        except AssinaturaInvalida:
+            _, assunto, _ = validar_entrega(request, segredo, simulador=True)
+        except AssinaturaInvalida as exc:
+            motivo = (
+                "sem_assinatura"
+                if not request.headers.get("X-Signature")
+                else "sem_request_id"
+                if not request.headers.get("X-Request-Id")
+                else str(exc)
+            )
+            print("CP045HML728 rejeitada " + motivo, flush=True)
             return "", 401
         except OverflowError:
             return "", 413
         except (ValueError, RecursionError):
+            print("CP045HML728 formato_incompativel", flush=True)
             return "", 400
         print("CP045HML728 assinatura_valida " + assunto, flush=True)
         return "", 200

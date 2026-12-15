@@ -68,3 +68,29 @@ class TestObservador(unittest.TestCase):
                     ).status_code,
                     400,
                 )
+            sample = dict(
+                type="subscription_preapproval",
+                entity="preapproval",
+                version=8,
+                action="updated",
+                data={"id": "123456"},
+            )
+            url = "/hml/cp045/webhook?data.id=123456"
+            self.assertEqual(c.post(url, json=sample, headers=headers).status_code, 401)
+            sig = hmac.digest(
+                chave.encode(), f"id:123456;request-id:xyz;ts:{ts};".encode(), "sha256"
+            ).hex()
+            headers["x-signature"] = f"ts={ts},v1={sig}"
+            self.assertEqual(c.post(url, json=sample, headers=headers).status_code, 200)
+            self.assertEqual(
+                c.post(
+                    url, json=dict(sample, live_mode=True), headers=headers
+                ).status_code,
+                400,
+            )
+            with patch.dict(
+                os.environ, {"CP045_HML_WEBHOOK_SECRET": "outra-chave-de-teste"}
+            ):
+                self.assertEqual(
+                    c.post(url, json=sample, headers=headers).status_code, 401
+                )

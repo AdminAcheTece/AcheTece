@@ -16,40 +16,40 @@ class AssinaturaInvalida(ValueError):
 
 def autenticar(segredo, assinatura, pedido, recurso):
     if not isinstance(segredo, bytes) or len(segredo) < 16:
-        raise AssinaturaInvalida
+        raise AssinaturaInvalida("config")
     for campo in (pedido, recurso):
         if not isinstance(campo, str) or not re.fullmatch(
             r"[A-Za-z0-9_-]{1,100}", campo
         ):
-            raise AssinaturaInvalida
+            raise AssinaturaInvalida("formato_id")
     if not isinstance(assinatura, str) or len(assinatura) > 160:
-        raise AssinaturaInvalida
+        raise AssinaturaInvalida("cabecalho")
     partes = {}
     for parte in assinatura.split(","):
         k, _, v = parte.strip().partition("=")
         if k not in ("ts", "v1") or k in partes:
-            raise AssinaturaInvalida
+            raise AssinaturaInvalida("partes")
         partes[k] = v
     ts = partes.get("ts", "")
     digest = partes.get("v1", "").lower()
     if not re.fullmatch(r"[0-9]{10}(?:[0-9]{3})?", ts) or not re.fullmatch(
         "[0-9a-f]{64}", digest
     ):
-        raise AssinaturaInvalida
+        raise AssinaturaInvalida("formato")
     instante = int(ts) / (1000 if len(ts) == 13 else 1)
     if abs(time.time() - instante) > 300:
-        raise AssinaturaInvalida
+        raise AssinaturaInvalida("relogio")
     manifesto = f"id:{recurso.lower()};request-id:{pedido};ts:{ts};"
     esperado = hmac.new(segredo, manifesto.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(esperado, digest):
-        raise AssinaturaInvalida
+        raise AssinaturaInvalida("hmac")
     return hashlib.sha256(pedido.encode()).hexdigest()
 
 
-def validar_entrega(request, segredo):
+def validar_entrega(request, segredo, *, simulador=False):
     ids = request.args.getlist("data.id")
     if len(ids) != 1:
-        raise AssinaturaInvalida
+        raise AssinaturaInvalida("query")
     recurso = ids[0].lower()
     chave = autenticar(
         segredo,
@@ -63,10 +63,20 @@ def validar_entrega(request, segredo):
     if not isinstance(msg, dict) or not isinstance(msg.get("data"), dict):
         raise ValueError  # noqa: TRY004 - mensagem HTTP malformada
     assunto = msg.get("type")
+    # Somente o observador sem efeitos aceita a amostra v8 sem live_mode.
+    amostra = (
+        simulador
+        and "live_mode" not in msg
+        and recurso == "123456"
+        and assunto == "subscription_preapproval"
+        and msg.get("entity") == "preapproval"
+        and msg.get("version") == 8
+        and msg.get("action") == "updated"
+    )
     if (
         not isinstance(assunto, str)
         or assunto not in ASSUNTOS
-        or msg.get("live_mode") is not False
+        or (msg.get("live_mode") is not False and not amostra)
         or str(msg["data"].get("id") or "").lower() != recurso
         or request.args.getlist("type") not in ([], [assunto])
     ):
