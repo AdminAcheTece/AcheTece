@@ -35,8 +35,23 @@ def consulta_teste(token):
     )
 
     def consultar(recurso, codigo):
-        exigir(recurso in ("preapproval", "preapproval_plan"), "recurso")
-        url = f"https://api.mercadopago.com/{recurso}/{identificador(codigo)}"
+        exigir(
+            recurso
+            in (
+                "preapproval",
+                "preapproval_plan",
+                "authorized_payments",
+                "authorized_payments/search",
+                "v1/payments",
+            ),
+            "recurso",
+        )
+        identificador(codigo)
+        url = f"https://api.mercadopago.com/{recurso}"
+        if recurso == "authorized_payments/search":
+            url += f"?preapproval_id={codigo}&limit=100"
+        else:
+            url += "/" + codigo
         try:
             with requests.Session() as sessao:
                 sessao.trust_env = False
@@ -101,7 +116,18 @@ def validar(recurso, codigo, status, conta, app, centavos):
     return rec
 
 
-def verificar(db, adesao, assinatura, *, conta, app, pagador, aceite, consultar):
+def verificar(
+    db,
+    adesao,
+    assinatura,
+    *,
+    conta,
+    app,
+    pagador,
+    aceite,
+    consultar,
+    calendario="meses",
+):
     """Somente banco de CI local. IDs esperados vêm do servidor, nunca do retorno do navegador."""
     exigir(
         db.info.dbname == "achetece_cp045_ci" and db.info.host == "127.0.0.1",
@@ -149,10 +175,21 @@ def verificar(db, adesao, assinatura, *, conta, app, pagador, aceite, consultar)
     ):
         valor(resumo.get(campo), 0)
     inicio = data(sub.get("date_created"))
-    exigir(
-        data(sub.get("next_payment_date")) == fin.mes(inicio, a["meses_gratis"]),
-        "primeira cobrança",
-    )
+    proxima = data(sub.get("next_payment_date"))
+    exigir(calendario in ("meses", "dias180"), "calendário")
+    if calendario == "meses":
+        exigir(proxima == fin.mes(inicio, a["meses_gratis"]), "primeira cobrança")
+    else:
+        exigir(
+            a["meses_gratis"] == 6 and fin.prazo_180(inicio, proxima),
+            "primeira cobrança",
+        )
     return fin.confirmar(
-        db, adesao, assinatura, aceite, "mp:autorizada:" + assinatura, inicio
+        db,
+        adesao,
+        assinatura,
+        aceite,
+        "mp:autorizada:" + assinatura,
+        inicio,
+        fim_dias=proxima if calendario == "dias180" else None,
     )

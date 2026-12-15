@@ -1,14 +1,19 @@
 """PostgreSQL descartável. Cada caso reverte todas as alterações."""
 
+import hmac
 import os
+import time
 import unittest
+from contextlib import nullcontext
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import psycopg
+from flask import Flask
 
 import cp045_finance as f
 import cp045_mp_hml as mp
+import cp045_webhooks as wh
 
 D = f.DIA
 CNPJ = "12345678000195"
@@ -207,9 +212,20 @@ class Finance(unittest.TestCase):
             ).fetchone()[0]
         )
 
-    def preparar_mp(self):
+    def preparar_mp(self, calendario=None):
         self.a = f.reservar(self.db, self.c, 1, CNPJ, "ref")["id"]
-        f.encaminhar(self.db, self.a)
+        if calendario:
+            wh.preparar(
+                self.db,
+                self.a,
+                conta=10,
+                aplicativo=20,
+                pagador=30,
+                aceite="v1",
+                calendario=calendario,
+            )
+        else:
+            f.encaminhar(self.db, self.a)
         inicio = self.q("SELECT clock_timestamp()").fetchone()[0]
         self.v = f.mes(inicio, 6)
         mensal = {
@@ -340,6 +356,255 @@ class Finance(unittest.TestCase):
         self.assertIsNone(self.q("SELECT 1 FROM cp045_fin.contrato").fetchone())
         with self.assertRaises(ValueError):
             f.encaminhar(self.db, self.a)
+
+    def webhook(self, calendario="meses"):
+        self.preparar_mp(calendario)
+        self.segredo = b"segredo-apenas-para-testes"
+        app = Flask(__name__)
+        app.register_blueprint(
+            wh.criar_blueprint(lambda: nullcontext(self.db), self.segredo)
+        )
+        self.client = app.test_client()
+        self.api = {
+            ("preapproval_plan", "1"): self.plano,
+            ("preapproval", "sub"): self.sub,
+        }
+
+    def enviar(
+        self,
+        pedido="req",
+        recurso="sub",
+        assunto="subscription_preapproval",
+        desvio=0,
+        extra="",
+        assinatura=None,
+        **msg,
+    ):
+        ts = int(time.time()) + desvio
+        digest = hmac.digest(
+            self.segredo,
+            f"id:{recurso.lower()};request-id:{pedido};ts:{ts};".encode(),
+            "sha256",
+        ).hex()
+        return self.client.post(
+            "/hml/cp045/webhook?data.id=" + recurso + extra,
+            headers={
+                "X-Signature": assinatura or f"ts={ts},v1={digest}",
+                "X-Request-Id": pedido,
+            },
+            json={"data": {"id": recurso}, "type": assunto, "live_mode": False, **msg},
+        ).status_code
+
+    def processar(self):
+        return wh.processar(self.db, lambda tipo, codigo: self.api[tipo, codigo])
+
+    def test_wh_assinatura(self):
+        self.webhook()
+        for params in [
+            {"assinatura": "ts=1,v1=00"},
+            {"desvio": -310},
+            {"desvio": 310},
+            {"extra": "&data.id=sub"},
+            {"assinatura": "ts=1,ts=2"},
+        ]:
+            self.assertEqual(self.enviar(**params), 401)
+        self.assertEqual(self.enviar(live_mode=True), 400)
+        self.assertEqual(self.enviar(data={"id": "outra"}), 400)
+        self.assertIsNone(self.processar())
+        self.assertFalse(
+            self.q(
+                "SELECT has_table_privilege('cp045_operador','cp045_fin.caixa','SELECT')"
+            ).fetchone()[0]
+        )
+
+    def test_wh_reentrega(self):
+        self.webhook()
+        self.assertEqual(self.enviar(status="cancelled"), 202)
+        self.assertEqual(self.enviar(), 202)
+        self.assertEqual(self.enviar(recurso="outra"), 409)
+        self.assertEqual(self.processar(), "aplicado")
+        self.assertIsNone(self.processar())
+        self.enviar("outro")
+        self.assertEqual(self.processar(), "repetido")
+        self.assertEqual(
+            self.q("SELECT count(*) FROM cp045_fin.contrato").fetchone()[0], 1
+        )
+
+    def test_wh_cancelamento(self):
+        self.webhook()
+        self.enviar()
+        self.assertEqual(self.processar(), "aplicado")
+        self.sub.update(
+            status="cancelled",
+            last_modified=self.q("SELECT clock_timestamp()").fetchone()[0].isoformat(),
+        )
+        self.enviar("cancel")
+        self.assertEqual(self.processar(), "aplicado")
+        self.assertTrue(self.estado(self.v - D)["acesso"])
+        self.assertFalse(self.estado(self.v)["acesso"])
+        self.assertEqual(self.estado(self.v)["estado"], "cancelada")
+
+    def test_wh_calendario_dias(self):
+        self.webhook("dias180")
+        inicio = mp.data(self.sub["date_created"])
+        fim = inicio + 180 * D - timedelta(seconds=1)
+        self.sub["next_payment_date"] = fim.isoformat()
+        self.enviar()
+        self.assertEqual(self.processar(), "aplicado")
+        self.assertEqual(self.estado(fim)["ate"], fim)
+        self.assertEqual(
+            self.q(
+                "SELECT programado FROM cp045_fin.aviso WHERE tipo='fim_15'"
+            ).fetchone()[0],
+            fim - 15 * D,
+        )
+        self.evento("aprovada", fim)
+        self.assertEqual(self.estado(fim)["ate"], f.mes(fim, 1))
+
+    def test_wh_revisao(self):
+        self.webhook()
+        self.sub["payer_id"] = 999
+        self.enviar()
+        for n in range(5):
+            self.q("UPDATE cp045_fin.caixa SET proxima=now()")
+            self.assertEqual(self.processar(), "revisar" if n == 4 else "pendente")
+        self.assertIsNone(self.processar())
+        self.assertEqual(
+            self.q("SELECT count(*) FROM cp045_fin.processamento").fetchone()[0], 5
+        )
+        self.assertIsNone(self.q("SELECT 1 FROM cp045_fin.contrato").fetchone())
+
+    def fatura(self):
+        self.webhook()
+        self.api["authorized_payments", "fat"] = {
+            "id": "fat",
+            "preapproval_id": "sub",
+            "payment": {"id": 55, "status": "approved"},
+            "external_reference": "ref",
+            "currency_id": "BRL",
+            "transaction_amount": 37,
+            "debit_date": self.v.isoformat(),
+        }
+        self.api["v1/payments", "55"] = {
+            "id": 55,
+            "authorized_payment_id": "fat",
+            "payer": {"id": 30},
+            "live_mode": False,
+            "collector_id": 10,
+            "external_reference": "ref",
+            "currency_id": "BRL",
+            "transaction_amount": 37,
+            "transaction_amount_refunded": 0,
+            "captured": True,
+            "status": "approved",
+            "date_approved": self.v.isoformat(),
+        }
+
+    def test_wh_fatura_antes_da_assinatura(self):
+        self.fatura()
+        self.enviar("fat", "fat", "subscription_authorized_payment")
+        self.assertEqual(self.processar(), "pendente")
+        self.enviar()
+        self.assertEqual(self.processar(), "aplicado")
+        self.q("UPDATE cp045_fin.caixa SET proxima=now()")
+        with patch.object(f, "_agora", return_value=self.v):
+            self.assertEqual(self.processar(), "aplicado")
+            self.enviar("pag", "55", "payment")
+            self.assertEqual(self.processar(), "repetido")
+        self.assertEqual(self.estado(self.v)["pagas"], 1)
+        self.assertEqual(
+            self.q(
+                "SELECT count(*) FROM cp045_fin.aviso WHERE tipo='aprovacao'"
+            ).fetchone()[0],
+            1,
+        )
+
+    def test_wh_pagamento_invalido(self):
+        self.fatura()
+        self.enviar()
+        self.assertEqual(self.processar(), "aplicado")
+        with patch.object(f, "_agora", return_value=self.v):
+            for campo, valor in {
+                "live_mode": True,
+                "transaction_amount": 38,
+                "collector_id": 99,
+                "payer": {"id": 31},
+                "currency_id": "USD",
+                "captured": False,
+                "authorized_payment_id": "divergente",
+                "external_reference": "outra",
+                "date_approved": (self.v - D).isoformat(),
+            }.items():
+                with patch.dict(self.api["v1/payments", "55"], {campo: valor}):
+                    self.enviar(campo, "fat", "subscription_authorized_payment")
+                    self.assertEqual(self.processar(), "pendente")
+        self.assertEqual(self.estado(self.v)["pagas"], 0)
+
+    def test_wh_recuperar_sem_notificacao(self):
+        self.fatura()
+        self.enviar()
+        self.assertEqual(self.processar(), "aplicado")
+        pagina = {
+            "results": [{"id": "fat", "preapproval_id": "sub"}],
+            "paging": {"total": 2},
+        }
+
+        def buscar(tipo, sid):
+            self.assertEqual((tipo, sid), ("authorized_payments/search", "sub"))
+            return pagina
+
+        with self.assertRaises(mp.Conciliar):
+            wh.reconciliar(self.db, "sub", buscar)
+        self.assertIsNone(self.processar())
+        pagina["paging"]["total"] = 1
+        with patch.object(f, "_agora", return_value=self.v):
+            self.assertEqual(wh.reconciliar(self.db, "sub", buscar), 2)
+            self.assertEqual(self.processar(), "repetido")
+            self.assertEqual(self.processar(), "aplicado")
+        self.assertEqual(self.estado(self.v)["pagas"], 1)
+
+    def test_wh_contrato_preservado(self):
+        self.webhook()
+        self.enviar()
+        self.assertEqual(self.processar(), "aplicado")
+        self.sub["next_payment_date"] = (self.v - 2 * D).isoformat()
+        self.enviar("ajuste")
+        self.assertEqual(self.processar(), "pendente")
+        self.assertEqual(self.estado(self.v - D)["ate"], self.v)
+        with self.assertRaises(psycopg.errors.RaiseException), self.db.transaction():
+            self.q("UPDATE cp045_fin.intencao SET calendario='dias180'")
+
+    def test_wh_estorno(self):
+        self.fatura()
+        self.enviar()
+        self.processar()
+        with patch.object(f, "_agora", return_value=self.v + D):
+            self.enviar("p1", "55", "payment")
+            self.assertEqual(self.processar(), "aplicado")
+            self.api["v1/payments", "55"].update(
+                status="refunded", date_last_updated=(self.v + D).isoformat()
+            )
+            self.enviar("p2", "55", "payment")
+            self.assertEqual(self.processar(), "aplicado")
+        self.assertEqual(self.estado(self.v + D)["estado"], "conciliar")
+
+    def test_dias_nao_antecipa_data_local(self):
+        inicio = datetime(2026, 12, 15, 0, 0, 0, tzinfo=f.BR)
+        self.assertFalse(f.prazo_180(inicio, inicio + 180 * D - timedelta(seconds=1)))
+        self.assertTrue(f.prazo_180(inicio, inicio + 180 * D))
+
+    def test_wh_mes_bloqueia_oferta_em_dias(self):
+        self.webhook()
+        self.sub["next_payment_date"] = (
+            mp.data(self.sub["date_created"]) + 180 * D
+        ).isoformat()
+        self.enviar()
+        self.assertEqual(self.processar(), "pendente")
+        self.assertEqual(
+            self.q("SELECT motivo FROM cp045_fin.caixa").fetchone()[0],
+            "primeira cobrança",
+        )
+        self.assertIsNone(self.q("SELECT 1 FROM cp045_fin.contrato").fetchone())
 
     def test_ancora(self):
         t = datetime(2028, 1, 31, 12, tzinfo=f.BR)

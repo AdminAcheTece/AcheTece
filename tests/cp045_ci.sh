@@ -56,6 +56,7 @@ psql -X -v ON_ERROR_STOP=1 -f tests/004_cp045_empresa.sql \
 migrate migrations/004_*
 migrate migrations/005_*
 migrate migrations/006_*
+migrate migrations/007_*
 PYTHONPATH=".:${PYTHONPATH:-}" PGUSER="$migrator" python tests/finance_cp045.py
 psql -X -v ON_ERROR_STOP=1 -f tests/005_cp045_commercial_limits.sql
 for script in tests/002_* tests/003_* tests/004_* tests/test_cp043_reservation_expiration.sql; do
