@@ -62,7 +62,7 @@ class TestCPGratRelease01(unittest.TestCase):
             if route == "index":
                 node = function("index")
             elif route == "exportar_teares":
-                node = function("exportar_teares")
+                node = function("exportar")
             elif route == "empresa_perfil":
                 node = function("empresa_perfil")
             else:
