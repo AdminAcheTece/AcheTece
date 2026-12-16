@@ -149,7 +149,7 @@ class AdminUX2Tests(unittest.TestCase):
 
         runner = m.app.test_cli_runner()
         primeira = runner.invoke(args=['enviar-lembretes-gratuidade'])
-        self.assertEqual(primeira.exit_code, 0, primeira.output)
+        self.assertEqual(primeira.exit_code, 0, f"output={primeira.output!r}; exception={primeira.exception!r}")
         self.assertIn('novos=1', primeira.output)
         segunda = runner.invoke(args=['enviar-lembretes-gratuidade'])
         self.assertEqual(segunda.exit_code, 0, segunda.output)
