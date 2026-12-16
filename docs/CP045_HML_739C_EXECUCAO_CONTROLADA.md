@@ -32,13 +32,14 @@ O script valida novamente antes do POST:
 - O serviço Render HML possui os nomes de variáveis `ACHETECE_HML_TEST_BUYER_USER_ID`, `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID`. A listagem do Render retornou apenas os nomes; nenhum valor foi lido.
 - A primeira execução do script utilizou um pagamento de origem fixo e encontrou outro `payer.id`; nenhum POST foi executado.
 - A segunda versão pesquisou pagamentos genericamente e não encontrou pagamento aprovado correspondente; nenhum POST foi executado.
+- A execução seguinte consultou o pagamento de origem configurado (`187868512909`), confirmou o vendedor, mas encontrou `payer.id` diferente de `3938808800`; nenhum POST foi executado.
 - Correção atual: o script solicita ao operador o User ID exibido em Mercado Pago Developers > Suas integrações > aplicação > Contas de teste > Comprador, exige que corresponda ao ID configurado, solicita o ID de `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID` e o e-mail de `ACHETECE_HML_MP_TEST_PAYER_EMAIL` (entrada oculta), e consulta exatamente `GET /v1/payments/{id}`.
 
-O GET valida ID, status `approved`, `collector_id`, `payer.id`, moeda BRL, e-mail TESTUSER e referência no formato AcheTece. O e-mail retornado é comparado ao valor configurado no Render, permanece apenas em memória e nunca é impresso. A aplicação HML V1.9 também exige que a fonte esteja conciliada no banco HML como pagamento anual aprovado, com referência e valor iguais aos registros locais.
+Antes de interromper por divergência de comprador, o script imprime no console local o `payer.id` retornado e indicadores de correspondência de status, vendedor, comprador e moeda. Não imprime e-mail, token ou referência. O operador deve comparar esse `payer.id` com o User ID da conta Comprador no painel e com `ACHETECE_HML_TEST_BUYER_USER_ID` no Render HML. O GET valida ID, status `approved`, `collector_id`, `payer.id`, moeda BRL, e-mail TESTUSER e referência no formato AcheTece. O e-mail retornado é comparado ao valor configurado no Render, permanece apenas em memória e nunca é impresso. A aplicação HML V1.9 também exige que a fonte esteja conciliada no banco HML como pagamento anual aprovado, com referência e valor iguais aos registros locais.
 
 Não se rejeita `live_mode=true` isoladamente: o código HML V1.9 documenta que alguns pagamentos legados do Checkout Pro podem retornar esse valor mesmo para comprador TESTUSER. A identidade continua exigindo o vendedor de teste, o comprador confirmado, o pagamento aprovado e o e-mail TESTUSER correspondente.
 
-Se qualquer dado divergir, o script para antes do POST.
+Se qualquer dado divergir, o script para antes do POST. Não altere o comprador esperado nem substitua o pagamento de origem até identificar qual das duas configurações está divergente.
 
 ## Credencial
 
