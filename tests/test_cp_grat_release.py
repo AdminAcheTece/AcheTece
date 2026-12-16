@@ -250,6 +250,7 @@ class TestCPGratRelease01(unittest.TestCase):
             "010_cp_gratuidade_notificacoes",
             "011_cp_gratuidade_inicio_pago",
             "prepare=False",
+            "chr(36) * 2",
         ):
             self.assertIn(guard, code)
         self.assertIn("if version in applied", code)
