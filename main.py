@@ -65,6 +65,10 @@ DIAS_GRATUIDADE_LANCAMENTO = 90
 SESSION_CAMPANHA_GRATUIDADE = "achetece_campanha_cadastro"
 SESSION_CAMPANHA_EMPRESA_PENDENTE = "achetece_campanha_empresa_pendente"
 ENV_GRATUIDADE_90D = "ACHETECE_GRATUIDADE_90D_ENABLED"
+_CP_GRAT_SCHEMA_READY = False
+
+def _cp_gratuidade_habilitada():
+    return _env_bool(ENV_GRATUIDADE_90D, False) and _CP_GRAT_SCHEMA_READY
 
 # Se existir a linha antiga, deixe comentada para não confundir:
 # ASSINATURA_GRACA_DIAS = 35  # (obsoleto; não usamos mais)
@@ -1205,7 +1209,7 @@ class Empresa(db.Model):
 
     @hybrid_property
     def gratuidade_ativa(self):
-        if not _env_bool(ENV_GRATUIDADE_90D, False):
+        if not _cp_gratuidade_habilitada():
             return False
         inicio = self.acesso_gratuito_inicio_em
         fim = self.acesso_gratuito_ate
@@ -1214,7 +1218,7 @@ class Empresa(db.Model):
 
     @gratuidade_ativa.expression
     def gratuidade_ativa(cls):
-        if not _env_bool(ENV_GRATUIDADE_90D, False):
+        if not _cp_gratuidade_habilitada():
             return db.false()
         return and_(
             cls.acesso_gratuito_inicio_em.isnot(None),
@@ -1228,7 +1232,7 @@ class Empresa(db.Model):
 
     @acesso_publicacao_ativo.expression
     def acesso_publicacao_ativo(cls):
-        if not _env_bool(ENV_GRATUIDADE_90D, False):
+        if not _cp_gratuidade_habilitada():
             return cls.assinatura_ativa
         return or_(cls.assinatura_ativa, cls.gratuidade_ativa)
 
@@ -1613,6 +1617,25 @@ def _boot_ensure_empresa_plano_column():
     except Exception as e:
         app.logger.warning(f"[BOOT] erro garantindo empresa.plano: {e}")
 
+def _ensure_cp_gratuidade_schema():
+    """Ativa a leitura da gratuidade somente após confirmar a migração no banco atual."""
+    global _CP_GRAT_SCHEMA_READY
+    _CP_GRAT_SCHEMA_READY = False
+    if not _env_bool(ENV_GRATUIDADE_90D, False):
+        return
+    required = {
+        'acesso_gratuito_inicio_em', 'acesso_gratuito_ate',
+        'acesso_gratuito_concedido_por', 'acesso_gratuito_origem',
+    }
+    cols = {c['name'] for c in inspect(db.engine).get_columns('empresa')}
+    missing = required - cols
+    if missing:
+        raise RuntimeError(
+            'Migração CP-GRAT.01 não aplicada: ' + ','.join(sorted(missing))
+        )
+    _CP_GRAT_SCHEMA_READY = True
+
+
 def _ensure_release_billing_schema():
     """Fail closed until DBA applies release V1 migration in an isolated DB."""
     cols = {c['name'] for c in inspect(db.engine).get_columns('empresa')}
@@ -1666,6 +1689,7 @@ def _run_bootstrap_once():
         _ensure_empresa_address_columns()
         _ensure_empresa_foto_column()
         _ensure_teares_pistas_cols()
+        _ensure_cp_gratuidade_schema()
 
         # 3) auth + vinculação user_id (pode fazer SELECT minimalista)
         _ensure_auth_layer_and_link()
@@ -3526,7 +3550,7 @@ def _capturar_campanha_gratuidade():
 
 
 def _conceder_gratuidade_automatica(empresa):
-    if not _env_bool(ENV_GRATUIDADE_90D, False):
+    if not _cp_gratuidade_habilitada():
         return False
     if session.get(SESSION_CAMPANHA_GRATUIDADE) != CAMPANHA_GRATUIDADE_LANCAMENTO:
         return False
@@ -3544,7 +3568,7 @@ def _conceder_gratuidade_automatica(empresa):
     endereco = (getattr(empresa, "endereco", None)
                 or getattr(empresa, "logradouro", None)
                 or getattr(empresa, "endereco_completo", None) or "")
-    cep = re.sub(r"\\D", "", str(getattr(empresa, "cep", None) or getattr(empresa, "CEP", "") or ""))
+    cep = re.sub(r"\D", "", str(getattr(empresa, "cep", None) or getattr(empresa, "CEP", "") or ""))
     if not all((
         (empresa.nome or "").strip(), (empresa.email or "").strip(),
         (empresa.cidade or "").strip(), (empresa.estado or "").strip(),
