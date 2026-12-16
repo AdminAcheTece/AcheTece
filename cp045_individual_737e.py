@@ -5,12 +5,15 @@ from cp045_adapter_737b import preparar, avaliar, fim_civil, Oferta, Reserva
 
 
 def _guard(db):
+    disposable = os.environ.get('CP045_DISPOSABLE')
+    status = int(db.info.transaction_status)
+    transaction_ok = status == 0 or (disposable == '740' and status == 2)
     exigir(os.environ.get('GITHUB_ACTIONS')=='true'
-           and os.environ.get('CP045_DISPOSABLE') in ('737e','740')
+           and disposable in ('737e','740')
            and not os.environ.get('RENDER_SERVICE_ID')
            and db.info.dbname=='achetece_cp045_737c'
            and db.info.host=='127.0.0.1'
-           and db.info.transaction_status==0, 'somente CI descartavel')
+           and transaction_ok, 'somente CI descartavel')
 
 
 def _conferir(db, adesao, o, r, h, agora):

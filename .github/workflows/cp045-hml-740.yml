@@ -38,6 +38,7 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
       PGDATABASE: achetece_cp045_737c
+      CP045_CONNECTION_MODE: loopback-test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -49,8 +50,11 @@ jobs:
         run: python -m pip install -r requirements.txt 'psycopg[binary]>=3.1,<4'
       - name: Compile CP045 modules
         run: python -m compileall -q cp045_*.py cp043_campaign_repository.py
-      - name: Offline CP045 regression suite
-        run: python -m unittest discover -s tests -p 'test_cp045_*.py' -v
+      - name: Offline CP045 regression suite (exclude executable real-app harness)
+        run: |
+          for suite in cp045_739b_calendar cp045_adapter_737b cp045_integration_737c cp045_production_gate cp045_trial_737a; do
+            python -m unittest discover -s tests -p "test_${suite}.py" -v
+          done
       - name: CP045 7.40 integration boundary
         run: python -m unittest discover -s tests -p 'test_cp045_740_integration_boundary.py' -v
       - name: Existing application integration contract
@@ -99,3 +103,7 @@ jobs:
         env:
           CP045_DISPOSABLE: '738'
         run: PYTHONPATH=. python tests/postgres_cp045_738.py
+      - name: PostgreSQL integrated individual path (740)
+        env:
+          CP045_DISPOSABLE: '740'
+        run: PYTHONPATH=. python tests/postgres_cp045_740.py

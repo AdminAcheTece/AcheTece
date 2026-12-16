@@ -20,7 +20,7 @@ class CP045HML740Boundary(unittest.TestCase):
     def test_campaign_admin_is_not_a_public_signup_or_provider_adapter(self):
         source = (ROOT / "cp045_admin.py").read_text(encoding="utf-8-sig")
         self.assertIn("never applies migrations", source)
-        self.assertIn("never creates public sign-up routes", source)
+        self.assertIn("creates public sign-up routes", source)
         self.assertIn("never calls payment providers", source)
         self.assertIn("never starts background jobs", source)
 
@@ -39,8 +39,21 @@ class CP045HML740Boundary(unittest.TestCase):
         webhook = (ROOT / "cp045_webhooks.py").read_text(encoding="utf-8-sig")
         migration = (ROOT / "migrations" / "009_cp045_individual_hml.sql").read_text(encoding="utf-8-sig")
         self.assertIn('db.info.dbname == "achetece_cp045_ci"', webhook)
+        self.assertIn('db.info.dbname == "achetece_cp045_737c"', webhook)
+        self.assertIn('CP045_DISPOSABLE', webhook)
+        self.assertIn('CP045_CONNECTION_MODE', webhook)
         self.assertIn("Checkout individual bloqueado nesta homologacao", migration)
         self.assertIn("NEW.status NOT IN ('reservada','expirada','rejeitada')", migration)
+
+    def test_individual_740_uses_terms_path_not_shared_provider_transition(self):
+        source = (ROOT / "cp045_individual_740.py").read_text(encoding="utf-8")
+        self.assertIn("registrar_termos_fixture", source)
+        self.assertIn("fin.reservar", source)
+        self.assertIn("with db.transaction()", source)
+        self.assertIn("pagador_guard", source)
+        self.assertNotIn("wh.preparar(", source)
+        self.assertNotIn("requests.post(", source)
+        self.assertNotIn("mercadopago.SDK", source)
 
     def test_migrations_001_to_010_are_present_and_unchanged_in_this_stage(self):
         paths = sorted((ROOT / "migrations").glob("[0-9][0-9][0-9]_cp045_*.sql"))

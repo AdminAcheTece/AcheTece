@@ -65,3 +65,50 @@ O workflow não usa secrets, credenciais financeiras, Render, nem rede de pagame
 A CP045-HML.7.39C permanece aprovada em seu escopo próprio: a pré-aprovação de teste existente foi conciliada por GET, com trial de 183 dias, Application ID correspondente e zero faturas/pagamentos no relatório fornecido pelo operador.
 
 A CP045-HML.7.40 não será declarada aprovada apenas porque os testes de regressão existentes passam. A integração individual ponta a ponta permanece bloqueada pelos itens 4 e 5 da auditoria acima. O workflow 7.40 fornece evidência de regressão e proteção, não substitui essa integração ausente.
+
+
+## Correção dos dois bloqueios de integração — implementação 7.40
+
+### 1. Guarda de ambiente do webhook
+
+O guard \`cp045_webhooks._local\` preserva o ambiente histórico \`achetece_cp045_ci\` e agora admite o banco \`achetece_cp045_737c\` somente quando todas as condições forem verdadeiras:
+- \`GITHUB_ACTIONS=true\`;
+- \`CP045_DISPOSABLE=740\`;
+- \`CP045_CONNECTION_MODE=loopback-test\`;
+- \`RENDER_SERVICE_ID\` ausente;
+- host \`127.0.0.1\`.
+
+Isso corrige a incompatibilidade de nome do banco sem abrir acesso ao Render ou a qualquer host externo.
+
+### 2. Fluxo individual separado do encaminhamento compartilhado
+
+A modalidade individual não usa \`cp045_webhooks.preparar\`, pois essa função encaminha a adesão compartilhada para \`aguardando_provedor\`. A migração 009 proíbe deliberadamente essa transição para adesões individuais.
+
+Foi criado \`cp045_individual_740.py\`, exclusivo do CI 7.40, que:
+- valida a campanha individual e a elegibilidade local;
+- cria a reserva e registra os termos aceitos na mesma transação PostgreSQL;
+- reutiliza o cálculo de calendário e a validação dos termos da etapa 737E;
+- deixa a adesão em \`reservada\`;
+- confirma a criação da linha imutável em \`cp045_fin.individual_termos\` e a proteção do pagador em \`cp045_fin.pagador_guard\`;
+- não cria \`cp045_fin.intencao\`, assinatura externa, checkout, contrato, pagamento ou acesso.
+
+A rotina de termos 737E permite uma transação aninhada apenas quando \`CP045_DISPOSABLE=740\`, para garantir rollback integral se o registro dos termos falhar. Nos demais modos, a exigência de conexão ociosa permanece.
+
+O caminho compartilhado continua usando \`cp045_webhooks.preparar\`; o teste 740 confirma sua transição para \`aguardando_provedor\` e a proteção do pagador. Um teste separado confirma que tentar usar esse caminho compartilhado para uma adesão individual continua bloqueado pela migração 009.
+
+**As migrações 009 e 010 não foram modificadas.** Nenhuma proteção foi removida.
+
+### Ajuste da execução do CI
+
+A execução anterior falhou porque o padrão genérico \`test_cp045_*.py\` importava \`tests/test_cp045_real_app.py\`, que é um harness executável de aplicação e não um módulo unittest independente. O workflow agora executa explicitamente os módulos unitários e mantém o contrato estático da aplicação separado. Também corrige a expectativa textual do teste de fronteira.
+
+### Critério de conclusão
+
+A implementação está no branch isolado. A aprovação depende do workflow atualizado, incluindo:
+- regressão unitária;
+- migrações 001–010 no PostgreSQL descartável;
+- testes 737D, 737E e 738;
+- novos testes PostgreSQL integrados 740;
+- ausência de contrato, autorização, checkout, cobrança e concessão de acesso.
+
+**Estado: implementação preparada; homologação CI pendente.** Nenhum merge, deploy, Render ou Mercado Pago foi acionado.

@@ -1,5 +1,6 @@
 """Webhook CP045 para o banco descartável. Sem registro automático no app comercial."""
 
+import os
 import secrets
 
 import psycopg
@@ -12,10 +13,19 @@ from cp045_signature import AssinaturaInvalida, validar_entrega
 
 
 def _local(db):
-    mp.exigir(
-        db.info.dbname == "achetece_cp045_ci" and db.info.host == "127.0.0.1",
-        "ambiente",
+    base_ci = (
+        db.info.dbname == "achetece_cp045_ci"
+        and db.info.host == "127.0.0.1"
     )
+    disposable_740 = (
+        os.environ.get("GITHUB_ACTIONS") == "true"
+        and os.environ.get("CP045_DISPOSABLE") == "740"
+        and os.environ.get("CP045_CONNECTION_MODE") == "loopback-test"
+        and not os.environ.get("RENDER_SERVICE_ID")
+        and db.info.dbname == "achetece_cp045_737c"
+        and db.info.host == "127.0.0.1"
+    )
+    mp.exigir(base_ci or disposable_740, "ambiente")
 
 
 def preparar(db, adesao, *, conta, aplicativo, pagador, aceite, calendario="meses"):
