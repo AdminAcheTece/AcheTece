@@ -1952,68 +1952,67 @@ def enviar_lembretes_gratuidade():
     emails = 0
 
     for empresa in empresas:
-        fim = empresa.acesso_gratuito_ate
-        dias = (fim.date() - agora.date()).days
+        dias = (empresa.acesso_gratuito_ate.date() - agora.date()).days
+        eventos = []
         if dias == 7:
-            chave, titulo = '7d', 'Sua gratuidade termina em 7 dias'
-            mensagem = 'Seu período gratuito do AcheTece termina em 7 dias. Consulte os planos mensal e anual no seu painel.'
-        elif dias == 1:
-            chave, titulo = '1d', 'Sua gratuidade termina amanhã'
-            mensagem = 'Seu período gratuito do AcheTece termina amanhã. Escolha seu plano mensal ou anual para manter seus teares publicados.'
-        elif dias <= 0:
-            chave, titulo = 'expirada', 'Seu período gratuito foi encerrado'
-            mensagem = 'Seu período gratuito terminou. A publicação dos teares está suspensa até a contratação de um plano mensal ou anual.'
-        else:
-            continue
+            eventos.append(('7d', 'Sua gratuidade termina em 7 dias',
+                            'Seu período gratuito do AcheTece termina em 7 dias. Consulte os planos mensal e anual no seu painel.'))
+        if dias == 1:
+            eventos.append(('1d', 'Sua gratuidade termina amanhã',
+                            'Seu período gratuito do AcheTece termina amanhã. Escolha seu plano mensal ou anual para manter seus teares publicados.'))
+        if dias <= 0:
+            eventos.append(('expirada', 'Seu período gratuito foi encerrado',
+                            'Seu período gratuito terminou. A publicação dos teares está suspensa até a contratação de um plano mensal ou anual.'))
 
-        item = GratuidadeLembrete.query.filter_by(
-            empresa_id=empresa.id, chave=chave
-        ).first()
-        if item is None:
-            item = GratuidadeLembrete(
-                empresa_id=empresa.id, chave=chave,
-                titulo=titulo, mensagem=mensagem,
-                email_status='pendente',
-            )
-            db.session.add(item)
-            db.session.flush()
-            criadas += 1
+        for chave, titulo, mensagem in eventos:
+            item = GratuidadeLembrete.query.filter_by(
+                empresa_id=empresa.id, chave=chave
+            ).first()
+            if item is None:
+                db.session.add(GratuidadeLembrete(
+                    empresa_id=empresa.id, chave=chave,
+                    titulo=titulo, mensagem=mensagem,
+                    email_status='pendente',
+                ))
+                db.session.commit()
+                criadas += 1
 
-        # A notificação no portal fica persistida mesmo se o e-mail falhar.
-        if item.email_status in ('enviado', 'suprimido'):
-            continue
-        texto = (
-            f"Olá, {empresa.apelido or empresa.nome}.\\n\\n"
-            f"{mensagem}\\n\\n"
-            "Acesse o AcheTece para consultar as opções de assinatura."
-        )
-        html = render_template_string(
-            "<p>Olá, <strong>{{ nome }}</strong>.</p><p>{{ mensagem }}</p>"
-            "<p>Acesse o AcheTece para consultar os planos disponíveis.</p>",
-            nome=(empresa.apelido or empresa.nome), mensagem=mensagem,
-        )
-        try:
-            ok = send_email(
-                to=empresa.email,
-                subject=f'AcheTece: {titulo}',
-                html=html,
-                text=texto,
+        # Reprocessa e-mails pendentes anteriores, mesmo após o dia-alvo.
+        pendentes = GratuidadeLembrete.query.filter_by(
+            empresa_id=empresa.id, email_status='pendente'
+        ).order_by(GratuidadeLembrete.id.asc()).all()
+        for item in pendentes:
+            texto = (
+                f"Olá, {empresa.apelido or empresa.nome}.\n\n"
+                f"{item.mensagem}\n\n"
+                "Acesse o AcheTece para consultar as opções de assinatura."
             )
-            if _env_bool('MAIL_SUPPRESS_SEND', False):
-                item.email_status = 'suprimido'
-            elif ok:
-                item.email_status = 'enviado'
-                item.email_enviado_em = agora
-                emails += 1
-            else:
-                item.email_status = 'pendente'
-        except Exception:
-            item.email_status = 'pendente'
-            app.logger.warning('[CP-GRAT.03] falha no envio de notificação empresa_id=%s', empresa.id)
-        db.session.commit()
+            html = render_template_string(
+                "<p>Olá, <strong>{{ nome }}</strong>.</p><p>{{ mensagem }}</p>"
+                "<p>Acesse o AcheTece para consultar os planos disponíveis.</p>",
+                nome=(empresa.apelido or empresa.nome), mensagem=item.mensagem,
+            )
+            try:
+                ok = send_email(
+                    to=empresa.email,
+                    subject=f'AcheTece: {item.titulo}',
+                    html=html,
+                    text=texto,
+                )
+                if _env_bool('MAIL_SUPPRESS_SEND', False):
+                    item.email_status = 'suprimido'
+                elif ok:
+                    item.email_status = 'enviado'
+                    item.email_enviado_em = agora
+                    emails += 1
+                else:
+                    item.email_status = 'pendente'
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                app.logger.warning('[CP-GRAT.03] falha no envio de notificação empresa_id=%s', empresa.id)
 
     print(f'CP-GRAT.03: {criadas} notificações criadas; {emails} e-mails enviados.')
-
 
 # --------------------------------------------------------------------
 # INDEX
