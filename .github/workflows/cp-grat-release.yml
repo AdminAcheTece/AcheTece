@@ -61,8 +61,8 @@ jobs:
       - name: Run HML TESTUSER identity gate tests
         run: python -m unittest discover -s tests -p 'test_hml_test_buyer_gate_v13.py' -v
       - name: Run HML monthly payer verification tests
-        run: pytest -q tests/test_monthly_payer_v19.py
+        run: PYTHONPATH=. pytest -q tests/test_monthly_payer_v19.py
       - name: Run HML checkout diagnostics tests
-        run: pytest -q tests/test_checkout_diagnostics_v17.py
+        run: PYTHONPATH=. pytest -q tests/test_checkout_diagnostics_v17.py
       - name: Run HML webhook reconciliation tests
         run: python -m unittest discover -s tests -p 'test_hml_reconciliation_v12.py' -v
