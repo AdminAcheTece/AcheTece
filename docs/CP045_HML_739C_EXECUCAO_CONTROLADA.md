@@ -29,13 +29,13 @@ O script valida novamente antes do POST:
 - Vendedor: `2569815840`, apelido `TESTUSER573161591`, site `MLB` e marcador `test_user`.
 - Comprador: `3938808800`.
 - Aplicação esperada na pré-aprovação: `3925551359470237`.
-- Pagamento de origem consultado somente por GET: `188079970805`.
-- Referência esperada do pagamento de origem: `achetece-v1-fd0f21b7bf304a7c9e17800886b3ca91`.
-- Valor esperado do pagamento de origem: R$ 47,00, BRL, status `approved`.
+- A evidência 7.39A.1 identificou o comprador de teste `3938808800` e o vendedor `2569815840`.
+- A versão inicial do roteiro apontava para um pagamento de origem fixo que retornou um pagador diferente do comprador comprovado; a execução foi interrompida antes do POST.
+- Correção: o script agora pesquisa pagamentos por `payer.id=3938808800` e `collector.id=2569815840`, com paginação, e só aceita registros `approved`, BRL, `live_mode=false` e e-mail no padrão TESTUSER.
 
-O script confirma ID, status, recebedor, comprador, moeda, valor e referência. Também valida que o e-mail obtido no pagamento anterior pertence ao padrão de e-mail TESTUSER aceito pelo projeto. O e-mail é mantido apenas em memória e nunca é impresso.
+O script exige uma única identidade de e-mail consistente entre os pagamentos aprovados encontrados. O e-mail permanece apenas em memória e nunca é impresso. Nenhum pagamento novo é criado por essa pesquisa.
 
-Se qualquer dado divergir, o script para antes do POST.
+Se a busca não retornar registros completos e consistentes, o script para antes do POST.
 
 ## Credencial
 
@@ -121,6 +121,10 @@ Esta homologação é executada localmente pelo script PowerShell diretamente co
 - Buscar assinaturas: https://www.mercadopago.com.br/developers/pt/reference/online-payments/subscriptions/search-preapproval/get
 - Buscar cobranças: https://www.mercadopago.com.br/developers/pt/reference/online-payments/subscriptions/authorized-payment-search/get
 - Buscar pagamentos: https://www.mercadopago.com.br/developers/pt/reference/online-payments/subscriptions/search-payments/get
+
+## Correção após bloqueio de identidade
+
+Na primeira execução local, a validação do vendedor foi aprovada, mas o GET do pagamento de origem fixo retornou `payer.id` diferente de `3938808800`. O script interrompeu antes do POST; portanto, nenhuma pré-aprovação nova foi criada. O ID do pagamento fixo foi removido e substituído por pesquisa somente GET, filtrada pelas identidades de comprador e vendedor já comprovadas na 7.39A.1.
 
 ## Estado
 
