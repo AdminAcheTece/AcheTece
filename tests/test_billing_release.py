@@ -121,6 +121,19 @@ class TestMercadoPagoClient(unittest.TestCase):
             self.assertEqual(kwargs['json']['auto_recurring']['frequency_type'],'months')
             self.assertEqual(kwargs['json']['status'],'pending')
             self.assertEqual(kwargs['headers']['X-Idempotency-Key'],'ref-123')
+    def test_monthly_pending_subscription_accepts_scheduled_start_date(self):
+        start_date='2027-03-01T00:00:00.000-03:00'
+        with patch('billing_release.requests.request',return_value=MockResponse()) as req:
+            client=MercadoPagoClient('TEST-FAKE')
+            client.create_monthly_subscription(
+                email='cliente@example.com', reference='ref-scheduled',
+                cents=4700, return_url='https://test.example.com/pagamento_pendente',
+                start_date=start_date,
+            )
+            payload=req.call_args.kwargs['json']
+            self.assertEqual(payload['status'],'pending')
+            self.assertEqual(payload['auto_recurring']['start_date'],start_date)
+
     def test_no_bad_provider_path(self):
         with self.assertRaises(BillingError):
             MercadoPagoClient('TEST-FAKE')._request('GET','https://evil.example.com')
