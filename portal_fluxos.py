@@ -320,15 +320,15 @@ def instalar(app, db, Empresa, empresa_publicavel, identificar, enviar_email, li
 
             if prefs.get("email_gratuidade", True) and item.email_status != "enviado":
                 nome = empresa.apelido or empresa.nome
-                link = url_for("painel_malharia", secao="planos", _external=True, _scheme="https")
                 assunto = f"AcheTece: sua gratuidade termina em {dias} dias"
                 texto = (
                     f"Olá, {nome}.\n\n{item.mensagem}\n\n"
-                    f"Consulte os planos e valores: {link}\n\nEquipe AcheTece"
+                    "Entre no Portal da Malharia e consulte Planos e valores.\n\n"
+                    "Equipe AcheTece"
                 )
                 html = (
                     f"<p>Olá, {escape(nome)}.</p><p>{escape(item.mensagem)}</p>"
-                    f'<p><a href="{escape(link)}">Consultar planos e valores</a></p>'
+                    "<p>Entre no Portal da Malharia e consulte Planos e valores.</p>"
                     "<p>Equipe AcheTece</p>"
                 )
                 item.email_tentado_em = datetime.utcnow()
