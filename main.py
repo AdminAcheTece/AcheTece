@@ -1692,6 +1692,99 @@ def _ensure_release_billing_schema():
         if not inspect(db.engine).has_table(table):
             raise RuntimeError(f'Migração release V1 não aplicada: {table}')
 
+def _apply_cp_grat_hml_migrations():
+    """Aplica 009-011 uma única vez, somente no PostgreSQL HML explicitamente autorizado."""
+    if not _env_bool('ACHETECE_CP_GRAT_HML_MIGRATIONS_APPLY', False):
+        return False
+
+    expected_db = 'achetece_release_v1_test'
+    required_guards = {
+        'ACHETECE_BILLING_ENV': 'sandbox',
+        'ACHETECE_HML_EXPECTED_DB_NAME': expected_db,
+        'ACHETECE_BILLING_CALLBACK_BASE_URL': 'https://achetece-assinaturas-hml.onrender.com',
+    }
+    for key, expected in required_guards.items():
+        if (os.getenv(key) or '').strip() != expected:
+            raise RuntimeError(f'[CP-GRAT HML] bloqueio: configuração {key} divergente.')
+    if not _env_bool('ACHETECE_BILLING_V1_ENABLED', False):
+        raise RuntimeError('[CP-GRAT HML] faturamento V1 não está habilitado no HML.')
+    if (os.getenv('ACHETECE_MP_TEST_TOKEN_CONFIRMED') or '').strip() != '1':
+        raise RuntimeError('[CP-GRAT HML] confirmação da credencial sandbox ausente.')
+
+    actual_db = db.session.execute(text('SELECT current_database()')).scalar()
+    if actual_db != expected_db:
+        raise RuntimeError('[CP-GRAT HML] banco conectado não corresponde ao banco de homologação autorizado.')
+
+    versions = (
+        ('009_cp_gratuidade_90d', '009_cp_gratuidade_90d.sql'),
+        ('010_cp_gratuidade_notificacoes', '010_cp_gratuidade_notificacoes.sql'),
+        ('011_cp_gratuidade_inicio_pago', '011_cp_gratuidade_inicio_pago.sql'),
+    )
+    raw = db.engine.raw_connection()
+    driver = getattr(raw, 'driver_connection', None)
+    if driver is None or not hasattr(driver, 'execute') or not hasattr(driver, 'autocommit'):
+        raw.close()
+        raise RuntimeError('[CP-GRAT HML] driver PostgreSQL incompatível com execução controlada.')
+    previous_autocommit = driver.autocommit
+    lock_acquired = False
+    try:
+        # Protocolo simples permite executar os blocos DO $ completos, sem fragmentar SQL.
+        driver.autocommit = True
+        driver.execute('SELECT pg_advisory_lock(20261216, 90311)', prepare=False).fetchone()
+        lock_acquired = True
+        applied = {
+            row[0] for row in driver.execute(
+                "SELECT version FROM public.cp045_schema_migrations "
+                "WHERE version IN ('008_cp045_access', '009_cp_gratuidade_90d', "
+                "'010_cp_gratuidade_notificacoes', '011_cp_gratuidade_inicio_pago')",
+                prepare=False,
+            ).fetchall()
+        }
+        if '008_cp045_access' not in applied:
+            raise RuntimeError('[CP-GRAT HML] migração-base 008_cp045_access ausente.')
+
+        for version, filename in versions:
+            if version in applied:
+                continue
+            migration_path = Path(app.root_path) / 'sql730' / filename
+            sql = migration_path.read_text(encoding='utf-8')
+            if not any(line.strip() == 'DO $' for line in sql.splitlines()):
+                raise RuntimeError(f'[CP-GRAT HML] bloco DO inválido em {filename}.')
+            try:
+                driver.execute(sql, prepare=False)
+            except Exception:
+                try:
+                    driver.execute('ROLLBACK', prepare=False)
+                except Exception:
+                    pass
+                raise
+            app.logger.info('[CP-GRAT HML] migração aplicada: %s', version)
+
+        final_versions = {
+            row[0] for row in driver.execute(
+                "SELECT version FROM public.cp045_schema_migrations "
+                "WHERE version IN ('009_cp_gratuidade_90d', "
+                "'010_cp_gratuidade_notificacoes', '011_cp_gratuidade_inicio_pago')",
+                prepare=False,
+            ).fetchall()
+        }
+        expected_versions = {item[0] for item in versions}
+        if final_versions != expected_versions:
+            raise RuntimeError('[CP-GRAT HML] validação final das migrações incompleta.')
+        app.logger.info('[CP-GRAT HML] 009, 010 e 011 verificadas no banco HML.')
+        return True
+    finally:
+        if lock_acquired:
+            try:
+                driver.execute('SELECT pg_advisory_unlock(20261216, 90311)', prepare=False).fetchone()
+            except Exception:
+                app.logger.exception('[CP-GRAT HML] não foi possível liberar o advisory lock.')
+        try:
+            driver.autocommit = previous_autocommit
+        finally:
+            raw.close()
+
+
 def _run_bootstrap_once():
     """Cria tabelas/migrações leves quando o DB está UP; caso contrário, adia."""
     global _BOOTSTRAP_DONE
@@ -1726,6 +1819,7 @@ def _run_bootstrap_once():
         _ensure_empresa_address_columns()
         _ensure_empresa_foto_column()
         _ensure_teares_pistas_cols()
+        _apply_cp_grat_hml_migrations()
         _ensure_cp_gratuidade_schema()
 
         # 3) auth + vinculação user_id (pode fazer SELECT minimalista)

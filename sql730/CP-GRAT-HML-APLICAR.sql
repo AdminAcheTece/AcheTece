@@ -10,7 +10,7 @@ SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = pg_catalog;
 
-DO $
+DO $$
 BEGIN
     IF current_database() <> 'achetece_release_v1_test' THEN
         RAISE EXCEPTION 'CP-GRAT HML: banco incorreto; esperado achetece_release_v1_test';
@@ -46,7 +46,7 @@ SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = pg_catalog;
 
-DO $
+DO $$
 BEGIN
     IF current_database() <> 'achetece_release_v1_test' THEN
         RAISE EXCEPTION 'CP-GRAT HML: banco incorreto; esperado achetece_release_v1_test';
@@ -91,7 +91,7 @@ SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = pg_catalog;
 
-DO $
+DO $$
 BEGIN
     IF current_database() <> 'achetece_release_v1_test' THEN
         RAISE EXCEPTION 'CP-GRAT HML: banco incorreto; esperado achetece_release_v1_test';
