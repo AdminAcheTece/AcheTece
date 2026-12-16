@@ -250,6 +250,39 @@ class TestCPGratRelease01(unittest.TestCase):
             "010_cp_gratuidade_notificacoes",
             "011_cp_gratuidade_inicio_pago",
             "prepare=False",
+            "dollar_tag = 'DO ' + '
+        ):
+            self.assertIn(guard, code)
+        self.assertIn("if version in applied", code)
+        self.assertIn("final_versions != expected_versions", code)
+
+    def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
+        code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
+        self.assertNotIn("MercadoPago", code)
+        self.assertNotIn("BillingIntent", code)
+        self.assertNotIn("status_pagamento =", code)
+        self.assertNotIn("data_pagamento =", code)
+
+
+if __name__ == "__main__":
+    unittest.main()
+ + '
+        ):
+            self.assertIn(guard, code)
+        self.assertIn("if version in applied", code)
+        self.assertIn("final_versions != expected_versions", code)
+
+    def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
+        code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
+        self.assertNotIn("MercadoPago", code)
+        self.assertNotIn("BillingIntent", code)
+        self.assertNotIn("status_pagamento =", code)
+        self.assertNotIn("data_pagamento =", code)
+
+
+if __name__ == "__main__":
+    unittest.main()
+",
         ):
             self.assertIn(guard, code)
         self.assertIn("if version in applied", code)
