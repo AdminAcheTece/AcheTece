@@ -193,75 +193,68 @@ function Get-PreapprovalsByReference {
 }
 
 function Test-SourceTestPayment {
-    # Busca pagamentos aprovados do comprador TESTUSER previamente comprovado
-    # pela assinatura individual 7.39A.1, sem assumir um pagamento fixo.
-    # Endpoint GET documentado: filtros collector.id e payer.id.
-    $all = @()
-    $offset = 0
-    $limit = 50
-    $total = $null
+    # Usa a mesma fonte de identidade configurada pelo fluxo HML V1.9:
+    # pagamento anual sandbox aprovado, indicado em Render por
+    # ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID.
+    # O GET individual evita depender de busca ampla ou filtros de live_mode.
+    $panelBuyerId = Read-Host "Confirme o User ID da conta Comprador exibido no painel Mercado Pago > Contas de teste"
+    Assert-CP045 ($panelBuyerId -ceq $ExpectedBuyerId) "O User ID informado no painel nao corresponde ao comprador configurado. Nenhum POST sera executado."
 
-    do {
-        $page = Invoke-MP -Method GET -Path "v1/payments/search" -Query @{
-            sort = "date_created"
-            criteria = "desc"
-            range = "date_created"
-            begin_date = "NOW-364DAYS"
-            end_date = "NOW"
-            "collector.id" = $ExpectedSellerId
-            "payer.id" = $ExpectedBuyerId
-            limit = $limit
-            offset = $offset
+    $sourcePaymentId = (Read-Host "ID de ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID no Render HML").Trim()
+    Assert-CP045 ($sourcePaymentId -match '^[0-9]{6,32}$') "ID do pagamento de origem invalido."
+
+    $configuredEmailSecure = Read-Host "Valor de ACHETECE_HML_MP_TEST_PAYER_EMAIL no Render HML (entrada oculta)" -AsSecureString
+    $emailBstr = [IntPtr]::Zero
+    $configuredEmail = $null
+    try {
+        $emailBstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($configuredEmailSecure)
+        $configuredEmail = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($emailBstr)
+    }
+    finally {
+        if ($emailBstr -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($emailBstr)
         }
-
-        if (($null -eq $page.paging) -or ($null -eq $page.paging.total)) {
-            throw "Pesquisa de pagamentos do comprador sem paginacao verificavel."
-        }
-
-        $total = [int]$page.paging.total
-        $pageResults = @($page.results)
-        $all += $pageResults
-        $offset += $limit
-
-        if ($offset -ge $total) { break }
-        if ($offset -ge 10000) {
-            throw "Pesquisa de pagamentos excedeu 10000 registros; resultado incompleto."
-        }
-        if ($pageResults.Count -eq 0) {
-            throw "Pesquisa de pagamentos nao avancou apesar de haver registros pendentes."
-        }
-    } while ($true)
-
-    $approved = @($all | Where-Object {
-        ([string]$_.status -eq "approved") -and
-        ([string]$_.collector_id -eq $ExpectedSellerId) -and
-        ([string]$_.payer.id -eq $ExpectedBuyerId) -and
-        ([string]$_.currency_id -eq "BRL") -and
-        ($_.live_mode -eq $false) -and
-        ([string]$_.payer.email -match $TestPayerPattern)
-    })
-
-    if ($approved.Count -eq 0) {
-        throw "Nenhum pagamento aprovado em TESTE foi localizado para o comprador e vendedor comprovados."
+        if ($configuredEmailSecure) { $configuredEmailSecure.Dispose() }
     }
 
-    $emails = @($approved | ForEach-Object {
-        ([string]$_.payer.email).Trim().ToLowerInvariant()
-    } | Sort-Object -Unique)
+    $configuredEmail = ([string]$configuredEmail).Trim().ToLowerInvariant()
+    Assert-CP045 ($configuredEmail -match $TestPayerPattern) "O e-mail configurado nao corresponde ao padrao de comprador TESTUSER aceito pelo projeto."
 
-    if ($emails.Count -ne 1) {
-        throw "Os pagamentos aprovados retornaram mais de um e-mail de comprador; identidade ambigua."
+    $payment = Invoke-MP -Method GET -Path ("v1/payments/" + $sourcePaymentId)
+
+    Assert-CP045 ([string]$payment.id -eq $sourcePaymentId) "Pagamento de origem: ID divergente."
+    Assert-CP045 ([string]$payment.status -eq "approved") "Pagamento de origem nao esta aprovado."
+    Assert-CP045 ([string]$payment.collector_id -eq $ExpectedSellerId) "Pagamento de origem: vendedor divergente."
+    Assert-CP045 ([string]$payment.payer.id -eq $ExpectedBuyerId) "Pagamento de origem: comprador divergente."
+    Assert-CP045 ([string]$payment.currency_id -eq "BRL") "Pagamento de origem: moeda divergente."
+
+    $email = ([string]$payment.payer.email).Trim().ToLowerInvariant()
+    Assert-CP045 ($email -match $TestPayerPattern) "Pagamento de origem nao retornou um e-mail TESTUSER reconhecido."
+    Assert-CP045 ($email -ceq $configuredEmail) "E-mail do pagamento de origem diverge de ACHETECE_HML_MP_TEST_PAYER_EMAIL."
+
+    $reference = [string]$payment.external_reference
+    Assert-CP045 ($reference -match '^achetece-v1-[0-9a-f]{32}$') "Referencia do pagamento nao corresponde ao formato de contratacao anual AcheTece."
+
+    # Em alguns pagamentos legados de Checkout Pro, live_mode pode vir true
+    # mesmo quando o comprador e TESTUSER. O codigo HML V1.9 valida a identidade
+    # por payment ID + collector + buyer ID + e-mail + referencia/valor no DB.
+    # Aqui registramos live_mode, mas nao o usamos isoladamente como identidade.
+    $liveMode = "campo ausente"
+    if ($payment.PSObject.Properties.Name -contains "live_mode") {
+        $liveMode = [string]$payment.live_mode
     }
 
-    $selected = $approved | Sort-Object date_created -Descending | Select-Object -First 1
-    $email = $emails[0]
-
-    # Evidencia nao sensivel; o e-mail permanece apenas em memoria.
-    Write-Host ("Pagamentos pesquisados: " + $all.Count)
-    Write-Host ("Pagamentos aprovados correspondentes: " + $approved.Count)
-    Write-Host ("Pagamento de referencia validado: " + [string]$selected.id)
-    Write-Host ("Comprador confirmado: " + $ExpectedBuyerId)
-    Write-Host "E-mail TESTUSER: formato validado; valor oculto"
+    Write-Host ""
+    Write-Host "Identidade do comprador confirmada por fonte configurada no HML:"
+    Write-Host ("Pagamento de origem: final " + $sourcePaymentId.Substring([Math]::Max(0,$sourcePaymentId.Length-6)))
+    Write-Host ("Status: " + [string]$payment.status)
+    Write-Host ("Vendedor: " + [string]$payment.collector_id)
+    Write-Host ("Comprador: " + [string]$payment.payer.id)
+    Write-Host ("Moeda: " + [string]$payment.currency_id)
+    Write-Host ("live_mode retornado: " + $liveMode)
+    Write-Host "E-mail: corresponde ao Render HML e ao padrao TESTUSER; valor oculto"
+    Write-Host "Referencia: formato AcheTece validado; valor nao exibido"
+    Write-Host ""
 
     return $email
 }
