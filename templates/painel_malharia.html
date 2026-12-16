@@ -72,7 +72,7 @@
       {% if fim_vigencia %}
         <p>Plano {{ 'anual' if plano == 'anual' else 'mensal' }} ·
           {{ 'Vigente até' if situacao_assinatura in ('ativa', 'gratuidade_ativa') else 'Vigência encerrada em' }}
-          <time datetime="{{ fim_vigencia.date().isoformat() }}">{{ fim_vigencia.strftime('%d/%m/%Y') }}</time>
+          <time datetime="{{ fim_vigencia_iso }}">{{ fim_vigencia_texto }}</time>
         </p>
       {% endif %}
       {% if arquivada %}
@@ -253,7 +253,7 @@
     {% endif %}
     {% if not session.get('portal_membro') %}
     <p><a class="painel-acao" href="{{ url_for('painel_malharia', secao='financeiro') }}">Assinatura · {{ rotulo_assinatura }}</a>
-      {% if fim_vigencia %} · {{ fim_vigencia.strftime('%d/%m/%Y') }}{% endif %}</p>
+      {% if fim_vigencia %} · {{ fim_vigencia_texto }}{% endif %}</p>
     {% endif %}
     {% set filtro = request.args.get('situacao', secao if secao in ('ativos','inativos') else 'todos') %}
     {% set total_teares = teares|length %}
