@@ -116,6 +116,8 @@ Se houver bloqueio antes do POST, nenhum registro novo será criado. Se houver r
 
 ## Ambiente Render auditado
 
+A consulta somente leitura ao PostgreSQL HML via ferramenta Render foi bloqueada pela allowlist de IP do banco. Nenhuma regra de rede foi alterada e nenhuma consulta de escrita foi tentada. Portanto, este relatório não afirma ter validado diretamente a linha `BillingPayment/BillingIntent` do pagamento de origem.
+
 O serviço `achetece-assinaturas-hml` está configurado com deploy automático desativado e branch `release/assinaturas-v1`. O último deploy observado estava `live` no commit `5f502dfcd978cb48c46dc4abaaf4e402c788dcd6`. Foram consultados somente os nomes das variáveis de ambiente; seus valores não foram lidos.
 
 Esta homologação é executada localmente pelo script PowerShell diretamente contra a API do Mercado Pago. Não exige deploy nem mudança no serviço Render.
