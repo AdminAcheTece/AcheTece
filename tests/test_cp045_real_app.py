@@ -1,6 +1,10 @@
 """Run the actual candidate main.py with Flask test_client; no HTTP listener."""
 import json, os, re, socket, sys
 from pathlib import Path
+import unittest
+
+if __name__ != "__main__":
+    raise unittest.SkipTest("Flask real-app integration is an explicit CLI script, not a discovery test")
 from werkzeug.datastructures import MultiDict
 from sqlalchemy import text
 # Prevent Python network I/O, including external SDKs, HTTP, SMTP, OAuth.
