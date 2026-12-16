@@ -4102,6 +4102,7 @@ def admin_empresas():
         pagina=pagina, total_paginas=total_paginas, total=total, filtros=filtros,
         erros=erros, rotulos_assinatura=ROTULOS_ASSINATURA,
         situacao_assinatura=_situacao_assinatura, csrf_token=_csrf_admin(),
+        vigencia_data_label=_vigencia_data_label,
     )
 
 
@@ -4115,15 +4116,14 @@ def admin_exportar_empresas():
     writer = csv.writer(output)
     writer.writerow([
         'Empresa', 'Apelido', 'Cidade', 'UF', 'Teares cadastrados',
-        'Teares publicados', 'Plano', 'Assinatura', 'Visibilidade', 'Vigência até (UTC)',
+        'Teares publicados', 'Plano', 'Assinatura', 'Visibilidade', 'Vigência até',
     ])
     for emp, arquivada, cadastrados, publicados in query.order_by(Empresa.nome, Empresa.id).yield_per(200):
-        expiracao = emp.assinatura_expira_em
+        expiracao = _vigencia_data_label(emp)
         writer.writerow([_csv_safe_cell(valor) for valor in (
             emp.nome, emp.apelido, emp.cidade, emp.estado, cadastrados, publicados,
             _plano_label(emp.plano), _situacao_assinatura(emp)[1],
-            _visibilidade_admin(arquivada, publicados),
-            expiracao.date().isoformat() if expiracao else '',
+            _visibilidade_admin(arquivada, publicados), expiracao or '',
         )])
     return send_file(
         io.BytesIO(output.getvalue().encode('utf-8-sig')), mimetype='text/csv',
@@ -4174,6 +4174,20 @@ def _gratuidade_fim_label(empresa):
     return (fim.astimezone(_FUSO_BR_GRATUIDADE) - timedelta(microseconds=1)).strftime("%d/%m/%Y")
 
 
+def _vigencia_data_label(empresa):
+    fim_pago = None
+    if empresa.data_pagamento is not None:
+        fim_pago = empresa.data_pagamento + timedelta(
+            days=empresa._dias_por_plano(empresa.plano)
+        )
+    fim_gratuidade = empresa._utc_naive(empresa.acesso_gratuito_ate)
+    if fim_gratuidade is not None and (
+        fim_pago is None or fim_gratuidade >= fim_pago
+    ):
+        return _gratuidade_fim_label(empresa)
+    return fim_pago.strftime("%d/%m/%Y") if fim_pago else None
+
+
 @app.get('/admin/empresas/<int:empresa_id>')
 @login_admin_requerido
 def admin_empresa_ficha(empresa_id):
@@ -4193,6 +4207,7 @@ def admin_empresa_ficha(empresa_id):
         gratuidade_fim_label=_gratuidade_fim_label(empresa),
         gratuidade_ativa=empresa.gratuidade_lancamento_ativa,
         gratuidade_data_minima=datetime.now(_FUSO_BR_GRATUIDADE).date().isoformat(),
+        vigencia_data_label=_vigencia_data_label,
     )
 
 
