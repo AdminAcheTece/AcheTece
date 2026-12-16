@@ -4199,6 +4199,69 @@ def admin_empresas():
         plano=f_plano,                 # <- NOVO: devolve pro template manter seleção
     )
 
+@app.get('/admin/gratuidades')
+@login_admin_requerido
+def admin_gratuidades():
+    """Painel somente leitura para acompanhamento dos prazos promocionais."""
+    if not _cp_gratuidade_habilitada():
+        return 'Acompanhamento de gratuidades indisponível até a migração do banco.', 503
+
+    agora = datetime.utcnow()
+    query = Empresa.query.filter(Empresa.acesso_gratuito_inicio_em.isnot(None))
+    busca = (request.args.get('q') or '').strip()
+    situacao = (request.args.get('situacao') or 'todas').strip().lower()
+
+    total = query.count()
+    vigentes_q = query.filter(
+        Empresa.acesso_gratuito_inicio_em <= agora,
+        Empresa.acesso_gratuito_ate > agora,
+    )
+    vencendo_q = vigentes_q.filter(
+        Empresa.acesso_gratuito_ate <= agora + timedelta(days=7)
+    )
+    encerradas_q = query.filter(Empresa.acesso_gratuito_ate <= agora)
+
+    indicadores = {
+        'total': total,
+        'vigentes': vigentes_q.count(),
+        'vencendo': vencendo_q.count(),
+        'encerradas': encerradas_q.count(),
+    }
+
+    if situacao == 'vigente':
+        query = vigentes_q
+    elif situacao == 'vencendo':
+        query = vencendo_q
+    elif situacao == 'encerrada':
+        query = encerradas_q
+
+    if busca:
+        termo = '%' + busca.replace('%', r'\\%').replace('_', r'\\_') + '%'
+        query = query.filter(or_(
+            Empresa.nome.ilike(termo),
+            Empresa.apelido.ilike(termo),
+            Empresa.email.ilike(termo),
+        ))
+
+    pagina = max(1, request.args.get('pagina', 1, type=int) or 1)
+    por_pagina = 20
+    registros = (query.order_by(Empresa.acesso_gratuito_ate.asc(), Empresa.id.asc())
+                 .offset((pagina - 1) * por_pagina).limit(por_pagina).all())
+    total_filtrado = query.count()
+    total_paginas = max(1, (total_filtrado + por_pagina - 1) // por_pagina)
+
+    return render_template(
+        'admin_gratuidades.html',
+        registros=registros,
+        indicadores=indicadores,
+        busca=busca,
+        situacao=situacao,
+        pagina=pagina,
+        total_paginas=total_paginas,
+        agora=agora,
+    )
+
+
 @app.route('/admin/editar_status/<int:empresa_id>', methods=['POST'])
 @login_admin_requerido
 def admin_editar_status(empresa_id):
