@@ -111,6 +111,29 @@ class TestCPGratRelease01(unittest.TestCase):
         self.assertIn("Vencendo em até 7 dias", template)
         self.assertIn("url_for('admin_gratuidades')", template)
 
+
+    def test_notification_cli_is_idempotent_and_uses_portal_records(self):
+        code = ast.get_source_segment(SOURCE, function("enviar_lembretes_gratuidade"))
+        self.assertIn("_cp_gratuidade_habilitada()", code)
+        self.assertIn("GratuidadeLembrete.query.filter_by", code)
+        self.assertIn("email_status='pendente'", code)
+        self.assertIn("email_status='enviado'", code)
+        self.assertIn("send_email(", code)
+        portal = ast.get_source_segment(SOURCE, function("_get_notificacoes"))
+        self.assertIn("GratuidadeLembrete.query", portal)
+        self.assertIn("return len(items), items", portal)
+
+    def test_notification_model_and_migration_are_idempotent(self):
+        model = ast.get_source_segment(SOURCE, class_node("GratuidadeLembrete"))
+        self.assertIn("UniqueConstraint('empresa_id', 'chave'", model)
+        self.assertIn("email_status", model)
+        self.assertIn("cp_gratuidade_lembrete", model)
+        sql = (ROOT / "sql730/010_cp_gratuidade_notificacoes.sql").read_text(encoding="utf-8")
+        self.assertIn("CREATE TABLE IF NOT EXISTS", sql)
+        self.assertIn("UNIQUE (empresa_id, chave)", sql)
+        self.assertIn("ON CONFLICT (version) DO NOTHING", sql)
+        self.assertNotRegex(sql, r"\\b(DROP|TRUNCATE|DELETE FROM)\\b")
+
     def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
         code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
         self.assertNotIn("MercadoPago", code)
