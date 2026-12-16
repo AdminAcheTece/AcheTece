@@ -15,7 +15,7 @@ if ($content -notmatch 'authorized_payments/search') { throw "Falta GET das fatu
 if ($content -notmatch 'v1/payments/search') { throw "Falta GET dos pagamentos da referencia." }
 if ($content -notmatch '\$ExpectedBuyerId\s*=\s*"3938808800"') { throw "Buyer ID CP045 divergente." }
 if ($content -notmatch '\$ExpectedSellerId\s*=\s*"2569815840"') { throw "Seller ID de teste divergente." }
-if ($content -notmatch '\$ExpectedApplicationId\s*=\s*"4186189273589231"') { throw "Application ID de staging divergente." }
+if ($content -notmatch '\$ExpectedApplicationId\s*=\s*"3925551359470237"') { throw "Application ID das credenciais de teste divergente." }
 if ($content -notmatch '\$PreapprovalId\s*=\s*"87b7b780687047b0b4c38fcd6f62b351"') { throw "ID da pre-aprovacao alvo divergente." }
 if ($content -notmatch 'payer_id') { throw "Falta validacao do payer_id." }
 if ($content -notmatch 'payer_emailPresent|payerEmailPresent') { throw "Falta apenas identificar a presenca do campo payer_email sem expor o valor." }
