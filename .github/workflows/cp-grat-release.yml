@@ -52,3 +52,5 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_cp_grat_release.py' -v
       - name: Run Mercado Pago client tests
         run: python -m unittest discover -s tests -p 'test_billing_release.py' -v
+      - name: Run release structural invariants
+        run: python -m unittest discover -s tests -p 'test_release_structure.py' -v
