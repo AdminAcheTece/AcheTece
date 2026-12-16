@@ -86,7 +86,7 @@
       <th scope="col" role="columnheader">Plano</th>
       <th scope="col" role="columnheader">Assinatura</th>
       <th scope="col" role="columnheader">Visibilidade</th>
-      <th scope="col" role="columnheader">Vigência até (UTC)</th>
+      <th scope="col" role="columnheader">Vigência até</th>
       <th scope="col" role="columnheader">Ficha</th>
     </tr></thead>
     <tbody role="rowgroup">
@@ -102,7 +102,7 @@
         <td role="cell"><span class="admin-cell-label" aria-hidden="true">Visibilidade</span>
           {{ 'Arquivada' if arquivada else ('Publicada' if publicados else 'Sem teares publicados') }}
         </td>
-        <td role="cell"><span class="admin-cell-label" aria-hidden="true">Vigência até (UTC)</span>{{ empresa.assinatura_expira_em.strftime('%d/%m/%Y') if empresa.assinatura_expira_em else '—' }}</td>
+        <td role="cell"><span class="admin-cell-label" aria-hidden="true">Vigência até (UTC)</span>{{ vigencia_data_label(empresa) or '—' }}</td>
         <td class="admin-row-action" role="cell">
           <a class="admin-button" href="{{ url_for('admin_empresa_ficha', empresa_id=empresa.id) }}"
              aria-label="Abrir ficha de {{ empresa.apelido or empresa.nome }}">Abrir</a>
