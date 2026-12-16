@@ -1,7 +1,7 @@
 """Regressões do painel administrativo em banco descartável local."""
 
 import csv
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import importlib.util
 import io
 import os
@@ -55,10 +55,17 @@ class AdminUX2Tests(unittest.TestCase):
             m.db.session.add_all([primeira, *outras, ultima])
             m.db.session.flush()
             self.empresa_id = primeira.id
-            m.db.session.add(m.Tear(
-                marca='Marca', modelo='Modelo', tipo='MONO', finura=28,
-                diametro=30, alimentadores=90, elastano='Não', empresa_id=primeira.id,
-            ))
+            self.gratuidade_empresa_id = ultima.id
+            m.db.session.add_all([
+                m.Tear(
+                    marca='Marca', modelo='Modelo', tipo='MONO', finura=28,
+                    diametro=30, alimentadores=90, elastano='Não', empresa_id=primeira.id,
+                ),
+                m.Tear(
+                    marca='Mayer', modelo='Relanit', tipo='MONO', finura=28,
+                    diametro=30, alimentadores=90, elastano='Não', empresa_id=ultima.id,
+                ),
+            ])
             m.db.session.commit()
 
     def autenticar(self):
@@ -116,6 +123,102 @@ class AdminUX2Tests(unittest.TestCase):
         lista = self.client.get('/admin/empresas?visibilidade=arquivada').get_data(as_text=True)
         self.assertIn('Fábrica Especial', lista)
         self.assertNotIn('Empresa 01', lista)
+
+    def test_gratuidade_manual_publica_teares_sem_alterar_pagamento_e_expira_sozinha(self):
+        m = self.app_module
+        empresa_id = self.gratuidade_empresa_id
+        ficha = f'/admin/empresas/{empresa_id}'
+        rota = f'{ficha}/gratuidade'
+        self.autenticar()
+        self.assertEqual(self.client.get(ficha).status_code, 200)
+        with self.client.session_transaction() as sessao:
+            token = sessao['admin_csrf']
+
+        data_fim = (datetime.now(UTC).date() + timedelta(days=45)).isoformat()
+        response = self.client.post(
+            rota, data={'csrf_token': token, 'data_fim': data_fim},
+        )
+        self.assertEqual(response.status_code, 302)
+
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            self.assertEqual(empresa.status_pagamento, 'pendente')
+            self.assertIsNone(empresa.data_pagamento)
+            self.assertTrue(empresa.gratuidade_lancamento_ativa)
+            self.assertTrue(empresa.assinatura_ativa)
+            self.assertEqual(empresa.acesso_gratuito_concedido_por, m.ADMIN_EMAIL)
+            self.assertIsNotNone(empresa.acesso_gratuito_concedido_em)
+            self.assertEqual(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count(),
+                1,
+            )
+            self.assertEqual(m._situacao_assinatura(empresa)[0], 'gratuidade_ativa')
+
+        lista = self.client.get('/admin/empresas?status=gratuidade_ativa')
+        self.assertEqual(lista.status_code, 200)
+        self.assertIn('Z Malharia Remota', lista.get_data(as_text=True))
+        ficha_html = self.client.get(ficha).get_data(as_text=True)
+        self.assertIn('Gratuidade de lançamento', ficha_html)
+        self.assertIn('Atualizar gratuidade', ficha_html)
+
+        # A publicação expira pela própria consulta de vigência; não exige job ou cobrança.
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            empresa.acesso_gratuito_ate = datetime.now(UTC) - timedelta(days=1)
+            m.db.session.commit()
+            m.db.session.expire_all()
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            self.assertFalse(empresa.gratuidade_lancamento_ativa)
+            self.assertFalse(empresa.assinatura_ativa)
+            self.assertEqual(m._situacao_assinatura(empresa)[0], 'gratuidade_encerrada')
+            self.assertEqual(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count(),
+                0,
+            )
+            self.assertEqual(empresa.status_pagamento, 'pendente')
+            self.assertIsNone(empresa.data_pagamento)
+
+    def test_gratuidade_manual_exige_csrf_e_remocao_nao_altera_pagamento(self):
+        m = self.app_module
+        empresa_id = self.gratuidade_empresa_id
+        ficha = f'/admin/empresas/{empresa_id}'
+        rota = f'{ficha}/gratuidade'
+        remover = f'{rota}/remover'
+        self.assertEqual(self.client.post(rota, data={'data_fim': '2027-06-16'}).status_code, 302)
+        self.autenticar()
+        self.client.get(ficha)
+        with self.client.session_transaction() as sessao:
+            token = sessao['admin_csrf']
+
+        self.assertEqual(
+            self.client.post(rota, data={'csrf_token': token, 'data_fim': '2000-01-01'}).status_code,
+            400,
+        )
+        data_fim = (datetime.now(UTC).date() + timedelta(days=60)).isoformat()
+        self.assertEqual(
+            self.client.post(rota, data={'csrf_token': token, 'data_fim': data_fim}).status_code,
+            302,
+        )
+        self.assertEqual(
+            self.client.post(remover, data={'csrf_token': token}).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(remover, data={'csrf_token': token, 'confirmar': 'sim'}).status_code,
+            302,
+        )
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            self.assertIsNone(empresa.acesso_gratuito_ate)
+            self.assertIsNone(empresa.acesso_gratuito_concedido_em)
+            self.assertIsNone(empresa.acesso_gratuito_concedido_por)
+            self.assertEqual(empresa.status_pagamento, 'pendente')
+            self.assertIsNone(empresa.data_pagamento)
+            self.assertFalse(empresa.assinatura_ativa)
 
     def test_desarquivamento_mantem_historico_e_rejeita_confirmacao_antiga(self):
         m = self.app_module
