@@ -132,7 +132,7 @@ class TestCPGratRelease01(unittest.TestCase):
         self.assertIn("CREATE TABLE IF NOT EXISTS", sql)
         self.assertIn("UNIQUE (empresa_id, chave)", sql)
         self.assertIn("ON CONFLICT (version) DO NOTHING", sql)
-        self.assertNotRegex(sql, r"\\b(DROP|TRUNCATE|DELETE FROM)\\b")
+        self.assertNotRegex(sql, r"\b(DROP|TRUNCATE|DELETE FROM)\b")
 
     def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
         code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
