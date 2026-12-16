@@ -2679,12 +2679,9 @@ def painel_malharia():
     }
     situacao, rotulo = _situacao_assinatura(emp)
     fim_vigencia = emp.assinatura_expira_em if situacao in {"ativa", "vencida", "gratuidade_ativa", "gratuidade_encerrada"} else None
-    fim_vigencia_iso = fim_vigencia.date().isoformat() if fim_vigencia else None
-    fim_vigencia_texto = fim_vigencia.strftime("%d/%m/%Y") if fim_vigencia else None
-    if situacao in {"gratuidade_ativa", "gratuidade_encerrada"} and emp.acesso_gratuito_ate is not None:
-        fim_local = _gratuidade_fim_data(emp)
-        fim_vigencia_iso = fim_local.isoformat()
-        fim_vigencia_texto = fim_local.strftime("%d/%m/%Y")
+    fim_data = _vigencia_fim_data(emp) if fim_vigencia else None
+    fim_vigencia_iso = fim_data.isoformat() if fim_data else None
+    fim_vigencia_texto = fim_data.strftime("%d/%m/%Y") if fim_data else None
     renovar = bool(situacao == "ativa" and fim_vigencia <= datetime.utcnow() + timedelta(days=7))
     mostrar_pagamento = not arquivada and (
         renovar or situacao in {"pendente", "vencida", "gratuidade_encerrada", "sem_assinatura", "cancelada"}
@@ -4165,6 +4162,20 @@ def _gratuidade_data_input(empresa):
     return date(ano, mes, dia).isoformat()
 
 
+def _vigencia_fim_data(empresa):
+    fim_pago = None
+    if empresa.data_pagamento is not None:
+        fim_pago = empresa.data_pagamento + timedelta(
+            days=empresa._dias_por_plano(empresa.plano)
+        )
+    fim_gratuidade = empresa._utc_naive(empresa.acesso_gratuito_ate)
+    if fim_gratuidade is not None and (
+        fim_pago is None or fim_gratuidade >= fim_pago
+    ):
+        return _gratuidade_fim_data(empresa)
+    return fim_pago.date() if fim_pago else None
+
+
 def _gratuidade_fim_label(empresa):
     fim = empresa.acesso_gratuito_ate
     if fim is None:
@@ -4175,17 +4186,8 @@ def _gratuidade_fim_label(empresa):
 
 
 def _vigencia_data_label(empresa):
-    fim_pago = None
-    if empresa.data_pagamento is not None:
-        fim_pago = empresa.data_pagamento + timedelta(
-            days=empresa._dias_por_plano(empresa.plano)
-        )
-    fim_gratuidade = empresa._utc_naive(empresa.acesso_gratuito_ate)
-    if fim_gratuidade is not None and (
-        fim_pago is None or fim_gratuidade >= fim_pago
-    ):
-        return _gratuidade_fim_label(empresa)
-    return fim_pago.strftime("%d/%m/%Y") if fim_pago else None
+    data = _vigencia_fim_data(empresa)
+    return data.strftime("%d/%m/%Y") if data else None
 
 
 @app.get('/admin/empresas/<int:empresa_id>')
