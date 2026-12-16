@@ -7,6 +7,8 @@ on:
     paths:
       - 'scripts/CP045_HML_739C_homologar_calendario_dinamico.ps1'
       - 'tests/test_cp045_739c_script_contract.ps1'
+      - 'scripts/CP045_HML_739C_reconciliar_preapproval_somente_GET.ps1'
+      - 'tests/test_cp045_739c_get_reconciliation_contract.ps1'
       - '.github/workflows/cp045-hml-739c.yml'
 permissions:
   contents: read
@@ -28,3 +30,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           .\tests\test_cp045_739c_script_contract.ps1
+
+      - name: Existing preapproval read-only reconciliation contract
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          .\tests\test_cp045_739c_get_reconciliation_contract.ps1
