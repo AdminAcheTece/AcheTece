@@ -79,18 +79,23 @@ A referência e a chave de idempotência são estáveis. Se a resposta do POST f
 
 ## Conciliação adicional do application_id
 
-A pré-aprovação criada em 16/12/2026 foi conciliada por uma rotina independente, somente GET. O comprador, vendedor, status, referência, recorrência, trial, datas e ausência de faturas/pagamentos foram confirmados. A única divergência restante foi `application_id`.
+A pré-aprovação criada em 16/12/2026 foi conciliada por uma rotina independente, somente GET. O comprador, vendedor, status, referência, recorrência, trial, datas e ausência de faturas/pagamentos foram confirmados. A primeira versão do script comparava o `application_id` com o identificador exibido na lista de integrações (`4186189273589231`), produzindo falso negativo.
 
-O valor esperado atualmente no script é `4186189273589231`. Não altere essa constante apenas para fazer o teste passar. O campo `application_id` retornado pela API identifica a aplicação/integração que originou a assinatura.
+A evidência visual da página **AcheTece Staging > Credenciais de teste > Dados das credenciais de teste** mostrou:
+- User ID do vendedor TESTUSER: `2569815840`;
+- N.º da aplicação nas credenciais de teste: `3925551359470237`.
 
-Para resolver:
-1. Atualize a branch e execute `scripts/CP045_HML_739C_reconciliar_preapproval_somente_GET.ps1` novamente. A versão diagnóstica imprime o `application_id` retornado e o esperado, sem expor token, e-mail ou link de checkout.
-2. Entre na conta vendedora TESTUSER `2569815840` e abra Suas integrações. A documentação oficial de Assinaturas determina que a aplicação seja criada dentro da própria conta vendedora de teste e que as chamadas usem as credenciais de produção dessa aplicação.
-3. Abra a aplicação AcheTece criada nessa conta e confira o identificador público da aplicação/Client ID em seus dados ou credenciais. Não copie nem compartilhe o Access Token.
-4. Compare o identificador do painel com o `application_id` retornado pelo GET. Se o ID do painel corresponder ao retornado, a constante esperada no script estava incorreta e poderá ser corrigida após confirmação. Se não corresponder, investigue qual aplicação gerou a pré-aprovação e se o token utilizado veio da aplicação correta.
-5. Não crie outra assinatura, não repita o POST, não abra checkout e não altere/cancele a pré-aprovação existente.
+O GET da pré-aprovação retornou exatamente `application_id=3925551359470237`. Portanto, a identidade da aplicação de teste está consistente. A constante do reconciliador e seu teste de contrato foram corrigidos para `3925551359470237`. Não é necessário criar uma nova aplicação ou assinatura.
 
-O campo `live_mode` ausente não é, isoladamente, uma falha: a identidade do vendedor como conta TESTUSER foi confirmada por `GET /users/me`. Para Assinaturas, o Mercado Pago orienta usar as credenciais de produção da aplicação criada na conta vendedora de teste.
+A captura mais recente da integração **AcheTece Teste**, com User ID `2564853871` e aplicação `1549282065117830`, pertence à segunda conta compradora de teste e não deve ser usada nesta conciliação. Não utilize o Access Token dessa tela.
+
+Próximo passo:
+1. Atualize a branch e execute novamente `scripts/CP045_HML_739C_reconciliar_preapproval_somente_GET.ps1`.
+2. Use exclusivamente o Access Token de teste da aplicação AcheTece Staging, associado ao vendedor TESTUSER `2569815840`.
+3. Confirme que o resultado apresenta `Application ID confere: True` e o marcador `CP045_739C_GET_RECONCILIATION_CORE_OK`.
+4. Não crie outra assinatura, não repita o POST, não abra checkout e não altere/cancele a pré-aprovação existente.
+
+O campo `live_mode` ausente não é, isoladamente, uma falha: a identidade do vendedor como conta TESTUSER foi confirmada por `GET /users/me`. A pré-aprovação continua pendente e sem faturas ou pagamentos conforme as consultas já realizadas.
 
 ## Validação pós-criação
 
