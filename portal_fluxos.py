@@ -2,7 +2,8 @@
 import hashlib
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from markupsafe import escape
@@ -35,6 +36,22 @@ def instalar(app, db, Empresa, empresa_publicavel, identificar, enviar_email, li
         senha = db.Column(db.String(255))
         convite = db.Column(db.String(64), unique=True)
         validade = db.Column(db.DateTime)
+
+    class LembreteGratuidade(db.Model):
+        __tablename__ = "portal_lembrete_gratuidade"
+        __table_args__ = (
+            db.UniqueConstraint("empresa_id", "chave", name="uq_portal_gratuidade_chave"),
+        )
+        id = db.Column(db.Integer, primary_key=True)
+        empresa_id = db.Column(db.ForeignKey("empresa.id", ondelete="CASCADE"), nullable=False, index=True)
+        chave = db.Column(db.String(100), nullable=False)
+        titulo = db.Column(db.String(160), nullable=False)
+        mensagem = db.Column(db.String(500), nullable=False)
+        dias_restantes = db.Column(db.Integer, nullable=False)
+        data_fim = db.Column(db.DateTime, nullable=False)
+        email_status = db.Column(db.String(24), nullable=False, default="pendente")
+        email_tentado_em = db.Column(db.DateTime)
+        criado_em = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     def csrf():
         if "portal_csrf" not in session:
@@ -225,7 +242,10 @@ def instalar(app, db, Empresa, empresa_publicavel, identificar, enviar_email, li
                 else:
                     flash(f"Envio de e-mail indisponível neste ambiente. Compartilhe o link, válido por 48 horas: {link}")
         elif secao in {"configuracoes", "notificacoes"} and tipo == "preferencias":
-            dados = {chave: request.form.get(chave) == "sim" for chave in ("novos_acessos", "assinatura", "email_acessos")}
+            dados = {chave: request.form.get(chave) == "sim" for chave in (
+                "novos_acessos", "assinatura", "email_acessos",
+                "lembretes_gratuidade", "email_gratuidade",
+            )}
             registrar(empresa.id, tipo, dados)
             flash("Preferências salvas.")
         elif tipo in SECOES.get(secao, set()):
@@ -248,6 +268,88 @@ def instalar(app, db, Empresa, empresa_publicavel, identificar, enviar_email, li
             abort(400)
         return redirect(url_for("painel_malharia", secao=secao))
 
+
+    @app.cli.command("enviar-lembretes-gratuidade")
+    def enviar_lembretes_gratuidade():
+        """Gera avisos no portal e envia e-mails 7 e 1 dia antes do vencimento."""
+        fuso = ZoneInfo("America/Sao_Paulo")
+        agora_local = datetime.now(fuso)
+        agora_utc = datetime.utcnow()
+        empresas = Empresa.query.filter(Empresa.acesso_gratuito_ate.isnot(None)).all()
+        criados = enviados = falhas = 0
+
+        for empresa in empresas:
+            fim_naive = Empresa._utc_naive(empresa.acesso_gratuito_ate)
+            if not fim_naive:
+                continue
+            fim_utc = fim_naive.replace(tzinfo=timezone.utc)
+            fim_local = fim_utc.astimezone(fuso)
+            dias = (fim_local.date() - agora_local.date()).days
+            if dias not in (7, 1) or fim_naive <= agora_utc:
+                continue
+
+            prefs = preferencia(empresa.id)
+            if prefs.get("lembretes_gratuidade", True) is False:
+                continue
+
+            chave = f"{fim_utc.isoformat()}:{dias}d"
+            item = LembreteGratuidade.query.filter_by(empresa_id=empresa.id, chave=chave).first()
+            if item is None:
+                nome = empresa.apelido or empresa.nome
+                titulo = "Sua gratuidade AcheTece está próxima do vencimento"
+                mensagem = (
+                    f"A gratuidade de publicação da {nome} termina em "
+                    f"{fim_local.strftime('%d/%m/%Y')}. Faltam {dias} dias. "
+                    "Consulte os planos mensal e anual no Portal da Malharia para manter seus teares publicados."
+                )
+                item = LembreteGratuidade(
+                    empresa_id=empresa.id, chave=chave, titulo=titulo,
+                    mensagem=mensagem, dias_restantes=dias, data_fim=fim_naive,
+                    email_status="pendente",
+                )
+                db.session.add(item)
+                try:
+                    db.session.commit()
+                    criados += 1
+                except IntegrityError:
+                    db.session.rollback()
+                    item = LembreteGratuidade.query.filter_by(empresa_id=empresa.id, chave=chave).first()
+                    if item is None:
+                        falhas += 1
+                        continue
+
+            if prefs.get("email_gratuidade", True) and item.email_status != "enviado":
+                nome = empresa.apelido or empresa.nome
+                link = url_for("painel_malharia", secao="planos", _external=True, _scheme="https")
+                assunto = f"AcheTece: sua gratuidade termina em {dias} dias"
+                texto = (
+                    f"Olá, {nome}.\n\n{item.mensagem}\n\n"
+                    f"Consulte os planos e valores: {link}\n\nEquipe AcheTece"
+                )
+                html = (
+                    f"<p>Olá, {escape(nome)}.</p><p>{escape(item.mensagem)}</p>"
+                    f'<p><a href="{escape(link)}">Consultar planos e valores</a></p>'
+                    "<p>Equipe AcheTece</p>"
+                )
+                item.email_tentado_em = datetime.utcnow()
+                try:
+                    enviado = bool(enviar_email(empresa.email, assunto, html, texto))
+                except Exception:
+                    app.logger.exception("[GRATUIDADE] falha ao enviar lembrete empresa_id=%s", empresa.id)
+                    enviado = False
+                item.email_status = "enviado" if enviado else "falhou"
+                db.session.commit()
+                if enviado:
+                    enviados += 1
+                else:
+                    falhas += 1
+            elif not prefs.get("email_gratuidade", True) and item.email_status == "pendente":
+                item.email_status = "desativado"
+                db.session.commit()
+
+        resumo = f"LEMBRETES_GRATUIDADE: novos={criados} emails_enviados={enviados} falhas={falhas}"
+        app.logger.info(resumo)
+        print(resumo)
 
     @app.cli.command("auditar-retencao-visitantes")
     def auditar_retencao_visitantes():
@@ -281,6 +383,11 @@ def instalar(app, db, Empresa, empresa_publicavel, identificar, enviar_email, li
             ).order_by(Registro.id.desc()).limit(100).all()
         if secao in {"configuracoes", "notificacoes"}:
             dados["preferencias"] = preferencia(empresa_id)
+            dados["preferencias"].setdefault("lembretes_gratuidade", True)
+            dados["preferencias"].setdefault("email_gratuidade", True)
+            dados["notificacoes_gratuidade"] = LembreteGratuidade.query.filter_by(
+                empresa_id=empresa_id
+            ).order_by(LembreteGratuidade.criado_em.desc(), LembreteGratuidade.id.desc()).limit(10).all()
             if dados["preferencias"].get("novos_acessos"):
                 dados["novos_acessos"] = registros(empresa_id, {"acesso"}).filter(
                     Registro.criado_em >= datetime.utcnow() - timedelta(days=7),

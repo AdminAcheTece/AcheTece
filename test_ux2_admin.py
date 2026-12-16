@@ -135,6 +135,76 @@ class AdminUX2Tests(unittest.TestCase):
         pagina_invalida = self.client.get('/admin/gratuidades?pagina=inválida')
         self.assertEqual(pagina_invalida.status_code, 200)
 
+    def test_lembretes_de_gratuidade_criam_aviso_no_portal_e_sao_idempotentes(self):
+        m = self.app_module
+        agora = datetime.now(UTC)
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
+            empresa.acesso_gratuito_ate = agora + timedelta(days=7)
+            empresa.acesso_gratuito_concedido_em = agora - timedelta(days=83)
+            empresa.acesso_gratuito_concedido_por = 'sistema:LANCAMENTO90'
+            empresa.acesso_gratuito_origem = 'LANCAMENTO90'
+            m.db.session.commit()
+            m.app.config['MAIL_SUPPRESS_SEND'] = True
+
+        runner = m.app.test_cli_runner()
+        primeira = runner.invoke(args=['enviar-lembretes-gratuidade'])
+        self.assertEqual(primeira.exit_code, 0, primeira.output)
+        self.assertIn('novos=1', primeira.output)
+        segunda = runner.invoke(args=['enviar-lembretes-gratuidade'])
+        self.assertEqual(segunda.exit_code, 0, segunda.output)
+        self.assertIn('novos=0', segunda.output)
+
+        with m.app.app_context():
+            total = m.db.session.execute(
+                m.text("SELECT COUNT(*) FROM portal_lembrete_gratuidade WHERE empresa_id = :id"),
+                {'id': self.gratuidade_empresa_id},
+            ).scalar_one()
+            status_email = m.db.session.execute(
+                m.text("SELECT email_status FROM portal_lembrete_gratuidade WHERE empresa_id = :id"),
+                {'id': self.gratuidade_empresa_id},
+            ).scalar_one()
+            self.assertEqual(total, 1)
+            self.assertEqual(status_email, 'enviado')
+
+        with self.client.session_transaction() as sessao:
+            sessao['empresa_id'] = self.gratuidade_empresa_id
+            sessao['empresa_apelido'] = 'Z Malharia Remota'
+        painel = self.client.get('/painel_malharia?secao=notificacoes')
+        self.assertEqual(painel.status_code, 200)
+        self.assertIn('Avisos de gratuidade', painel.get_data(as_text=True))
+        self.assertIn('sua gratuidade AcheTece está próxima do vencimento'.lower(),
+                      painel.get_data(as_text=True).lower())
+
+    def test_preferencias_podem_desativar_lembretes_de_gratuidade(self):
+        m = self.app_module
+        agora = datetime.now(UTC)
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
+            empresa.acesso_gratuito_ate = agora + timedelta(days=7)
+            empresa.acesso_gratuito_concedido_em = agora - timedelta(days=83)
+            empresa.acesso_gratuito_concedido_por = 'sistema:LANCAMENTO90'
+            empresa.acesso_gratuito_origem = 'LANCAMENTO90'
+            m.db.session.commit()
+        with self.client.session_transaction() as sessao:
+            sessao['empresa_id'] = self.gratuidade_empresa_id
+            sessao['portal_csrf'] = 'csrf-teste'
+        response = self.client.post('/portal/acao/notificacoes', data={
+            'csrf_token': 'csrf-teste', 'tipo': 'preferencias',
+            'novos_acessos': 'sim', 'assinatura': 'sim', 'email_acessos': 'sim',
+            'email_gratuidade': 'sim',
+        })
+        self.assertEqual(response.status_code, 302)
+        runner = m.app.test_cli_runner()
+        resultado = runner.invoke(args=['enviar-lembretes-gratuidade'])
+        self.assertEqual(resultado.exit_code, 0, resultado.output)
+        with m.app.app_context():
+            total = m.db.session.execute(
+                m.text("SELECT COUNT(*) FROM portal_lembrete_gratuidade WHERE empresa_id = :id"),
+                {'id': self.gratuidade_empresa_id},
+            ).scalar_one()
+            self.assertEqual(total, 0)
+
     def test_busca_e_exportacao_usam_o_universo_filtrado(self):
         self.assertEqual(self.client.get('/admin/empresas').status_code, 302)
         self.assertEqual(self.client.get('/admin/empresas/exportar').status_code, 302)
