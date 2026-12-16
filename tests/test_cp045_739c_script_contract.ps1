@@ -34,4 +34,11 @@ if ($sourceStart -lt 0 -or $sourceEnd -lt 0) { throw "Funcao de validacao da fon
 $sourceFunction = $content.Substring($sourceStart, $sourceEnd - $sourceStart)
 if ($sourceFunction -match 'v1/payments/search') { throw "A fonte de identidade deve usar GET por ID, nao busca ampla." }
 
+$paymentGetIndex = $sourceFunction.IndexOf('$payment = Invoke-MP -Method GET')
+$emailPromptIndex = $sourceFunction.IndexOf('$configuredEmailSecure = Read-Host')
+$paymentEmailCheckIndex = $sourceFunction.IndexOf('$email -match $TestPayerPattern')
+$emailMatchIndex = $sourceFunction.IndexOf('$email -ceq $configuredEmail')
+if ($paymentGetIndex -lt 0 -or $emailPromptIndex -lt 0 -or $paymentEmailCheckIndex -lt 0 -or $emailMatchIndex -lt 0) { throw "Validacao sequencial do pagamento e email incompleta." }
+if ($paymentGetIndex -gt $emailPromptIndex -or $paymentEmailCheckIndex -gt $emailPromptIndex -or $emailMatchIndex -lt $emailPromptIndex) { throw "O GET e a validacao do email real devem ocorrer antes da comparacao com o email configurado." }
+
 Write-Host "CP045_739C_SCRIPT_CONTRACT_OK one_post_pending_no_card_no_checkout_no_db_no_render_exact_source_payment_get" -ForegroundColor Green
