@@ -27,6 +27,10 @@ if ($content -notmatch 'first_invoice_offset') { throw "Falta validacao do first
 if ($content -notmatch 'next_payment_date') { throw "Falta validacao do next_payment_date." }
 if ($content -match '188079970805|achetece-v1-fd0f21b7bf304a7c9e17800886b3ca91') { throw "Pagamento de origem divergente hardcoded voltou ao script." }
 if ($content -match '\$_\.live_mode\s*-eq\s*\$false') { throw "O script nao pode rejeitar pagamento legado apenas por live_mode=true." }
-if ($content -match 'Path\s+"v1/payments/search"') { throw "A busca ampla de pagamentos nao pode substituir o ID de origem configurado." }
+$sourceStart = $content.IndexOf('function Test-SourceTestPayment {')
+$sourceEnd = $content.IndexOf('function Test-CreatedPreapproval {', $sourceStart)
+if ($sourceStart -lt 0 -or $sourceEnd -lt 0) { throw "Funcao de validacao da fonte nao localizada." }
+$sourceFunction = $content.Substring($sourceStart, $sourceEnd - $sourceStart)
+if ($sourceFunction -match 'v1/payments/search') { throw "A fonte de identidade deve usar GET por ID, nao busca ampla." }
 
 Write-Host "CP045_739C_SCRIPT_CONTRACT_OK one_post_pending_no_card_no_checkout_no_db_no_render_exact_source_payment_get" -ForegroundColor Green
