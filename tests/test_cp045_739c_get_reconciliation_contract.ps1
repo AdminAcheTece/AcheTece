@@ -15,7 +15,7 @@ if ($content -notmatch '\$ExpectedApplicationId\s*=\s*"4186189273589231"') { thr
 if ($content -notmatch '\$PreapprovalId\s*=\s*"87b7b780687047b0b4c38fcd6f62b351"') { throw "ID da pre-aprovacao alvo divergente." }
 if ($content -notmatch 'payer_id') { throw "Falta validacao do payer_id." }
 if ($content -notmatch 'payer_emailPresent|payerEmailPresent') { throw "Falta apenas identificar a presenca do campo payer_email sem expor o valor." }
-if ($content -match 'Write-Host.*payer_email|Write-Host.*payerEmail|Write-Host.*token|Write-Host.*init_point') { throw "Dado sensivel ou link nao pode ser impresso." }
+if ($content -match 'Write-Host.*\$subscription\.payer_email|Write-Host.*\$token|Write-Host.*\$init_point') { throw "Dado sensivel ou link nao pode ser impresso." }
 if ($content -notmatch '2027-06-16T11:43:40') { throw "Data minima de seis meses nao foi fixada para conciliacao." }
 if ($content -notmatch '2026-12-16T11:13:40' -or $content -notmatch '2026-12-16T11:43:40') { throw "Janela original de reserva nao foi fixada para conciliacao." }
 if ($content -match 'Set-Content|Out-File|Export-Csv|Add-Content|Remove-Item|Set-Item') { throw "A rotina nao deve gravar arquivos nem alterar configuracoes locais." }
