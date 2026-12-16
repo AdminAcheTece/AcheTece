@@ -54,9 +54,9 @@ Para uma reserva iniciada em 15/12/2026 às 17:02:51 e encerrada 30 minutos depo
 - margem adicional teórica: 23h30;
 - trial de 182 dias: 30 minutos antes do mínimo contratual.
 
-A margem de até 24 horas é consequência da granularidade inteira em dias. É sobre-entrega, nunca antecipação. O prazo exibido no checkout/termo deve ser a data efetivamente retornada e validada pelo provedor, não uma data inferida apenas pelo cálculo local.
+A margem máxima teórica é de até 24 horas e 30 minutos: até 24 horas pela granularidade inteira em dias, mais a janela de reserva de até 30 minutos. A análise também considera a descontinuidade do aniversário civil na virada do dia quando o mês de destino exige ajuste para o último dia válido. É sobre-entrega, nunca antecipação. O prazo exibido no checkout/termo deve ser a data efetivamente retornada e validada pelo provedor, não uma data inferida apenas pelo cálculo local.
 
-## Pré-validação obrigatória para futura integração
+## Resultado adicional da simulação de borda\n\nA primeira execução do workflow encontrou um limite superior de margem subestimado pelo próprio teste (24h em vez de 24h30m). A causa foi uma janela que cruza meia-noite no fim do mês: a função civil precisa considerar o instante imediatamente anterior à meia-noite, pois o ajuste do dia 31 para o último dia do mês de destino pode fazer o aniversário civil retroceder no relógio. A implementação existente `prazo()` já considera esse ponto; a faixa máxima de aceitação do simulador foi corrigida para 24h30m + 1 segundo e foi acrescentado um teste específico de 30/03/2027 23:59:30 a 31/03/2027 00:29:30.\n\n## Pré-validação obrigatória para futura integração
 
 Uma futura criação de assinatura só poderá disponibilizar `init_point` depois de uma consulta GET de confirmação que valide:
 - vendedor, aplicação e pagador esperados;
