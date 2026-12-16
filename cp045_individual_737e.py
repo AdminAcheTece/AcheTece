@@ -4,13 +4,15 @@ from cp045_trial_737a import exigir, instante
 from cp045_adapter_737b import preparar, avaliar, fim_civil, Oferta, Reserva
 
 
-def _guard(db):
+def _guard(db, *, allow_transaction=False):
+    status = db.info.transaction_status
+    expected = 2 if allow_transaction else 0  # psycopg: INTRANS or IDLE
     exigir(os.environ.get('GITHUB_ACTIONS')=='true'
-           and os.environ.get('CP045_DISPOSABLE') in ('737e','740')
+           and os.environ.get('CP045_DISPOSABLE') in ('737e','740','741')
            and not os.environ.get('RENDER_SERVICE_ID')
            and db.info.dbname=='achetece_cp045_737c'
            and db.info.host=='127.0.0.1'
-           and db.info.transaction_status==0, 'somente CI descartavel')
+           and status==expected, 'somente CI descartavel')
 
 
 def _conferir(db, adesao, o, r, h, agora):
@@ -43,19 +45,25 @@ def _conferir(db, adesao, o, r, h, agora):
     exigir(conflitos==0 and outros==0,'conflito local')
 
 
+def registrar_termos_transacional(db,adesao,p,a,o,r,h,*,agora=None):
+    """Write immutable individual acceptance inside a caller-owned CI transaction."""
+    _guard(db, allow_transaction=True)
+    agora = agora or db.execute('SELECT clock_timestamp()').fetchone()[0]
+    payload,minimo=preparar(p,a,o,r,h,agora)
+    _conferir(db,adesao,o,r,h,agora)
+    dias=payload['auto_recurring']['free_trial']['frequency']
+    db.execute("""INSERT INTO cp045_fin.individual_termos
+      (adesao,versao,aceite,conta,aplicativo,pagador,meses,centavos,dias,minimo,aceito_em)
+      VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+      (adesao,o.versao,r.aceite,p.vendedor,p.aplicativo,p.comprador,o.meses,
+       o.centavos,dias,minimo,agora))
+    return payload,minimo
+
+
 def registrar_termos_fixture(db,adesao,p,a,o,r,h):
     _guard(db)
     with db.transaction():
-        agora=db.execute('SELECT clock_timestamp()').fetchone()[0]
-        payload,minimo=preparar(p,a,o,r,h,agora)
-        _conferir(db,adesao,o,r,h,agora)
-        dias=payload['auto_recurring']['free_trial']['frequency']
-        db.execute("""INSERT INTO cp045_fin.individual_termos
-          (adesao,versao,aceite,conta,aplicativo,pagador,meses,centavos,dias,minimo,aceito_em)
-          VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-          (adesao,o.versao,r.aceite,p.vendedor,p.aplicativo,p.comprador,o.meses,
-           o.centavos,dias,minimo,agora))
-    return payload,minimo
+        return registrar_termos_transacional(db,adesao,p,a,o,r,h)
 
 
 def projetar_fixture(db,adesao,p,a,o,r,h,resposta,faturas,meses_pagos=0):
