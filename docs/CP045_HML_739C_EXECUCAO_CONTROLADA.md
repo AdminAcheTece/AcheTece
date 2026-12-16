@@ -27,15 +27,18 @@ A pré-aprovação de teste, se criada e validada, permanecerá `pending` para i
 
 O script valida novamente antes do POST:
 - Vendedor: `2569815840`, apelido `TESTUSER573161591`, site `MLB` e marcador `test_user`.
-- Comprador: `3938808800`.
+- Comprador esperado configurado: `3938808800`; a auditoria 7.39A.1 confirmou que a assinatura individual consultada retornou esse `payer_id`, mas o arquivo de auditoria não autenticou independentemente a conta compradora no painel oficial.
 - Aplicação esperada na pré-aprovação: `3925551359470237`.
-- A evidência 7.39A.1 identificou o comprador de teste `3938808800` e o vendedor `2569815840`.
-- A versão inicial do roteiro apontava para um pagamento de origem fixo que retornou um pagador diferente do comprador comprovado; a execução foi interrompida antes do POST.
-- Correção: o script agora pesquisa pagamentos por `payer.id=3938808800` e `collector.id=2569815840`, com paginação, e só aceita registros `approved`, BRL, `live_mode=false` e e-mail no padrão TESTUSER.
+- O serviço Render HML possui os nomes de variáveis `ACHETECE_HML_TEST_BUYER_USER_ID`, `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID`. A listagem do Render retornou apenas os nomes; nenhum valor foi lido.
+- A primeira execução do script utilizou um pagamento de origem fixo e encontrou outro `payer.id`; nenhum POST foi executado.
+- A segunda versão pesquisou pagamentos genericamente e não encontrou pagamento aprovado correspondente; nenhum POST foi executado.
+- Correção atual: o script solicita ao operador o User ID exibido em Mercado Pago Developers > Suas integrações > aplicação > Contas de teste > Comprador, exige que corresponda ao ID configurado, solicita o ID de `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID` e o e-mail de `ACHETECE_HML_MP_TEST_PAYER_EMAIL` (entrada oculta), e consulta exatamente `GET /v1/payments/{id}`.
 
-O script exige uma única identidade de e-mail consistente entre os pagamentos aprovados encontrados. O e-mail permanece apenas em memória e nunca é impresso. Nenhum pagamento novo é criado por essa pesquisa.
+O GET valida ID, status `approved`, `collector_id`, `payer.id`, moeda BRL, e-mail TESTUSER e referência no formato AcheTece. O e-mail retornado é comparado ao valor configurado no Render, permanece apenas em memória e nunca é impresso. A aplicação HML V1.9 também exige que a fonte esteja conciliada no banco HML como pagamento anual aprovado, com referência e valor iguais aos registros locais.
 
-Se a busca não retornar registros completos e consistentes, o script para antes do POST.
+Não se rejeita `live_mode=true` isoladamente: o código HML V1.9 documenta que alguns pagamentos legados do Checkout Pro podem retornar esse valor mesmo para comprador TESTUSER. A identidade continua exigindo o vendedor de teste, o comprador confirmado, o pagamento aprovado e o e-mail TESTUSER correspondente.
+
+Se qualquer dado divergir, o script para antes do POST.
 
 ## Credencial
 
@@ -60,7 +63,7 @@ No instante local de referência de 16/12/2026 às 09:24 (-03:00), uma janela de
 Antes do POST, o script:
 1. valida a identidade do vendedor por `GET /users/me`;
 2. valida o pagamento de origem por `GET /v1/payments/{id}`;
-3. pesquisa as pré-aprovações do comprador em `GET /preapproval/search`, com paginação;
+3. confirma o User ID no painel oficial e valida o pagamento anual de origem configurado no Render HML por GET;
 4. interrompe se já existir qualquer registro com a referência exclusiva `CP045-HML-7.39C-CALENDARIO-20261216-01`.
 
 A referência e a chave de idempotência são estáveis. Se a resposta do POST for perdida, o script faz somente GET para tentar localizar o registro. Ele nunca repete automaticamente o POST. Se a conciliação não for conclusiva, não execute novamente até investigar a referência.
@@ -124,7 +127,9 @@ Esta homologação é executada localmente pelo script PowerShell diretamente co
 
 ## Correção após bloqueio de identidade
 
-Na primeira execução local, a validação do vendedor foi aprovada, mas o GET do pagamento de origem fixo retornou `payer.id` diferente de `3938808800`. O script interrompeu antes do POST; portanto, nenhuma pré-aprovação nova foi criada. O ID do pagamento fixo foi removido e substituído por pesquisa somente GET, filtrada pelas identidades de comprador e vendedor já comprovadas na 7.39A.1.
+A primeira execução local detectou que o pagamento de origem fixo retornava `payer.id` divergente; nenhum POST foi executado. A segunda tentativa pesquisou pagamentos genericamente e não localizou registros aprovados correspondentes; novamente nenhum POST foi executado.
+
+A revisão do código HML V1.9 revelou a fonte de identidade correta: o pagamento anual aprovado indicado por `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID`, vinculado no banco HML a um `BillingIntent` anual, com referência e valor conciliados. A aplicação também usa `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e `ACHETECE_HML_TEST_BUYER_USER_ID`. O script foi alinhado a esse fluxo e agora solicita os valores localmente, consulta o pagamento exato por GET e compara o e-mail retornado com o configurado.
 
 ## Estado
 
