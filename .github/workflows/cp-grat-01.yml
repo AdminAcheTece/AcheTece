@@ -9,6 +9,7 @@ on:
       - feature/cp-grat-02-painel-gratuidades
       - feature/cp-grat-03-notificacoes-gratuidade
       - feature/cp-grat-04-conversao-planos-mercadopago
+      - feature/cp-grat-04-1-validacao-conta-sandbox
     paths:
       - 'main.py'
       - 'templates/admin_empresa_ficha.html'

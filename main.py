@@ -4696,11 +4696,69 @@ def pagar():
     return redirect(url_for('checkout'))
 
 # --- Checkout Mercado Pago ---------------------------------------------------
+def _achetece_hml_sandbox_autorizado():
+    return (
+        (os.getenv("ACHETECE_BILLING_ENV") or "").strip().lower() == "sandbox"
+        and (os.getenv("ACHETECE_HML_EXPECTED_DB_NAME") or "").strip() == "achetece_release_v1_test"
+        and _env_bool("ACHETECE_MP_TEST_TOKEN_CONFIRMED", False)
+    )
+
+
+def _achetece_mp_access_token():
+    token = (os.getenv("ACHETECE_MP_ACCESS_TOKEN") or "").strip()
+    if token:
+        return token
+    # Compatibilidade restrita ao ambiente HML isolado e explicitamente validado.
+    if _achetece_hml_sandbox_autorizado():
+        token = (os.getenv("MP_ACCESS_TOKEN") or "").strip()
+        if token:
+            return token
+    raise RuntimeError("Credencial Mercado Pago exclusiva do AcheTece não configurada.")
+
+
+def _achetece_mp_collector_id():
+    collector = (os.getenv("ACHETECE_MP_COLLECTOR_ID") or "").strip()
+    if collector:
+        return collector
+    if _achetece_hml_sandbox_autorizado():
+        collector = (os.getenv("MP_COLLECTOR_ID") or "").strip()
+        if collector:
+            return collector
+    raise RuntimeError("Identificador da conta recebedora do AcheTece não configurado.")
+
+
+def _validar_identidade_conta_mp(payment: dict):
+    """Falha fechada para ambiente, recebedor e comprador antes de ativar a assinatura."""
+    modo = (os.getenv("ACHETECE_BILLING_ENV") or "").strip().lower()
+    if modo not in {"sandbox", "production"}:
+        raise RuntimeError("Ambiente Mercado Pago do AcheTece não está explicitamente configurado.")
+
+    if modo == "sandbox":
+        if not _achetece_hml_sandbox_autorizado():
+            raise RuntimeError("Sandbox permitido somente na base HML isolada e confirmada.")
+        comprador_esperado = (os.getenv("ACHETECE_HML_TEST_BUYER_USER_ID") or "").strip()
+        comprador_recebido = str((payment.get("payer") or {}).get("id") or "").strip()
+        if not comprador_esperado or comprador_recebido != comprador_esperado:
+            raise RuntimeError("Comprador TESTUSER não corresponde à conta de teste autorizada.")
+    else:
+        if not (os.getenv("ACHETECE_MP_ACCESS_TOKEN") or "").strip():
+            raise RuntimeError("Produção exige ACHETECE_MP_ACCESS_TOKEN próprio do AcheTece.")
+        if not (os.getenv("ACHETECE_MP_COLLECTOR_ID") or "").strip():
+            raise RuntimeError("Produção exige ACHETECE_MP_COLLECTOR_ID próprio do AcheTece.")
+
+    collector_esperado = _achetece_mp_collector_id()
+    collector_recebido = str(payment.get("collector_id") or "").strip()
+    if not collector_recebido or collector_recebido != collector_esperado:
+        raise RuntimeError("Conta recebedora do pagamento diverge da conta AcheTece autorizada.")
+
+    live_mode_esperado = modo == "production"
+    live_mode_recebido = payment.get("live_mode")
+    if not isinstance(live_mode_recebido, bool) or live_mode_recebido is not live_mode_esperado:
+        raise RuntimeError("O modo do pagamento diverge do ambiente Mercado Pago configurado.")
+
+
 def _mp_sdk():
-    token = os.environ.get("ACHETECE_MP_ACCESS_TOKEN", "").strip()
-    if not token:
-        raise RuntimeError("ACHETECE_MP_ACCESS_TOKEN não definido para a conta própria do AcheTece.")
-    return mercadopago.SDK(token)
+    return mercadopago.SDK(_achetece_mp_access_token())
 
 def _extract_payment_id(req):
     """
@@ -4787,6 +4845,7 @@ def _processar_pagamento_contrato(payment_id: str, payment: dict, contrato):
             "modo": "contrato_local",
         }
 
+    _validar_identidade_conta_mp(payment)
     moeda = (payment.get("currency_id") or "").strip().upper()
     valor = _valor_decimal(payment.get("transaction_amount"))
     if moeda != contrato.moeda or valor != _valor_decimal(contrato.valor):
@@ -5106,11 +5165,12 @@ def checkout():
     }
 
     try:
-        token_achetece = os.environ.get("ACHETECE_MP_ACCESS_TOKEN", "").strip()
-        if not token_achetece:
+        try:
+            token_achetece = _achetece_mp_access_token()
+        except RuntimeError:
             contrato.status = "configuracao_pendente"
             db.session.commit()
-            app.logger.error("[CHECKOUT CONTRATO] token próprio do AcheTece não configurado.")
+            app.logger.error("[CHECKOUT CONTRATO] credencial própria não configurada para o ambiente permitido.")
             return "<h2>Checkout temporariamente indisponível. Tente novamente mais tarde.</h2>", 503
         sdk = mercadopago.SDK(token_achetece)
         preference_response = sdk.preference().create(preference_data)
