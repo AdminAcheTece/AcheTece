@@ -1,0 +1,80 @@
+# CP045-HML.7.39B — Engenharia da estratégia de seis meses de calendário gratuitos
+
+## Escopo desta etapa
+
+Investigação documental e simulação local/offline. Não executa HTTP, não utiliza credenciais, não cria ou altera assinaturas, não gera cobranças, não consulta nem altera bancos Render, não faz merge e não executa deploy.
+
+## Evidência do Mercado Pago
+
+A documentação oficial do Mercado Pago declara que:
+- `auto_recurring.free_trial.frequency` é a duração do teste grátis.
+- `frequency_type` aceita `days` ou `months`.
+- Para o cálculo do período gratuito, um mês equivale a 30 dias.
+- O teste grátis não pode ser alterado depois da criação da assinatura.
+- A API expõe `first_invoice_offset` como número de dias até a primeira cobrança.
+- `next_payment_date` representa a data do próximo débito.
+- Em assinatura `pending`, `auto_recurring.start_date` e `end_date` podem ser alterados; isso não torna o teste grátis editável.
+
+Fontes:
+- https://www.mercadopago.com.br/developers/pt/docs/subscriptions/resources/glossary
+- https://www.mercadopago.com.br/developers/pt/docs/subscriptions/subscription-management
+- https://www.mercadopago.com.br/developers/pt/reference/online-payments/subscriptions/create-preapproval/post
+- https://www.mercadopago.com.br/developers/pt/reference/online-payments/subscriptions/get-preapproval/get
+
+## Evidência real recuperada na CP045-HML.7.39A.1
+
+A consulta autenticada somente GET encontrou uma assinatura individual pendente:
+- mensalidade: R$ 37,00;
+- `free_trial.frequency=182`, `frequency_type=days`;
+- `first_invoice_offset=182`;
+- `start_date=2027-06-15T17:32:51-03:00`;
+- `next_payment_date=2027-06-15T17:02:51-03:00`;
+- diferença entre `next_payment_date` e `start_date`: 30 minutos;
+- nenhuma fatura retornada na pesquisa completa;
+- identidade de vendedor, comprador e aplicação conferida;
+- o campo `live_mode` não veio na resposta, portanto o modo de teste foi estabelecido pela identidade da conta vendedora de teste e pela aplicação de homologação, não por esse campo.
+
+A evidência demonstra que não se deve usar `start_date` como substituto da validação de `next_payment_date`. Também demonstra que 182 dias não protegem a janela de reserva de 30 minutos deste caso.
+
+## Regra comercial adotada para simulação
+
+Definição: seis meses de calendário são calculados a partir do instante de início da reserva, com ancoragem civil no fuso `America/Sao_Paulo` e ajuste para o último dia válido do mês de destino (ex.: 31/08 + 6 meses = 28/02 ou 29/02, conforme o ano).
+
+Para proteger toda a janela de reserva de até 30 minutos:
+1. Calcular o aniversário de seis meses do início e do fim da janela.
+2. Definir `minimo_calendario` como o maior dos dois instantes.
+3. Calcular `dias_trial = ceil((minimo_calendario - reserva_inicio) / 24 horas)`.
+4. Usar o trial individual em dias: `free_trial.frequency=dias_trial`, `frequency_type=days`.
+5. O corpo candidato omite `start_date`, evitando duas datas de agendamento que possam divergir. A decisão efetiva depende da leitura de `next_payment_date` após a criação futura, antes de liberar qualquer link de checkout.
+
+Para uma reserva iniciada em 15/12/2026 às 17:02:51 e encerrada 30 minutos depois:
+- aniversário de seis meses após o fim da janela: 15/06/2027 às 17:32:51;
+- trial necessário: 183 dias;
+- primeira cobrança teórica a partir do início da janela: 16/06/2027 às 17:02:51;
+- margem adicional teórica: 23h30;
+- trial de 182 dias: 30 minutos antes do mínimo contratual.
+
+A margem de até 24 horas é consequência da granularidade inteira em dias. É sobre-entrega, nunca antecipação. O prazo exibido no checkout/termo deve ser a data efetivamente retornada e validada pelo provedor, não uma data inferida apenas pelo cálculo local.
+
+## Pré-validação obrigatória para futura integração
+
+Uma futura criação de assinatura só poderá disponibilizar `init_point` depois de uma consulta GET de confirmação que valide:
+- vendedor, aplicação e pagador esperados;
+- conta de teste/ambiente correto;
+- assinatura individual, `status=pending`, sem plano;
+- `free_trial` em dias exatamente igual ao cálculo;
+- `first_invoice_offset` coerente;
+- `next_payment_date >= minimo_calendario`;
+- se `start_date` vier na resposta, que não contradiga `next_payment_date`;
+- pesquisa completa de faturas com total zero;
+- ausência de valores cobrados ou pendentes, quando o resumo estiver disponível.
+
+Qualquer ausência, divergência, paginação incompleta ou erro de API mantém checkout bloqueado e exige conciliação. Depois que o comprador concluir o checkout, deve haver nova leitura da assinatura e das faturas antes de confirmar o contrato e liberar o acesso.
+
+## Risco operacional que permanece aberto
+
+A documentação informa que assinaturas `pending` por mais de três meses são canceladas automaticamente. Como o trial começa na criação da assinatura, um link pendente não pode ser tratado como reserva válida por tempo indeterminado. A etapa seguinte deve definir como expirar/inutilizar links de checkout associados a reservas expiradas, com evidência de encerramento do provedor, antes de liberar a vaga.
+
+## Resultado desta etapa
+
+Esta etapa comprova matematicamente o algoritmo de calendário e define os controles fail-closed, mas não comprova o comportamento do provedor em uma nova assinatura. A validação externa ainda exigirá uma homologação financeira controlada, expressamente autorizada, sem qualquer uso em produção.
