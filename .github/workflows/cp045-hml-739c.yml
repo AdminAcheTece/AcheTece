@@ -1,5 +1,6 @@
 name: CP045 HML 7.39C controlled preapproval script checks
 run-name: CP045 7.39C offline PowerShell validation
+# Includes GET-only reconciliation checks for the already-created preapproval.
 on:
   push:
     branches:
