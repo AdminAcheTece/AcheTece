@@ -112,6 +112,13 @@ EMAIL_FROM     = os.getenv("EMAIL_FROM", f"AcheTece <no-reply@{RESEND_DOMAIN}>")
 REPLY_TO       = os.getenv("REPLY_TO", "")
 SITE_URL       = os.getenv("SITE_URL", "https://www.achetece.com.br")
 
+# Campanha única de lançamento: concedida somente após cadastro completo.
+CAMPANHA_GRATUIDADE_LANCAMENTO = "LANCAMENTO90"
+DIAS_GRATUIDADE_LANCAMENTO = 90
+SESSION_CAMPANHA_GRATUIDADE = "achetece_campanha_cadastro"
+SESSION_CAMPANHA_EMPRESA_PENDENTE = "achetece_campanha_empresa_pendente"
+
+
 # === Google OAuth (Authlib) — registro do provedor ===
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
@@ -1062,6 +1069,7 @@ class Empresa(db.Model):
     acesso_gratuito_ate = db.Column(db.DateTime(timezone=True), nullable=True, index=True)
     acesso_gratuito_concedido_em = db.Column(db.DateTime(timezone=True), nullable=True)
     acesso_gratuito_concedido_por = db.Column(db.String(254), nullable=True)
+    acesso_gratuito_origem = db.Column(db.String(40), nullable=True, index=True)
 
     teares = db.relationship('Tear', backref='empresa', lazy=True, cascade="all, delete-orphan")
 
@@ -1111,7 +1119,7 @@ class Empresa(db.Model):
 
     @hybrid_property
     def assinatura_ativa(self) -> bool:
-        """Vigência paga ou gratuidade manual de lançamento, ambas com prazo."""
+        """Vigência paga ou gratuidade de lançamento, ambas com prazo."""
         return self._vigencia_legada() or self.gratuidade_lancamento_ativa
 
     @assinatura_ativa.expression
@@ -1473,7 +1481,7 @@ def _ensure_pagamento_cols():
 
 
 def _ensure_acesso_gratuito_cols():
-    """Migração aditiva e idempotente para a gratuidade manual do AcheTece."""
+    """Migração aditiva e idempotente dos campos de gratuidade do AcheTece."""
     insp = inspect(db.engine)
     existentes = {c["name"] for c in insp.get_columns("empresa")}
     tipo_data = "TIMESTAMPTZ" if db.engine.dialect.name == "postgresql" else "DATETIME"
@@ -1481,6 +1489,7 @@ def _ensure_acesso_gratuito_cols():
         "acesso_gratuito_ate": f"{tipo_data} NULL",
         "acesso_gratuito_concedido_em": f"{tipo_data} NULL",
         "acesso_gratuito_concedido_por": "VARCHAR(254) NULL",
+        "acesso_gratuito_origem": "VARCHAR(40) NULL",
     }
     with db.engine.begin() as con:
         for nome, definicao in definicoes.items():
@@ -3418,8 +3427,48 @@ def teares_form():
 # --------------------------------------------------------------------
 # Cadastro
 # --------------------------------------------------------------------
+def _capturar_campanha_gratuidade():
+    """Marca a sessão apenas para o código público oficial da campanha."""
+    codigo = (request.args.get("campanha") or "").strip().upper()
+    if codigo == CAMPANHA_GRATUIDADE_LANCAMENTO:
+        session[SESSION_CAMPANHA_GRATUIDADE] = CAMPANHA_GRATUIDADE_LANCAMENTO
+
+
+def _conceder_gratuidade_automatica(empresa):
+    """Concede 90 dias uma única vez à empresa recém-criada pela campanha."""
+    if session.get(SESSION_CAMPANHA_GRATUIDADE) != CAMPANHA_GRATUIDADE_LANCAMENTO:
+        return False
+    if session.get(SESSION_CAMPANHA_EMPRESA_PENDENTE) != empresa.id:
+        return False
+    # Não sobrescreve concessões históricas nem qualquer vigência já existente.
+    if any((
+        empresa.acesso_gratuito_ate is not None,
+        empresa.acesso_gratuito_concedido_em is not None,
+        empresa.acesso_gratuito_concedido_por is not None,
+        empresa._vigencia_legada(),
+    )):
+        return False
+    inicio = datetime.now(timezone.utc)
+    fim = inicio + timedelta(days=DIAS_GRATUIDADE_LANCAMENTO)
+    empresa.acesso_gratuito_ate = fim
+    empresa.acesso_gratuito_concedido_em = inicio
+    empresa.acesso_gratuito_concedido_por = "sistema:LANCAMENTO90"
+    empresa.acesso_gratuito_origem = CAMPANHA_GRATUIDADE_LANCAMENTO
+    app.logger.info(
+        "[ACHEtece GRATUIDADE AUTOMATICA] empresa_id=%s inicio_utc=%s fim_utc=%s origem=%s",
+        empresa.id, inicio.isoformat(), fim.isoformat(), CAMPANHA_GRATUIDADE_LANCAMENTO,
+    )
+    return True
+
+
+def _limpar_sessao_campanha_gratuidade():
+    session.pop(SESSION_CAMPANHA_GRATUIDADE, None)
+    session.pop(SESSION_CAMPANHA_EMPRESA_PENDENTE, None)
+
+
 @app.get("/cadastro", endpoint="cadastro_get")
 def cadastro_get():
+    _capturar_campanha_gratuidade()
     email = (request.args.get("email") or "").strip().lower()
     try:
         return render_template("cadastro.html", email=email)
@@ -3499,6 +3548,10 @@ def cadastro_post():
 
     session["empresa_id"] = nova.id
     session["empresa_apelido"] = nova.apelido or nova.nome or email.split("@")[0]
+    if session.get(SESSION_CAMPANHA_GRATUIDADE) == CAMPANHA_GRATUIDADE_LANCAMENTO:
+        session[SESSION_CAMPANHA_EMPRESA_PENDENTE] = nova.id
+    else:
+        session.pop(SESSION_CAMPANHA_EMPRESA_PENDENTE, None)
     flash("Conta criada! Complete os dados da sua empresa para continuar.", "success")
     return redirect(url_for("editar_empresa"))
 
@@ -3658,6 +3711,8 @@ def exportar():
 # --------------------------------------------------------------------
 @app.route('/cadastrar_empresa', methods=['GET', 'POST'])
 def cadastrar_empresa():
+    if request.method == "GET":
+        _capturar_campanha_gratuidade()
     estados = ['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO']
     if request.method == 'POST':
         nome  = (request.form['nome'] or '').strip()
@@ -3756,7 +3811,11 @@ def cadastrar_empresa():
         db.session.add(nova_empresa)
         db.session.flush()
         guardar_dados_empresa(nova_empresa.id, detalhes)
+        if session.get(SESSION_CAMPANHA_GRATUIDADE) == CAMPANHA_GRATUIDADE_LANCAMENTO:
+            session[SESSION_CAMPANHA_EMPRESA_PENDENTE] = nova_empresa.id
+            _conceder_gratuidade_automatica(nova_empresa)
         db.session.commit()
+        _limpar_sessao_campanha_gratuidade()
 
         session['empresa_id'] = nova_empresa.id
         session['empresa_apelido'] = nova_empresa.apelido or nova_empresa.nome or nova_empresa.email.split('@')[0]
@@ -3816,6 +3875,8 @@ def editar_empresa():
     cidade = (request.form.get('cidade','') or '').strip()
     estado = (request.form.get('estado','') or '').strip()
     telefone = _only_digits(request.form.get('telefone',''))
+    responsavel_nome = (request.form.get('responsavel_nome') or '').strip()
+    responsavel_sobrenome = (request.form.get('responsavel_sobrenome') or '').strip()
 
     # NOVOS CAMPOS
     detalhes = {campo: request.form.get(campo, "").strip() for campo in ("rua", "numero", "complemento", "bairro", "linkedin")}
@@ -3889,7 +3950,9 @@ def editar_empresa():
     _set_if_has(empresa, ["cep","CEP"], cep_digits)
 
     guardar_dados_empresa(empresa.id, detalhes)
+    _conceder_gratuidade_automatica(empresa)
     db.session.commit()
+    _limpar_sessao_campanha_gratuidade()
     session['empresa_apelido'] = empresa.apelido or empresa.nome or empresa.email.split('@')[0]
     return redirect(url_for('editar_empresa', ok=1))
 
@@ -4216,59 +4279,15 @@ def admin_empresa_ficha(empresa_id):
 @app.post('/admin/empresas/<int:empresa_id>/gratuidade')
 @login_admin_requerido
 def admin_conceder_gratuidade(empresa_id):
-    _validar_csrf_admin()
-    if set(request.form.keys()) != {"csrf_token", "data_fim"} or any(
-        len(request.form.getlist(campo)) != 1 for campo in ("csrf_token", "data_fim")
-    ):
-        abort(400, "Formulário de gratuidade inválido.")
-    bruto = (request.form.get("data_fim") or "").strip()
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", bruto):
-        abort(400, "Informe uma data final válida.")
-    try:
-        data_fim = datetime.strptime(bruto, "%Y-%m-%d").date()
-    except ValueError:
-        abort(400, "Informe uma data final válida.")
-    hoje = datetime.now(_FUSO_BR_GRATUIDADE).date()
-    if data_fim < hoje:
-        abort(400, "A data final não pode estar no passado.")
-    empresa = Empresa.query.filter_by(id=empresa_id).with_for_update().first_or_404()
-    if db.session.get(EmpresaArquivamento, empresa.id) is not None:
-        abort(409, "Desarquive a empresa antes de conceder a gratuidade.")
-    fim_local_exclusivo = datetime.combine(
-        data_fim + timedelta(days=1), datetime.min.time(), tzinfo=_FUSO_BR_GRATUIDADE
-    )
-    empresa.acesso_gratuito_ate = fim_local_exclusivo.astimezone(timezone.utc)
-    empresa.acesso_gratuito_concedido_em = datetime.now(timezone.utc)
-    empresa.acesso_gratuito_concedido_por = session.get("admin_email", "")
-    db.session.commit()
-    app.logger.info(
-        "[ACHEtece GRATUIDADE] empresa_id=%s data_fim=%s admin=%s",
-        empresa.id, data_fim.isoformat(), empresa.acesso_gratuito_concedido_por,
-    )
-    flash(
-        f"Gratuidade de lançamento concedida até {data_fim.strftime('%d/%m/%Y')} (horário de Brasília).",
-        "success",
-    )
-    return redirect(url_for("admin_empresa_ficha", empresa_id=empresa_id))
+    # Rota preservada para compatibilidade, mas concessões manuais foram encerradas.
+    abort(410, "Concessão manual descontinuada. A gratuidade de lançamento é automática no cadastro elegível.")
 
 
 @app.post('/admin/empresas/<int:empresa_id>/gratuidade/remover')
 @login_admin_requerido
 def admin_remover_gratuidade(empresa_id):
-    _validar_csrf_admin()
-    if set(request.form.keys()) != {"csrf_token", "confirmar"} or request.form.get("confirmar") != "sim":
-        abort(400, "Confirme a remoção da gratuidade.")
-    empresa = Empresa.query.filter_by(id=empresa_id).with_for_update().first_or_404()
-    empresa.acesso_gratuito_ate = None
-    empresa.acesso_gratuito_concedido_em = None
-    empresa.acesso_gratuito_concedido_por = None
-    db.session.commit()
-    app.logger.info(
-        "[ACHEtece GRATUIDADE] removida empresa_id=%s admin=%s",
-        empresa.id, session.get("admin_email", ""),
-    )
-    flash("Gratuidade de lançamento removida. Os dados de pagamento não foram alterados.", "success")
-    return redirect(url_for("admin_empresa_ficha", empresa_id=empresa_id))
+    # Registros anteriores permanecem preservados; sua alteração manual foi descontinuada.
+    abort(410, "Gestão manual descontinuada. Consulte o histórico da gratuidade na ficha da malharia.")
 
 
 @app.post('/admin/empresas/<int:empresa_id>/arquivar')

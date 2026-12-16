@@ -124,55 +124,70 @@ class AdminUX2Tests(unittest.TestCase):
         self.assertIn('Fábrica Especial', lista)
         self.assertNotIn('Empresa 01', lista)
 
-    def test_gratuidade_manual_publica_teares_sem_alterar_pagamento_e_expira_sozinha(self):
+    def _concluir_cadastro_com_campanha(self, campanha=True):
         m = self.app_module
-        empresa_id = self.gratuidade_empresa_id
-        ficha = f'/admin/empresas/{empresa_id}'
-        rota = f'{ficha}/gratuidade'
-        self.autenticar()
-        self.assertEqual(self.client.get(ficha).status_code, 200)
-        with self.client.session_transaction() as sessao:
-            token = sessao['admin_csrf']
-
-        data_fim = (datetime.now(UTC).date() + timedelta(days=45)).isoformat()
-        response = self.client.post(
-            rota, data={'csrf_token': token, 'data_fim': data_fim},
-        )
+        query = '?campanha=LANCAMENTO90' if campanha else ''
+        self.assertEqual(self.client.get('/cadastro' + query).status_code, 200)
+        response = self.client.post('/cadastro', data={
+            'tipo_pessoa': 'pj', 'cpf_cnpj': '12345678000199',
+            'nome': 'Responsável Teste', 'apelido': 'Malharia Campanha Teste',
+            'email': 'campanha-teste@example.invalid', 'senha': 'senha-teste-123',
+            'telefone': '47999990000',
+        })
         self.assertEqual(response.status_code, 302)
+        with m.app.app_context():
+            empresa = m.Empresa.query.filter_by(email='campanha-teste@example.invalid').one()
+            empresa_id = empresa.id
+            self.assertIsNone(empresa.acesso_gratuito_ate)
+        self.assertEqual(self.client.get('/editar_empresa').status_code, 200)
+        with self.client.session_transaction() as sessao:
+            csrf = sessao['empresa_edicao_csrf']
+        resposta = self.client.post('/editar_empresa', data={
+            'csrf_token': csrf, 'nome': 'Malharia Campanha Teste',
+            'apelido': 'Malharia Campanha Teste',
+            'email': 'campanha-teste@example.invalid',
+            'cidade': 'Jaraguá do Sul', 'estado': 'SC',
+            'telefone': '47999990000', 'rua': 'Rua de Teste',
+            'numero': '100', 'complemento': '', 'bairro': 'Centro',
+            'linkedin': '', 'cnpj': '', 'cep': '89251000',
+        })
+        self.assertEqual(resposta.status_code, 302)
+        return empresa_id
 
+    def test_campanha_concede_90_dias_somente_apos_cadastro_completo(self):
+        m = self.app_module
+        empresa_id = self._concluir_cadastro_com_campanha(campanha=True)
         with m.app.app_context():
             empresa = m.db.session.get(m.Empresa, empresa_id)
+            inicio = empresa._utc_naive(empresa.acesso_gratuito_concedido_em)
+            fim = empresa._utc_naive(empresa.acesso_gratuito_ate)
+            self.assertIsNotNone(inicio)
+            self.assertEqual(fim - inicio, timedelta(days=90))
+            self.assertEqual(empresa.acesso_gratuito_origem, 'LANCAMENTO90')
+            self.assertEqual(empresa.acesso_gratuito_concedido_por, 'sistema:LANCAMENTO90')
             self.assertEqual(empresa.status_pagamento, 'pendente')
             self.assertIsNone(empresa.data_pagamento)
             self.assertTrue(empresa.gratuidade_lancamento_ativa)
             self.assertTrue(empresa.assinatura_ativa)
-            self.assertEqual(empresa.acesso_gratuito_concedido_por, m.ADMIN_EMAIL)
-            self.assertIsNotNone(empresa.acesso_gratuito_concedido_em)
+            self.assertEqual(m._situacao_assinatura(empresa)[0], 'gratuidade_ativa')
+            m.db.session.add(m.Tear(
+                marca='Mayer', modelo='Teste 90 dias', tipo='MONO', finura=28,
+                diametro=30, alimentadores=90, elastano='Não', empresa_id=empresa_id,
+            ))
+            m.db.session.commit()
             self.assertEqual(
                 m.Tear.query.join(m.Empresa).filter(
                     m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
                 ).count(),
                 1,
             )
-            self.assertEqual(m._situacao_assinatura(empresa)[0], 'gratuidade_ativa')
-
-        lista = self.client.get('/admin/empresas?status=gratuidade_ativa')
-        self.assertEqual(lista.status_code, 200)
-        self.assertIn('Z Malharia Remota', lista.get_data(as_text=True))
-        ficha_html = self.client.get(ficha).get_data(as_text=True)
-        self.assertIn('Gratuidade de lançamento', ficha_html)
-        self.assertIn('Atualizar gratuidade', ficha_html)
-
-        # A publicação expira pela própria consulta de vigência; não exige job ou cobrança.
-        with m.app.app_context():
-            empresa = m.db.session.get(m.Empresa, empresa_id)
-            empresa.acesso_gratuito_ate = datetime.now(UTC) - timedelta(days=1)
+            # O próprio vencimento retira a empresa das buscas sem scheduler ou cobrança.
+            empresa.acesso_gratuito_ate = datetime.now(UTC) - timedelta(seconds=1)
             m.db.session.commit()
             m.db.session.expire_all()
             empresa = m.db.session.get(m.Empresa, empresa_id)
             self.assertFalse(empresa.gratuidade_lancamento_ativa)
             self.assertFalse(empresa.assinatura_ativa)
-            self.assertEqual(m._situacao_assinatura(empresa)[0], 'gratuidade_encerrada')
             self.assertEqual(
                 m.Tear.query.join(m.Empresa).filter(
                     m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
@@ -181,89 +196,95 @@ class AdminUX2Tests(unittest.TestCase):
             )
             self.assertEqual(empresa.status_pagamento, 'pendente')
             self.assertIsNone(empresa.data_pagamento)
-
-    def test_gratuidade_manual_exige_csrf_e_remocao_nao_altera_pagamento(self):
-        m = self.app_module
-        empresa_id = self.gratuidade_empresa_id
-        ficha = f'/admin/empresas/{empresa_id}'
-        rota = f'{ficha}/gratuidade'
-        remover = f'{rota}/remover'
-        self.assertEqual(self.client.post(rota, data={'data_fim': '2027-06-16'}).status_code, 302)
-        self.autenticar()
-        self.client.get(ficha)
         with self.client.session_transaction() as sessao:
-            token = sessao['admin_csrf']
+            self.assertNotIn(m.SESSION_CAMPANHA_GRATUIDADE, sessao)
+            self.assertNotIn(m.SESSION_CAMPANHA_EMPRESA_PENDENTE, sessao)
 
-        self.assertEqual(
-            self.client.post(rota, data={'csrf_token': token, 'data_fim': '2000-01-01'}).status_code,
-            400,
-        )
-        data_fim = (datetime.now(UTC).date() + timedelta(days=60)).isoformat()
-        self.assertEqual(
-            self.client.post(rota, data={'csrf_token': token, 'data_fim': data_fim}).status_code,
-            302,
-        )
-        self.assertEqual(
-            self.client.post(remover, data={'csrf_token': token}).status_code,
-            400,
-        )
-        self.assertEqual(
-            self.client.post(remover, data={'csrf_token': token, 'confirmar': 'sim'}).status_code,
-            302,
-        )
+    def test_link_da_campanha_funciona_no_formulario_completo_de_cadastro(self):
+        m = self.app_module
+        self.assertEqual(self.client.get('/cadastro?campanha=LANCAMENTO90').status_code, 200)
+        response = self.client.post('/cadastrar_empresa', data={
+            'nome': 'Malharia Formulário Completo',
+            'apelido': 'Malharia Formulário Completo',
+            'email': 'formulario-completo@example.invalid',
+            'senha': 'senha-teste-123',
+            'cidade': 'Jaraguá do Sul',
+            'estado': 'SC',
+            'telefone': '47999990000',
+            'responsavel_nome': 'Responsável',
+            'responsavel_sobrenome': 'Teste',
+            'rua': 'Rua de Teste',
+            'numero': '100',
+            'complemento': '',
+            'bairro': 'Centro',
+            'cep': '89251000',
+        })
+        self.assertEqual(response.status_code, 302)
+        with m.app.app_context():
+            empresa = m.Empresa.query.filter_by(email='formulario-completo@example.invalid').one()
+            inicio = empresa._utc_naive(empresa.acesso_gratuito_concedido_em)
+            fim = empresa._utc_naive(empresa.acesso_gratuito_ate)
+            self.assertEqual(fim - inicio, timedelta(days=90))
+            self.assertEqual(empresa.acesso_gratuito_origem, 'LANCAMENTO90')
+            self.assertEqual(empresa.status_pagamento, 'pendente')
+            self.assertIsNone(empresa.data_pagamento)
+
+    def test_cadastro_sem_campanha_nao_concede_gratuidade(self):
+        m = self.app_module
+        empresa_id = self._concluir_cadastro_com_campanha(campanha=False)
         with m.app.app_context():
             empresa = m.db.session.get(m.Empresa, empresa_id)
             self.assertIsNone(empresa.acesso_gratuito_ate)
             self.assertIsNone(empresa.acesso_gratuito_concedido_em)
-            self.assertIsNone(empresa.acesso_gratuito_concedido_por)
-            self.assertEqual(empresa.status_pagamento, 'pendente')
-            self.assertIsNone(empresa.data_pagamento)
+            self.assertIsNone(empresa.acesso_gratuito_origem)
             self.assertFalse(empresa.assinatura_ativa)
 
-    def test_gratuidade_preserva_assinatura_paga_existente(self):
+    def test_formulario_incompleto_nao_inicia_gratuidade(self):
         m = self.app_module
-        empresa_id = self.empresa_id
-        ficha = f'/admin/empresas/{empresa_id}'
-        self.autenticar()
-        self.client.get(ficha)
+        self.client.get('/cadastro?campanha=LANCAMENTO90')
+        self.client.post('/cadastro', data={
+            'tipo_pessoa': 'pj', 'nome': 'Responsável Parcial',
+            'apelido': 'Malharia Parcial', 'email': 'parcial@example.invalid',
+            'senha': 'senha-teste-123', 'telefone': '47999990000',
+        })
+        self.client.get('/editar_empresa')
         with self.client.session_transaction() as sessao:
-            token = sessao['admin_csrf']
+            csrf = sessao['empresa_edicao_csrf']
+        response = self.client.post('/editar_empresa', data={
+            'csrf_token': csrf, 'nome': 'Malharia Parcial',
+            'apelido': 'Malharia Parcial', 'email': 'parcial@example.invalid',
+            'cidade': 'Jaraguá do Sul', 'estado': 'SC',
+            'telefone': '47999990000', 'rua': '', 'numero': '', 'cep': '',
+        })
+        self.assertEqual(response.status_code, 200)
         with m.app.app_context():
-            empresa = m.db.session.get(m.Empresa, empresa_id)
-            pagamento_original = empresa.data_pagamento
-            status_original = empresa.status_pagamento
-            self.assertTrue(empresa._vigencia_legada())
+            empresa = m.Empresa.query.filter_by(email='parcial@example.invalid').one()
+            self.assertIsNone(empresa.acesso_gratuito_ate)
+            self.assertIsNone(empresa.acesso_gratuito_origem)
 
-        data_fim = (datetime.now(UTC).date() + timedelta(days=90)).isoformat()
-        self.assertEqual(
-            self.client.post(
-                f'{ficha}/gratuidade',
-                data={'csrf_token': token, 'data_fim': data_fim},
-            ).status_code,
-            302,
-        )
+    def test_rotas_manuales_desativadas_e_historico_preservado(self):
+        m = self.app_module
+        empresa_id = self.gratuidade_empresa_id
         with m.app.app_context():
             empresa = m.db.session.get(m.Empresa, empresa_id)
-            self.assertEqual(empresa.status_pagamento, status_original)
-            self.assertEqual(empresa.data_pagamento, pagamento_original)
-            self.assertTrue(empresa._vigencia_legada())
-            self.assertTrue(empresa.gratuidade_lancamento_ativa)
-            self.assertTrue(empresa.assinatura_ativa)
-
-        self.assertEqual(
-            self.client.post(
-                f'{ficha}/gratuidade/remover',
-                data={'csrf_token': token, 'confirmar': 'sim'},
-            ).status_code,
-            302,
-        )
+            empresa.acesso_gratuito_ate = datetime.now(UTC) + timedelta(days=30)
+            empresa.acesso_gratuito_concedido_em = datetime.now(UTC)
+            empresa.acesso_gratuito_concedido_por = 'admin-legado@example.invalid'
+            m.db.session.commit()
+        self.autenticar()
+        ficha = f'/admin/empresas/{empresa_id}'
+        self.assertEqual(self.client.get(ficha).status_code, 200)
+        html = self.client.get(ficha).get_data(as_text=True)
+        self.assertIn('admin-legado@example.invalid', html)
+        self.assertNotIn('Atualizar gratuidade', html)
+        self.assertEqual(self.client.post(f'{ficha}/gratuidade', data={'data_fim': '2027-06-16'}).status_code, 410)
+        self.assertEqual(self.client.post(f'{ficha}/gratuidade/remover', data={'confirmar': 'sim'}).status_code, 410)
         with m.app.app_context():
             empresa = m.db.session.get(m.Empresa, empresa_id)
-            self.assertEqual(empresa.status_pagamento, status_original)
-            self.assertEqual(empresa.data_pagamento, pagamento_original)
-            self.assertTrue(empresa._vigencia_legada())
-            self.assertFalse(empresa.gratuidade_lancamento_ativa)
-            self.assertTrue(empresa.assinatura_ativa)
+            self.assertIsNotNone(empresa.acesso_gratuito_ate)
+            self.assertEqual(empresa.acesso_gratuito_concedido_por, 'admin-legado@example.invalid')
+            self.assertEqual(empresa.status_pagamento, 'pendente')
+            self.assertIsNone(empresa.data_pagamento)
 
     def test_desarquivamento_mantem_historico_e_rejeita_confirmacao_antiga(self):
         m = self.app_module
