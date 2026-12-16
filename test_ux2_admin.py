@@ -221,14 +221,15 @@ class AdminUX2Tests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], f"https://checkout.example.invalid/{plano}")
         payload = sdk.preference.return_value.create.call_args.args[0]
-        contrato = m.CheckoutContrato.query.filter_by(
-            empresa_id=self.gratuidade_empresa_id,
-            plano=plano,
-        ).order_by(m.CheckoutContrato.id.desc()).first()
-        self.assertIsNotNone(contrato)
-        self.assertEqual(payload["external_reference"], contrato.external_reference)
-        self.assertEqual(contrato.status, "aguardando_pagamento")
-        return contrato, payload
+        with m.app.app_context():
+            contrato = m.CheckoutContrato.query.filter_by(
+                empresa_id=self.gratuidade_empresa_id,
+                plano=plano,
+            ).order_by(m.CheckoutContrato.id.desc()).first()
+            self.assertIsNotNone(contrato)
+            self.assertEqual(payload["external_reference"], contrato.external_reference)
+            self.assertEqual(contrato.status, "aguardando_pagamento")
+            return contrato, payload
 
     def test_checkout_mensal_e_anual_criam_contrato_com_valor_e_plano_corretos(self):
         m = self.app_module
