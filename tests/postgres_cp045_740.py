@@ -225,9 +225,13 @@ class Individual740(unittest.TestCase):
             self.start, self.valid_until, False, 0, 0, 0, 0, "fixture-local",
         )
         policy = replace(self.policy, comprador=74023)
+        bad_environment = replace(
+            self.environment,
+            comprador={"id": 74023, "site_id": "MLB", "user_type": "test_user"},
+        )
         with self.assertRaises(Bloqueio):
             preparar_adesao_individual(
-                self.db, politica=policy, ambiente=self.environment,
+                self.db, politica=policy, ambiente=bad_environment,
                 campanha=campaign, empresa=74022, cnpj=cnpj,
                 referencia=ref, aceite="aceite-invalid", versao="hml-740-v1",
                 historico=bad,
