@@ -193,15 +193,26 @@ function Get-PreapprovalsByReference {
 }
 
 function Test-SourceTestPayment {
-    # Usa a mesma fonte de identidade configurada pelo fluxo HML V1.9:
-    # pagamento anual sandbox aprovado, indicado em Render por
-    # ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID.
-    # O GET individual evita depender de busca ampla ou filtros de live_mode.
+    # Usa a fonte de identidade configurada no HML V1.9 e consulta primeiro
+    # o pagamento por GET. Assim o diagnostico separa e-mail real do pagador
+    # de eventual valor divergente configurado no Render.
     $panelBuyerId = Read-Host "Confirme o User ID da conta Comprador exibido no painel Mercado Pago > Contas de teste"
     Assert-CP045 ($panelBuyerId -ceq $ExpectedBuyerId) "O User ID informado no painel nao corresponde ao comprador configurado. Nenhum POST sera executado."
 
     $sourcePaymentId = (Read-Host "ID de ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID no Render HML").Trim()
     Assert-CP045 ($sourcePaymentId -match '^[0-9]{6,32}$') "ID do pagamento de origem invalido."
+
+    # Somente GET; nenhum dado de pagamento e alterado.
+    $payment = Invoke-MP -Method GET -Path ("v1/payments/" + $sourcePaymentId)
+
+    Assert-CP045 ([string]$payment.id -eq $sourcePaymentId) "Pagamento de origem: ID divergente."
+    Assert-CP045 ([string]$payment.status -eq "approved") "Pagamento de origem nao esta aprovado."
+    Assert-CP045 ([string]$payment.collector_id -eq $ExpectedSellerId) "Pagamento de origem: vendedor divergente."
+    Assert-CP045 ([string]$payment.payer.id -eq $ExpectedBuyerId) "Pagamento de origem: comprador divergente."
+    Assert-CP045 ([string]$payment.currency_id -eq "BRL") "Pagamento de origem: moeda divergente."
+
+    $email = ([string]$payment.payer.email).Trim().ToLowerInvariant()
+    Assert-CP045 ($email -match $TestPayerPattern) "O e-mail retornado pelo Mercado Pago nao corresponde aos formatos TESTUSER previstos no projeto. Nenhum POST sera executado."
 
     $configuredEmailSecure = Read-Host "Valor de ACHETECE_HML_MP_TEST_PAYER_EMAIL no Render HML (entrada oculta)" -AsSecureString
     $emailBstr = [IntPtr]::Zero
@@ -218,19 +229,7 @@ function Test-SourceTestPayment {
     }
 
     $configuredEmail = ([string]$configuredEmail).Trim().ToLowerInvariant()
-    Assert-CP045 ($configuredEmail -match $TestPayerPattern) "O e-mail configurado nao corresponde ao padrao de comprador TESTUSER aceito pelo projeto."
-
-    $payment = Invoke-MP -Method GET -Path ("v1/payments/" + $sourcePaymentId)
-
-    Assert-CP045 ([string]$payment.id -eq $sourcePaymentId) "Pagamento de origem: ID divergente."
-    Assert-CP045 ([string]$payment.status -eq "approved") "Pagamento de origem nao esta aprovado."
-    Assert-CP045 ([string]$payment.collector_id -eq $ExpectedSellerId) "Pagamento de origem: vendedor divergente."
-    Assert-CP045 ([string]$payment.payer.id -eq $ExpectedBuyerId) "Pagamento de origem: comprador divergente."
-    Assert-CP045 ([string]$payment.currency_id -eq "BRL") "Pagamento de origem: moeda divergente."
-
-    $email = ([string]$payment.payer.email).Trim().ToLowerInvariant()
-    Assert-CP045 ($email -match $TestPayerPattern) "Pagamento de origem nao retornou um e-mail TESTUSER reconhecido."
-    Assert-CP045 ($email -ceq $configuredEmail) "E-mail do pagamento de origem diverge de ACHETECE_HML_MP_TEST_PAYER_EMAIL."
+    Assert-CP045 ($email -ceq $configuredEmail) "O valor de ACHETECE_HML_MP_TEST_PAYER_EMAIL no Render diverge do e-mail retornado pelo pagamento de origem."
 
     $reference = [string]$payment.external_reference
     Assert-CP045 ($reference -match '^achetece-v1-[0-9a-f]{32}$') "Referencia do pagamento nao corresponde ao formato de contratacao anual AcheTece."
@@ -252,7 +251,7 @@ function Test-SourceTestPayment {
     Write-Host ("Comprador: " + [string]$payment.payer.id)
     Write-Host ("Moeda: " + [string]$payment.currency_id)
     Write-Host ("live_mode retornado: " + $liveMode)
-    Write-Host "E-mail: corresponde ao Render HML e ao padrao TESTUSER; valor oculto"
+    Write-Host "E-mail: pagamento e Render conferem; valor oculto"
     Write-Host "Referencia: formato AcheTece validado; valor nao exibido"
     Write-Host ""
 
