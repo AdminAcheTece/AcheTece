@@ -1266,6 +1266,21 @@ class BillingPayment(db.Model):
     processed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class GratuidadeLembrete(db.Model):
+    __tablename__ = 'cp_gratuidade_lembrete'
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_id = db.Column(db.Integer, db.ForeignKey('empresa.id'), nullable=False, index=True)
+    chave = db.Column(db.String(20), nullable=False)
+    titulo = db.Column(db.String(160), nullable=False)
+    mensagem = db.Column(db.String(500), nullable=False)
+    email_status = db.Column(db.String(20), nullable=False, default='pendente')
+    email_enviado_em = db.Column(db.DateTime, nullable=True)
+    criado_em = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (
+        UniqueConstraint('empresa_id', 'chave', name='uq_cp_gratuidade_lembrete_empresa_chave'),
+    )
+
+
 class Tear(db.Model):
     # __tablename__ = 'tear'  # opcional (SQLAlchemy infere 'tear')
     id = db.Column(db.Integer, primary_key=True)
@@ -1633,6 +1648,8 @@ def _ensure_cp_gratuidade_schema():
         raise RuntimeError(
             'Migração CP-GRAT.01 não aplicada: ' + ','.join(sorted(missing))
         )
+    if not inspect(db.engine).has_table('cp_gratuidade_lembrete'):
+        raise RuntimeError('Migração CP-GRAT.03 não aplicada: cp_gratuidade_lembrete')
     _CP_GRAT_SCHEMA_READY = True
 
 
@@ -1903,9 +1920,100 @@ def _render_try(candidatos: list[str], **ctx):
     return render_template_string("<h2>Página temporária</h2><p>Conteúdo indisponível.</p>")
 
 def _get_notificacoes(empresa_id):
-    # Troque por consulta real quando tiver o banco
-    items = []  # ex.: [{"titulo":"Novo contato","mensagem":"João enviou msg"}]
-    return len(items), items
+    """Notificações persistidas do portal, em ordem cronológica inversa."""
+    if not _cp_gratuidade_habilitada():
+        return 0, []
+    try:
+        registros = (GratuidadeLembrete.query
+                     .filter_by(empresa_id=empresa_id)
+                     .order_by(GratuidadeLembrete.criado_em.desc(),
+                               GratuidadeLembrete.id.desc())
+                     .limit(10).all())
+        items = [{'titulo': item.titulo, 'mensagem': item.mensagem}
+                 for item in registros]
+        return len(items), items
+    except Exception:
+        db.session.rollback()
+        app.logger.warning('[CP-GRAT.03] notificações do portal indisponíveis')
+        return 0, []
+
+
+@app.cli.command('enviar-lembretes-gratuidade')
+def enviar_lembretes_gratuidade():
+    """Gera avisos de 7 dias, 1 dia e vencimento; portal e e-mail são idempotentes."""
+    if not _cp_gratuidade_habilitada():
+        raise RuntimeError('CP-GRAT.03 indisponível: migrações e flag de gratuidade não confirmadas.')
+
+    agora = datetime.utcnow()
+    empresas = (Empresa.query
+                .filter(Empresa.acesso_gratuito_inicio_em.isnot(None),
+                        Empresa.acesso_gratuito_ate.isnot(None)).all())
+    criadas = 0
+    emails = 0
+
+    for empresa in empresas:
+        fim = empresa.acesso_gratuito_ate
+        dias = (fim.date() - agora.date()).days
+        if dias == 7:
+            chave, titulo = '7d', 'Sua gratuidade termina em 7 dias'
+            mensagem = 'Seu período gratuito do AcheTece termina em 7 dias. Consulte os planos mensal e anual no seu painel.'
+        elif dias == 1:
+            chave, titulo = '1d', 'Sua gratuidade termina amanhã'
+            mensagem = 'Seu período gratuito do AcheTece termina amanhã. Escolha seu plano mensal ou anual para manter seus teares publicados.'
+        elif dias <= 0:
+            chave, titulo = 'expirada', 'Seu período gratuito foi encerrado'
+            mensagem = 'Seu período gratuito terminou. A publicação dos teares está suspensa até a contratação de um plano mensal ou anual.'
+        else:
+            continue
+
+        item = GratuidadeLembrete.query.filter_by(
+            empresa_id=empresa.id, chave=chave
+        ).first()
+        if item is None:
+            item = GratuidadeLembrete(
+                empresa_id=empresa.id, chave=chave,
+                titulo=titulo, mensagem=mensagem,
+                email_status='pendente',
+            )
+            db.session.add(item)
+            db.session.flush()
+            criadas += 1
+
+        # A notificação no portal fica persistida mesmo se o e-mail falhar.
+        if item.email_status in ('enviado', 'suprimido'):
+            continue
+        texto = (
+            f"Olá, {empresa.apelido or empresa.nome}.\\n\\n"
+            f"{mensagem}\\n\\n"
+            "Acesse o AcheTece para consultar as opções de assinatura."
+        )
+        html = render_template_string(
+            "<p>Olá, <strong>{{ nome }}</strong>.</p><p>{{ mensagem }}</p>"
+            "<p>Acesse o AcheTece para consultar os planos disponíveis.</p>",
+            nome=(empresa.apelido or empresa.nome), mensagem=mensagem,
+        )
+        try:
+            ok = send_email(
+                to=empresa.email,
+                subject=f'AcheTece: {titulo}',
+                html=html,
+                text=texto,
+            )
+            if _env_bool('MAIL_SUPPRESS_SEND', False):
+                item.email_status = 'suprimido'
+            elif ok:
+                item.email_status = 'enviado'
+                item.email_enviado_em = agora
+                emails += 1
+            else:
+                item.email_status = 'pendente'
+        except Exception:
+            item.email_status = 'pendente'
+            app.logger.warning('[CP-GRAT.03] falha no envio de notificação empresa_id=%s', empresa.id)
+        db.session.commit()
+
+    print(f'CP-GRAT.03: {criadas} notificações criadas; {emails} e-mails enviados.')
+
 
 # --------------------------------------------------------------------
 # INDEX
