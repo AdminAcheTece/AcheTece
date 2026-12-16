@@ -19,9 +19,6 @@ $ExpectedApplicationId = "3925551359470237"
 
 # Pagamento de teste ja existente, usado SOMENTE para comprovar o e-mail
 # do comprador teste. Nenhuma nova cobranca sera criada por esta consulta.
-$SourcePaymentId = "188079970805"
-$SourcePaymentReference = "achetece-v1-fd0f21b7bf304a7c9e17800886b3ca91"
-$SourcePaymentAmount = [decimal]47.00
 
 $MonthlyAmount = [decimal]37.00
 $ExternalReference = "CP045-HML-7.39C-CALENDARIO-20261216-01"
@@ -196,23 +193,78 @@ function Get-PreapprovalsByReference {
 }
 
 function Test-SourceTestPayment {
-    $payment = Invoke-MP -Method GET -Path ("v1/payments/" + $SourcePaymentId)
+    # Busca pagamentos aprovados do comprador TESTUSER previamente comprovado
+    # pela assinatura individual 7.39A.1, sem assumir um pagamento fixo.
+    # Endpoint GET documentado: filtros collector.id e payer.id.
+    $all = @()
+    $offset = 0
+    $limit = 50
+    $total = $null
 
-    Assert-CP045 ([string]$payment.id -eq $SourcePaymentId) "Pagamento de origem: ID divergente."
-    Assert-CP045 ([string]$payment.status -eq "approved") "Pagamento de origem nao esta aprovado."
-    Assert-CP045 ([string]$payment.collector_id -eq $ExpectedSellerId) "Pagamento de origem: vendedor divergente."
-    Assert-CP045 ([string]$payment.payer.id -eq $ExpectedBuyerId) "Pagamento de origem: comprador divergente."
-    Assert-CP045 ([string]$payment.currency_id -eq "BRL") "Pagamento de origem: moeda divergente."
-    Assert-CP045 ([decimal]$payment.transaction_amount -eq $SourcePaymentAmount) "Pagamento de origem: valor divergente."
-    Assert-CP045 ([string]$payment.external_reference -ceq $SourcePaymentReference) "Pagamento de origem: referencia divergente."
+    do {
+        $page = Invoke-MP -Method GET -Path "v1/payments/search" -Query @{
+            sort = "date_created"
+            criteria = "desc"
+            range = "date_created"
+            begin_date = "NOW-364DAYS"
+            end_date = "NOW"
+            "collector.id" = $ExpectedSellerId
+            "payer.id" = $ExpectedBuyerId
+            limit = $limit
+            offset = $offset
+        }
 
-    $email = ([string]$payment.payer.email).Trim().ToLowerInvariant()
-    Assert-CP045 ($email -match $TestPayerPattern) "Pagamento de origem nao contem e-mail reconhecido de comprador TESTUSER."
+        if (($null -eq $page.paging) -or ($null -eq $page.paging.total)) {
+            throw "Pesquisa de pagamentos do comprador sem paginacao verificavel."
+        }
 
-    # O e-mail e devolvido apenas em memoria para a criacao; nunca e impresso.
+        $total = [int]$page.paging.total
+        $pageResults = @($page.results)
+        $all += $pageResults
+        $offset += $limit
+
+        if ($offset -ge $total) { break }
+        if ($offset -ge 10000) {
+            throw "Pesquisa de pagamentos excedeu 10000 registros; resultado incompleto."
+        }
+        if ($pageResults.Count -eq 0) {
+            throw "Pesquisa de pagamentos nao avancou apesar de haver registros pendentes."
+        }
+    } while ($true)
+
+    $approved = @($all | Where-Object {
+        ([string]$_.status -eq "approved") -and
+        ([string]$_.collector_id -eq $ExpectedSellerId) -and
+        ([string]$_.payer.id -eq $ExpectedBuyerId) -and
+        ([string]$_.currency_id -eq "BRL") -and
+        ($_.live_mode -eq $false) -and
+        ([string]$_.payer.email -match $TestPayerPattern)
+    })
+
+    if ($approved.Count -eq 0) {
+        throw "Nenhum pagamento aprovado em TESTE foi localizado para o comprador e vendedor comprovados."
+    }
+
+    $emails = @($approved | ForEach-Object {
+        ([string]$_.payer.email).Trim().ToLowerInvariant()
+    } | Sort-Object -Unique)
+
+    if ($emails.Count -ne 1) {
+        throw "Os pagamentos aprovados retornaram mais de um e-mail de comprador; identidade ambigua."
+    }
+
+    $selected = $approved | Sort-Object date_created -Descending | Select-Object -First 1
+    $email = $emails[0]
+
+    # Evidencia nao sensivel; o e-mail permanece apenas em memoria.
+    Write-Host ("Pagamentos pesquisados: " + $all.Count)
+    Write-Host ("Pagamentos aprovados correspondentes: " + $approved.Count)
+    Write-Host ("Pagamento de referencia validado: " + [string]$selected.id)
+    Write-Host ("Comprador confirmado: " + $ExpectedBuyerId)
+    Write-Host "E-mail TESTUSER: formato validado; valor oculto"
+
     return $email
 }
-
 function Test-CreatedPreapproval {
     param(
         [object]$Subscription,
