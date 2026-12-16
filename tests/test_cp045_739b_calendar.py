@@ -150,6 +150,14 @@ class Calendar739B(unittest.TestCase):
             validar_preflight_simulado(p, response, invoices, vendedor=SELLER,
                 aplicativo=APP, comprador=BUYER, conta_teste_comprovada=True)
 
+    def test_preflight_rejects_offset_and_next_payment_mismatch(self):
+        start = dt(2026, 12, 15, 17, 2, 51)
+        p = planejar(start, start + timedelta(minutes=30))
+        response, invoices = fixture(p, next_payment=start + timedelta(days=p.dias_trial))
+        with self.assertRaises(Bloqueio):
+            validar_preflight_simulado(p, response, invoices, vendedor=SELLER,
+                aplicativo=APP, comprador=BUYER, conta_teste_comprovada=True)
+
     def test_preflight_rejects_start_date_after_next_payment(self):
         start = dt(2026, 12, 15, 17, 2, 51)
         p = planejar(start, start + timedelta(minutes=30))
