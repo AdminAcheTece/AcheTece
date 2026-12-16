@@ -179,6 +179,43 @@ class TestCPGratRelease01(unittest.TestCase):
         self.assertLess(bundle.index("010_cp_gratuidade_notificacoes"), bundle.index("011_cp_gratuidade_inicio_pago"))
         self.assertIn("achetece_release_v1_test", bundle)
 
+    def test_hml_release_uses_existing_billing_contract_and_sandbox_identity_gates(self):
+        # A release V1 has a different billing contract from the main-branch prototype.
+        # Keep CP-GRAT attached to BillingIntent/MercadoPagoClient and fail closed.
+        self.assertIn("def _release_mp_client", SOURCE)
+        self.assertIn("return MercadoPagoClient", SOURCE)
+        self.assertIn("def check_verified_payment", (ROOT / "billing_release.py").read_text(encoding="utf-8"))
+        payment = ast.get_source_segment(SOURCE, function("_processar_pagamento"))
+        for guard in (
+            "check_verified_payment(",
+            "expected_collector=os.environ['MP_COLLECTOR_ID']",
+            "expected_live_mode=(os.getenv('ACHETECE_BILLING_ENV') == 'production')",
+            "expected_hml_test_buyer_id=hml_test_buyer",
+            "ACHETECE_HML_EXPECTED_DB_NAME",
+            "ACHETECE_MP_TEST_TOKEN_CONFIRMED",
+        ):
+            self.assertIn(guard, payment)
+        checkout = ast.get_source_segment(SOURCE, function("checkout"))
+        self.assertIn("_release_paid_start(empresa)", checkout)
+        self.assertIn("scheduled_start_at", checkout)
+        self.assertIn("client.create_monthly_subscription(", checkout)
+        self.assertIn("sdk_local.preference().create(", checkout)
+
+    def test_gratuity_feature_remains_fail_closed_until_schema_and_flag_are_ready(self):
+        self.assertIn('ENV_GRATUIDADE_90D = "ACHETECE_GRATUIDADE_90D_ENABLED"', SOURCE)
+        gate = ast.get_source_segment(SOURCE, function("_cp_gratuidade_habilitada"))
+        self.assertIn("_env_bool(ENV_GRATUIDADE_90D, False)", gate)
+        self.assertIn("_CP_GRAT_SCHEMA_READY", gate)
+        schema = ast.get_source_segment(SOURCE, function("_ensure_cp_gratuidade_schema"))
+        for requirement in (
+            "acesso_gratuito_inicio_em",
+            "acesso_gratuito_ate",
+            "assinatura_inicio_em",
+            "scheduled_start_at",
+            "cp_gratuidade_lembrete",
+        ):
+            self.assertIn(requirement, schema)
+
     def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
         code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
         self.assertNotIn("MercadoPago", code)
