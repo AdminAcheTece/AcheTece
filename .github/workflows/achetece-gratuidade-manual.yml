@@ -8,6 +8,7 @@ on:
       - 'templates/admin_empresa_ficha.html'
       - 'templates/admin_empresas.html'
       - 'templates/painel_malharia.html'
+      - 'static/achetece_admin.css'
       - 'test_ux2_admin.py'
       - '.github/workflows/achetece-gratuidade-manual.yml'
   workflow_dispatch:
