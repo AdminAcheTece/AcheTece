@@ -70,8 +70,13 @@
         <span class="painel-status {{ assinatura_tom.get(situacao_assinatura, '') }}">{{ rotulo_assinatura }}</span>
       </div>
       {% if fim_vigencia %}
-        <p>Plano {{ 'anual' if plano == 'anual' else 'mensal' }} ·
-          {{ 'Vigente até' if situacao_assinatura in ('ativa', 'gratuidade_ativa') else 'Vigência encerrada em' }}
+        <p>
+          {% if situacao_assinatura in ('gratuidade_ativa', 'gratuidade_encerrada') %}
+            Gratuidade de lançamento · {{ 'Vigente até' if situacao_assinatura == 'gratuidade_ativa' else 'Encerrada em' }}
+          {% else %}
+            Plano {{ 'anual' if plano == 'anual' else 'mensal' }} ·
+            {{ 'Vigente até' if situacao_assinatura == 'ativa' else 'Vigência encerrada em' }}
+          {% endif %}
           <time datetime="{{ fim_vigencia_iso }}">{{ fim_vigencia_texto }}</time>
         </p>
       {% endif %}
