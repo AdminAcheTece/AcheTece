@@ -6,7 +6,7 @@ from cp045_adapter_737b import preparar, avaliar, fim_civil, Oferta, Reserva
 
 def _guard(db):
     exigir(os.environ.get('GITHUB_ACTIONS')=='true'
-           and os.environ.get('CP045_DISPOSABLE')=='737e'
+           and os.environ.get('CP045_DISPOSABLE') in ('737e','740')
            and not os.environ.get('RENDER_SERVICE_ID')
            and db.info.dbname=='achetece_cp045_737c'
            and db.info.host=='127.0.0.1'
