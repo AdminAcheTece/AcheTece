@@ -30,7 +30,7 @@ import json
 import requests
 from datetime import timezone
 from unicodedata import normalize
-from sqlalchemy import inspect, text, or_, func, create_engine
+from sqlalchemy import inspect, text, or_, func, false, create_engine
 from sqlalchemy.exc import OperationalError
 from pathlib import Path
 import random
@@ -1219,7 +1219,7 @@ class Empresa(db.Model):
     @gratuidade_ativa.expression
     def gratuidade_ativa(cls):
         if not _cp_gratuidade_habilitada():
-            return db.false()
+            return false()
         return and_(
             cls.acesso_gratuito_inicio_em.isnot(None),
             cls.acesso_gratuito_inicio_em <= func.now(),

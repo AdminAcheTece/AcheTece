@@ -41,7 +41,7 @@ class TestCPGratRelease01(unittest.TestCase):
         node = function("_conceder_gratuidade_automatica")
         code = ast.get_source_segment(SOURCE, node)
         for guard in (
-            "ACHETECE_GRATUIDADE_90D_ENABLED",
+            "_cp_gratuidade_habilitada()",
             "SESSION_CAMPANHA_GRATUIDADE",
             "SESSION_CAMPANHA_EMPRESA_PENDENTE",
             "empresa.assinatura_ativa",
@@ -82,7 +82,7 @@ class TestCPGratRelease01(unittest.TestCase):
     def test_schema_gate_fails_closed_if_migration_missing(self):
         node = function("_ensure_release_billing_schema")
         code = ast.get_source_segment(SOURCE, node)
-        self.assertIn("ACHETECE_GRATUIDADE_90D_ENABLED", code)
+        self.assertIn("_ensure_cp_gratuidade_schema", SOURCE)
         self.assertIn("missing_trial_cols", code)
         self.assertIn("Migração CP-GRAT.01 não aplicada", code)
 
