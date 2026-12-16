@@ -1064,7 +1064,7 @@ class Empresa(db.Model):
 
     status_pagamento = db.Column(db.String(20), default='pendente', index=True)
     data_pagamento = db.Column(db.DateTime)  # instante real do último pagamento aprovado (UTC)
-    assinatura_inicio_em = db.Column(db.DateTime(timezone=True), nullable=True)
+    assinatura_inicio_em = db.Column(db.DateTime, nullable=True)
 
     # Gratuidade de lançamento concedida manualmente pelo administrador do AcheTece.
     # Não representa pagamento, assinatura recorrente ou autorização no Mercado Pago.
@@ -1504,8 +1504,9 @@ def _ensure_acesso_gratuito_cols():
     insp = inspect(db.engine)
     existentes = {c["name"] for c in insp.get_columns("empresa")}
     tipo_data = "TIMESTAMPTZ" if db.engine.dialect.name == "postgresql" else "DATETIME"
+    tipo_data_sem_fuso = "TIMESTAMP" if db.engine.dialect.name == "postgresql" else "DATETIME"
     definicoes = {
-        "assinatura_inicio_em": f"{tipo_data} NULL",
+        "assinatura_inicio_em": f"{tipo_data_sem_fuso} NULL",
         "acesso_gratuito_ate": f"{tipo_data} NULL",
         "acesso_gratuito_concedido_em": f"{tipo_data} NULL",
         "acesso_gratuito_concedido_por": "VARCHAR(254) NULL",

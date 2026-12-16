@@ -270,7 +270,7 @@ class AdminUX2Tests(unittest.TestCase):
         self.assertEqual(resultado["plano"], "mensal")
         with m.app.app_context():
             empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
-            inicio_gravado = EmpresaInicio = m.Empresa._utc_naive(empresa.assinatura_inicio_em)
+            inicio_gravado = m.Empresa._utc_naive(empresa.assinatura_inicio_em)
             fim_gratuidade_naive = m.Empresa._utc_naive(empresa.acesso_gratuito_ate)
             self.assertEqual(empresa.plano, "mensal")
             self.assertEqual(empresa.status_pagamento, "ativo")
