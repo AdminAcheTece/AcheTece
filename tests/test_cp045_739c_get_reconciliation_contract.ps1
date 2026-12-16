@@ -1,6 +1,10 @@
 $ErrorActionPreference = "Stop"
 $path = Join-Path $PSScriptRoot "..\scripts\CP045_HML_739C_reconciliar_preapproval_somente_GET.ps1"
 $content = Get-Content -LiteralPath $path -Raw
+$tokens = $null
+$parseErrors = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path).Path, [ref]$tokens, [ref]$parseErrors)
+if ($parseErrors.Count -gt 0) { throw ("Erro de sintaxe no reconciliador GET: " + ($parseErrors[0].Message)) }
 
 if ($content -notmatch '\[System\.Net\.Http\.HttpMethod\]::Get') { throw "A rotina deve usar HttpMethod GET." }
 if ($content -match '\[System\.Net\.Http\.HttpMethod\]::(Post|Put|Delete|Patch)') { throw "Metodo de escrita encontrado." }
