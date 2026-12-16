@@ -4259,6 +4259,7 @@ def admin_gratuidades():
         pagina=pagina,
         total_paginas=total_paginas,
         agora=agora,
+        limite_vencimento=agora + timedelta(days=7),
     )
 
 

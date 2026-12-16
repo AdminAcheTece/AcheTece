@@ -45,7 +45,7 @@
       </div>
       <div class="actions">
         <a class="btn light" href="{{ url_for('admin_empresas') }}">Empresas</a>
-        <a class="btn" href="{{ url_for('admin_logout') }}">Sair</a>
+        <a class="btn" href="{{ url_for('logout') + '?next=' + url_for('admin_login') }}">Sair</a>
       </div>
     </div>
 
@@ -82,7 +82,7 @@
             <td>{{ empresa.acesso_gratuito_origem or '—' }}</td>
             <td>
               {% if empresa.acesso_gratuito_inicio_em and empresa.acesso_gratuito_inicio_em <= agora and empresa.acesso_gratuito_ate and empresa.acesso_gratuito_ate > agora %}
-                {% if empresa.acesso_gratuito_ate <= agora + timedelta(days=7) %}
+                {% if empresa.acesso_gratuito_ate <= limite_vencimento %}
                   <span class="status soon">Vencendo</span>
                 {% else %}
                   <span class="status active">Vigente</span>
