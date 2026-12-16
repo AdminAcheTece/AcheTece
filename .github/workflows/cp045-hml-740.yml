@@ -1,0 +1,101 @@
+name: CP045 HML 7.40 integrated motor regression (disposable PostgreSQL)
+on:
+  push:
+    branches:
+      - feature/cp045-hml-740-integracao-motor-gratuidade
+    paths:
+      - '.github/workflows/cp045-hml-740.yml'
+      - 'tests/test_cp045_740_integration_boundary.py'
+      - 'tests/test_cp045_*.py'
+      - 'tests/postgres_cp045_*.py'
+      - 'migrations/00*.sql'
+      - 'cp045_*.py'
+      - 'cp043_campaign_repository.py'
+      - 'main.py'
+permissions:
+  contents: read
+jobs:
+  regression-and-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: achetece_cp045_737c
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d achetece_cp045_737c"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CP045_DISPOSABLE: '737d'
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: achetece_cp045_737c
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install disposable PostgreSQL test driver
+        run: python -m pip install 'psycopg[binary]>=3.1,<4'
+      - name: Compile CP045 modules
+        run: python -m compileall -q cp045_*.py cp043_campaign_repository.py
+      - name: Offline CP045 regression suite
+        run: python -m unittest discover -s tests -p 'test_cp045_*.py' -v
+      - name: CP045 7.40 integration boundary
+        run: python -m unittest discover -s tests -p 'test_cp045_740_integration_boundary.py' -v
+      - name: Existing application integration contract
+        run: python -m unittest discover -s tests -p 'test_cp045_app_integration_contract.py' -v
+      - name: Install unchanged migrations 001-008 into disposable PostgreSQL
+        run: |
+          python - <<'PY'
+          import os, pathlib, psycopg
+          assert os.environ['GITHUB_ACTIONS']=='true'
+          assert os.environ['PGHOST']=='127.0.0.1' and os.environ['PGDATABASE']=='achetece_cp045_737c'
+          assert not os.environ.get('RENDER_SERVICE_ID')
+          with psycopg.connect(host='127.0.0.1',port=5432,dbname='achetece_cp045_737c',user='postgres',password='postgres',autocommit=True) as db:
+              assert db.execute("SELECT to_regclass('public.empresa'),to_regclass('public.cp045_schema_migrations')").fetchone()==(None,None)
+              db.execute('CREATE TABLE public.empresa(id integer PRIMARY KEY,nome text,apelido text,senha text,email text)')
+              paths=sorted(p for p in pathlib.Path('migrations').glob('*.sql') if p.name[:3] in {f'{i:03}' for i in range(1,9)})
+              assert len(paths)==8
+              for p in paths:
+                  db.execute(p.read_text(encoding='utf-8'),prepare=False)
+                  print('APPLIED',p.name,flush=True)
+          PY
+      - name: PostgreSQL legacy integration (737D)
+        run: PYTHONPATH=. python tests/postgres_cp045_737d.py
+      - name: Apply experimental migration 009 in disposable database
+        run: |
+          python - <<'PY'
+          import os, pathlib, psycopg
+          assert os.environ['GITHUB_ACTIONS']=='true' and os.environ['PGDATABASE']=='achetece_cp045_737c'
+          with psycopg.connect(host='127.0.0.1',port=5432,dbname='achetece_cp045_737c',user='postgres',password='postgres',autocommit=True) as db:
+              db.execute(pathlib.Path('migrations/009_cp045_individual_hml.sql').read_text(encoding='utf-8'),prepare=False)
+              print('APPLIED 009_cp045_individual_hml.sql',flush=True)
+          PY
+      - name: PostgreSQL individual terms and projection (737E)
+        env:
+          CP045_DISPOSABLE: '737e'
+        run: PYTHONPATH=. python tests/postgres_cp045_737e.py
+      - name: Apply experimental migration 010 in disposable database
+        run: |
+          python - <<'PY'
+          import os, pathlib, psycopg
+          assert os.environ['GITHUB_ACTIONS']=='true' and os.environ['PGDATABASE']=='achetece_cp045_737c'
+          with psycopg.connect(host='127.0.0.1',port=5432,dbname='achetece_cp045_737c',user='postgres',password='postgres',autocommit=True) as db:
+              db.execute(pathlib.Path('migrations/010_cp045_eligibilidade_hml.sql').read_text(encoding='utf-8'),prepare=False)
+              print('APPLIED 010_cp045_eligibilidade_hml.sql',flush=True)
+          PY
+      - name: PostgreSQL concurrency, cross-mode identity and expiry (738)
+        env:
+          CP045_DISPOSABLE: '738'
+        run: PYTHONPATH=. python tests/postgres_cp045_738.py
