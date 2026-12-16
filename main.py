@@ -1097,6 +1097,13 @@ class Empresa(db.Model):
             return valor.astimezone(timezone.utc).replace(tzinfo=None)
         return valor
 
+    def _vigencia_legada(self):
+        if (self.status_pagamento or "").strip().lower() != "ativo" or self.data_pagamento is None:
+            return False
+        return self.data_pagamento + timedelta(
+            days=self._dias_por_plano(self.plano)
+        ) > datetime.utcnow()
+
     @property
     def gratuidade_lancamento_ativa(self) -> bool:
         fim = self._utc_naive(self.acesso_gratuito_ate)
