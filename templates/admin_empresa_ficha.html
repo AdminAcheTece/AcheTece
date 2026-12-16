@@ -30,6 +30,46 @@
   </section>
 </div>
 
+<section class="admin-card admin-section" aria-labelledby="gratuidade">
+  <h2 id="gratuidade">Gratuidade de lançamento</h2>
+  <p>Conceda à malharia um período gratuito de publicação no AcheTece. O benefício não gera pagamento, assinatura recorrente ou cobrança automática. A data final é inclusiva no horário de Brasília.</p>
+  {% if empresa.acesso_gratuito_ate %}
+  <dl class="admin-fields">
+    <div><dt>Situação</dt><dd>{{ 'Gratuidade vigente' if gratuidade_ativa else 'Gratuidade encerrada' }}</dd></div>
+    <div><dt>Válida até</dt><dd>{{ gratuidade_fim_label }}</dd></div>
+    <div><dt>Concedida em (UTC)</dt><dd>{{ empresa.acesso_gratuito_concedido_em.strftime('%d/%m/%Y às %H:%M') if empresa.acesso_gratuito_concedido_em else '—' }}</dd></div>
+    <div><dt>Concedida por</dt><dd>{{ empresa.acesso_gratuito_concedido_por or '—' }}</dd></div>
+  </dl>
+  {% else %}
+  <p>Nenhuma gratuidade de lançamento foi concedida para esta malharia.</p>
+  {% endif %}
+  {% if not registro %}
+  <form action="{{ url_for('admin_conceder_gratuidade', empresa_id=empresa.id) }}" method="post" class="admin-archive">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Conceder ou prorrogar até (inclusive)
+      <input type="date" name="data_fim" value="{{ gratuidade_data_input }}" min="{{ gratuidade_data_minima }}" required>
+    </label>
+    <p class="admin-muted">A sugestão inicial é de seis meses a partir de hoje. Você pode alterar a data antes de salvar.</p>
+    <button class="admin-button admin-primary" type="submit">{{ 'Atualizar gratuidade' if empresa.acesso_gratuito_ate else 'Conceder gratuidade' }}</button>
+  </form>
+  {% if empresa.acesso_gratuito_ate %}
+  <details class="admin-archive">
+    <summary>Remover gratuidade</summary>
+    <form action="{{ url_for('admin_remover_gratuidade', empresa_id=empresa.id) }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="admin-confirm">
+        <input type="checkbox" name="confirmar" value="sim" required>
+        Confirmo a remoção da gratuidade de {{ empresa.apelido or empresa.nome }}
+      </label>
+      <button class="admin-button admin-danger" type="submit">Remover gratuidade</button>
+    </form>
+  </details>
+  {% endif %}
+  {% else %}
+  <p class="admin-muted">A empresa está arquivada. Desarquive-a antes de conceder uma nova gratuidade.</p>
+  {% endif %}
+</section>
+
 <section class="admin-card admin-section" aria-labelledby="teares">
   <h2 id="teares">Teares cadastrados ({{ teares|length }})</h2>
   {% if teares %}
