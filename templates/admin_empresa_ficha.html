@@ -24,7 +24,7 @@
       <div><dt>Plano</dt><dd>{{ empresa.plano|plano_label }}</dd></div>
       <div><dt>Situação da assinatura</dt><dd>{{ situacao_assinatura }}</dd></div>
       <div><dt>Último pagamento (UTC)</dt><dd>{{ empresa.data_pagamento.strftime('%d/%m/%Y') if empresa.data_pagamento else '—' }}</dd></div>
-      <div><dt>Vigência até (UTC)</dt><dd>{{ empresa.assinatura_expira_em.strftime('%d/%m/%Y') if empresa.assinatura_expira_em else '—' }}</dd></div>
+      <div><dt>Vigência até</dt><dd>{{ vigencia_data_label(empresa) or '—' }}</dd></div>
       <div><dt>Visibilidade pública</dt><dd>{{ visibilidade }}</dd></div>
     </dl>
   </section>
