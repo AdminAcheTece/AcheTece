@@ -18,6 +18,10 @@ on:
       - "templates/painel_malharia.html"
       - "docs/CP-GRAT-03-NOTIFICACOES.md"
       - "tests/test_cp_grat_release.py"
+      - "tests/test_hml_test_buyer_gate_v13.py"
+      - "tests/test_monthly_payer_v19.py"
+      - "tests/test_checkout_diagnostics_v17.py"
+      - "tests/test_hml_reconciliation_v12.py"
       - "templates/admin_gratuidades.html"
       - "templates/admin_empresas.html"
       - ".github/workflows/cp-grat-release.yml"
@@ -49,8 +53,16 @@ jobs:
       - name: Compile application modules
         run: python -m py_compile main.py billing_release.py
       - name: Install minimal test dependency
-        run: pip install requests
+        run: pip install requests pytest
       - name: Run CP-GRAT release invariants
         run: python -m unittest discover -s tests -p 'test_cp_grat_release.py' -v
       - name: Run Mercado Pago client tests
         run: python -m unittest discover -s tests -p 'test_billing_release.py' -v
+      - name: Run HML TESTUSER identity gate tests
+        run: python -m unittest discover -s tests -p 'test_hml_test_buyer_gate_v13.py' -v
+      - name: Run HML monthly payer verification tests
+        run: pytest -q tests/test_monthly_payer_v19.py
+      - name: Run HML checkout diagnostics tests
+        run: pytest -q tests/test_checkout_diagnostics_v17.py
+      - name: Run HML webhook reconciliation tests
+        run: python -m unittest discover -s tests -p 'test_hml_reconciliation_v12.py' -v
