@@ -143,9 +143,10 @@ dd { margin: .2rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .admin-table tbody :is(th, td) { border-top: 1px solid var(--border); }
 .admin-cell-label { display: none; }
 .admin-badge { display: inline-block; padding: .2rem .5rem; border-radius: 8px; background: #eef1f3; }
-.admin-status-ativa { background: #e0f4e8; color: #175637; }
+.admin-status-ativa, .admin-status-gratuidade_ativa { background: #e0f4e8; color: #175637; }
 .admin-status-pendente, .admin-status-processamento { background: #fff1d8; color: #673b06; }
-.admin-status-bloqueada, .admin-status-vencida, .admin-status-cancelada { background: #fce7e7; color: #812526; }
+.admin-status-bloqueada, .admin-status-vencida, .admin-status-cancelada,
+.admin-status-gratuidade_encerrada { background: #fce7e7; color: #812526; }
 
 .admin-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: 0; }
 .admin-machine { border: 1px solid var(--border); border-radius: 8px; padding: .75rem; }
