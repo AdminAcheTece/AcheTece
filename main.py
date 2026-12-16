@@ -1128,15 +1128,24 @@ class Empresa(db.Model):
         """Mesma regra de vigência aplicada nas consultas públicas."""
         from sqlalchemy import case
         inicio_pago = func.coalesce(cls.assinatura_inicio_em, cls.data_pagamento)
-        vencimento = case(
-            (func.lower(func.coalesce(cls.plano, "mensal")) == "anual",
-             inicio_pago + timedelta(days=ASSINATURA_DIAS_ANUAL)),
-            else_=inicio_pago + timedelta(days=ASSINATURA_DIAS_MENSAL),
-        )
+        if db.engine.dialect.name == "sqlite":
+            vencimento = case(
+                (func.lower(func.coalesce(cls.plano, "mensal")) == "anual",
+                 func.datetime(inicio_pago, f"+{ASSINATURA_DIAS_ANUAL} days")),
+                else_=func.datetime(inicio_pago, f"+{ASSINATURA_DIAS_MENSAL} days"),
+            )
+            agora_sql = func.datetime("now")
+        else:
+            vencimento = case(
+                (func.lower(func.coalesce(cls.plano, "mensal")) == "anual",
+                 inicio_pago + timedelta(days=ASSINATURA_DIAS_ANUAL)),
+                else_=inicio_pago + timedelta(days=ASSINATURA_DIAS_MENSAL),
+            )
+            agora_sql = func.now()
         legado = and_(
             func.lower(func.coalesce(cls.status_pagamento, "")) == "ativo",
             inicio_pago.isnot(None),
-            vencimento > func.now(),
+            vencimento > agora_sql,
         )
         gratuidade = and_(
             cls.acesso_gratuito_ate.isnot(None),
@@ -4060,15 +4069,24 @@ def _csv_safe_cell(valor):
 def _situacao_assinatura_admin_sql():
     situacao = func.lower(func.trim(func.coalesce(Empresa.status_pagamento, '')))
     inicio_pago = func.coalesce(Empresa.assinatura_inicio_em, Empresa.data_pagamento)
-    vencimento = db.case(
-        (func.lower(func.coalesce(Empresa.plano, "mensal")) == "anual",
-         inicio_pago + timedelta(days=ASSINATURA_DIAS_ANUAL)),
-        else_=inicio_pago + timedelta(days=ASSINATURA_DIAS_MENSAL),
-    )
+    if db.engine.dialect.name == "sqlite":
+        vencimento = db.case(
+            (func.lower(func.coalesce(Empresa.plano, "mensal")) == "anual",
+             func.datetime(inicio_pago, f"+{ASSINATURA_DIAS_ANUAL} days")),
+            else_=func.datetime(inicio_pago, f"+{ASSINATURA_DIAS_MENSAL} days"),
+        )
+        agora_sql = func.datetime("now")
+    else:
+        vencimento = db.case(
+            (func.lower(func.coalesce(Empresa.plano, "mensal")) == "anual",
+             inicio_pago + timedelta(days=ASSINATURA_DIAS_ANUAL)),
+            else_=inicio_pago + timedelta(days=ASSINATURA_DIAS_MENSAL),
+        )
+        agora_sql = func.now()
     pagamento_ativo = db.and_(
         situacao == "ativo",
-        Empresa.data_pagamento.isnot(None),
-        vencimento > func.now(),
+        inicio_pago.isnot(None),
+        vencimento > agora_sql,
     )
     gratuidade_ativa = db.and_(
         Empresa.acesso_gratuito_ate.isnot(None),
