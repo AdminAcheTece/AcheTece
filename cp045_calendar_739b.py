@@ -118,6 +118,9 @@ def validar_preflight_simulado(
         raise Bloqueio("criação fora da janela da reserva")
     if not (plano.minimo_calendario <= proxima <= plano.primeira_data_maxima):
         raise Bloqueio("primeira cobrança antecipada ou cronograma inesperado")
+    offset_calculado = criada + timedelta(days=offset)
+    if not (offset_calculado <= proxima <= offset_calculado + timedelta(seconds=1)):
+        raise Bloqueio("next_payment_date diverge do first_invoice_offset")
 
     # start_date é opcional. Se o provedor retornar o campo, ele não pode
     # contradizer next_payment_date, que é o campo público da próxima cobrança.
