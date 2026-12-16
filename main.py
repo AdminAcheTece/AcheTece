@@ -59,6 +59,13 @@ from email.message import EmailMessage
 # Dica: você pode ajustar pelo ambiente do Render: ASSIN_TOLERANCIA_DIAS=1..3
 TOLERANCIA_DIAS = int(os.getenv("ASSIN_TOLERANCIA_DIAS", "1"))
 
+# Campanha única de lançamento: ativada somente por link oficial e cadastro completo.
+CAMPANHA_GRATUIDADE_LANCAMENTO = "LANCAMENTO90"
+DIAS_GRATUIDADE_LANCAMENTO = 90
+SESSION_CAMPANHA_GRATUIDADE = "achetece_campanha_cadastro"
+SESSION_CAMPANHA_EMPRESA_PENDENTE = "achetece_campanha_empresa_pendente"
+ENV_GRATUIDADE_90D = "ACHETECE_GRATUIDADE_90D_ENABLED"
+
 # Se existir a linha antiga, deixe comentada para não confundir:
 # ASSINATURA_GRACA_DIAS = 35  # (obsoleto; não usamos mais)
 
@@ -1130,6 +1137,12 @@ class Empresa(db.Model):
     data_pagamento = db.Column(db.DateTime)  # ultimo pagamento aprovado (UTC)
     assinatura_ate = db.Column(db.DateTime)  # vigencia explicita (UTC), release V1
 
+    # Gratuidade de lançamento, separada da assinatura paga e do histórico financeiro.
+    acesso_gratuito_inicio_em = db.Column(db.DateTime, nullable=True)
+    acesso_gratuito_ate = db.Column(db.DateTime, nullable=True, index=True)
+    acesso_gratuito_concedido_por = db.Column(db.String(80), nullable=True)
+    acesso_gratuito_origem = db.Column(db.String(40), nullable=True)
+
     teares = db.relationship('Tear', backref='empresa', lazy=True, cascade="all, delete-orphan")
 
     responsavel_nome = db.Column(db.String(120))
@@ -1189,6 +1202,35 @@ class Empresa(db.Model):
         if self.data_pagamento is None:
             return None
         return self.data_pagamento + timedelta(days=self._dias_por_plano(self.plano))
+
+    @hybrid_property
+    def gratuidade_ativa(self):
+        if not _env_bool(ENV_GRATUIDADE_90D, False):
+            return False
+        inicio = self.acesso_gratuito_inicio_em
+        fim = self.acesso_gratuito_ate
+        agora = datetime.utcnow()
+        return bool(inicio and fim and inicio <= agora < fim)
+
+    @gratuidade_ativa.expression
+    def gratuidade_ativa(cls):
+        if not _env_bool(ENV_GRATUIDADE_90D, False):
+            return db.false()
+        return and_(
+            cls.acesso_gratuito_inicio_em.isnot(None),
+            cls.acesso_gratuito_inicio_em <= func.now(),
+            cls.acesso_gratuito_ate > func.now(),
+        )
+
+    @hybrid_property
+    def acesso_publicacao_ativo(self):
+        return bool(self.assinatura_ativa or self.gratuidade_ativa)
+
+    @acesso_publicacao_ativo.expression
+    def acesso_publicacao_ativo(cls):
+        if not _env_bool(ENV_GRATUIDADE_90D, False):
+            return cls.assinatura_ativa
+        return or_(cls.assinatura_ativa, cls.gratuidade_ativa)
 
 
 class BillingIntent(db.Model):
@@ -1576,6 +1618,16 @@ def _ensure_release_billing_schema():
     cols = {c['name'] for c in inspect(db.engine).get_columns('empresa')}
     if 'assinatura_ate' not in cols:
         raise RuntimeError('Migração release V1 não aplicada: empresa.assinatura_ate')
+    if _env_bool(ENV_GRATUIDADE_90D, False):
+        required_trial_cols = {
+            'acesso_gratuito_inicio_em', 'acesso_gratuito_ate',
+            'acesso_gratuito_concedido_por', 'acesso_gratuito_origem',
+        }
+        missing_trial_cols = required_trial_cols - cols
+        if missing_trial_cols:
+            raise RuntimeError(
+                'Migração CP-GRAT.01 não aplicada: ' + ','.join(sorted(missing_trial_cols))
+            )
     for table in ('billing_intent', 'billing_payment'):
         if not inspect(db.engine).has_table(table):
             raise RuntimeError(f'Migração release V1 não aplicada: {table}')
@@ -1906,7 +1958,7 @@ def index():
 
         # ED01: filtro OBRIGATÓRIO, sem fallback permissivo.
         # Em caso de falha de DB/SQL, o tratamento da rota não publica resultados.
-        q_base = q_base.filter(Empresa.assinatura_ativa)
+        q_base = q_base.filter(Empresa.acesso_publicacao_ativo)
 
         opcoes = {"tipo": [], "diâmetro": [], "galga": [], "estado": [], "cidade": []}
         from collections import defaultdict
@@ -3467,8 +3519,59 @@ def teares_form():
 # --------------------------------------------------------------------
 # Cadastro
 # --------------------------------------------------------------------
+def _capturar_campanha_gratuidade():
+    codigo = (request.args.get("campanha") or "").strip().upper()
+    if codigo == CAMPANHA_GRATUIDADE_LANCAMENTO:
+        session[SESSION_CAMPANHA_GRATUIDADE] = CAMPANHA_GRATUIDADE_LANCAMENTO
+
+
+def _conceder_gratuidade_automatica(empresa):
+    if not _env_bool(ENV_GRATUIDADE_90D, False):
+        return False
+    if session.get(SESSION_CAMPANHA_GRATUIDADE) != CAMPANHA_GRATUIDADE_LANCAMENTO:
+        return False
+    if session.get(SESSION_CAMPANHA_EMPRESA_PENDENTE) != empresa.id:
+        return False
+    if any((
+        empresa.acesso_gratuito_inicio_em is not None,
+        empresa.acesso_gratuito_ate is not None,
+        empresa.acesso_gratuito_concedido_por is not None,
+        empresa.acesso_gratuito_origem is not None,
+        empresa.assinatura_ativa,
+    )):
+        return False
+    # Cadastro completo: exige os mesmos dados obrigatórios do formulário final.
+    endereco = (getattr(empresa, "endereco", None)
+                or getattr(empresa, "logradouro", None)
+                or getattr(empresa, "endereco_completo", None) or "")
+    cep = re.sub(r"\\D", "", str(getattr(empresa, "cep", None) or getattr(empresa, "CEP", "") or ""))
+    if not all((
+        (empresa.nome or "").strip(), (empresa.email or "").strip(),
+        (empresa.cidade or "").strip(), (empresa.estado or "").strip(),
+        (empresa.telefone or "").strip(), (empresa.responsavel_nome or "").strip(),
+        str(endereco).strip(), len(cep) == 8,
+    )):
+        return False
+    inicio = datetime.utcnow()
+    empresa.acesso_gratuito_inicio_em = inicio
+    empresa.acesso_gratuito_ate = inicio + timedelta(days=DIAS_GRATUIDADE_LANCAMENTO)
+    empresa.acesso_gratuito_concedido_por = "sistema"
+    empresa.acesso_gratuito_origem = CAMPANHA_GRATUIDADE_LANCAMENTO
+    app.logger.info(
+        "[CP-GRAT.01] gratuidade concedida empresa_id=%s inicio_utc=%s fim_utc=%s",
+        empresa.id, inicio.isoformat(), empresa.acesso_gratuito_ate.isoformat(),
+    )
+    return True
+
+
+def _limpar_sessao_campanha_gratuidade():
+    session.pop(SESSION_CAMPANHA_GRATUIDADE, None)
+    session.pop(SESSION_CAMPANHA_EMPRESA_PENDENTE, None)
+
+
 @app.get("/cadastro", endpoint="cadastro_get")
 def cadastro_get():
+    _capturar_campanha_gratuidade()
     email = (request.args.get("email") or "").strip().lower()
     try:
         return render_template("cadastro.html", email=email)
@@ -3548,6 +3651,8 @@ def cadastro_post():
 
     session["empresa_id"] = nova.id
     session["empresa_apelido"] = nova.apelido or nova.nome or email.split("@")[0]
+    if session.get(SESSION_CAMPANHA_GRATUIDADE) == CAMPANHA_GRATUIDADE_LANCAMENTO:
+        session[SESSION_CAMPANHA_EMPRESA_PENDENTE] = nova.id
     flash("Conta criada! Complete os dados da sua empresa para continuar.", "success")
     return redirect(url_for("editar_empresa"))
 
@@ -3660,7 +3765,7 @@ def exportar():
     galga    = to_int(filtros_raw['galga'])
     diametro = to_float(filtros_raw['diâmetro'])
     # ED01: a exportação pública deve seguir a mesma regra da Home.
-    query = Tear.query.join(Empresa).filter(Empresa.assinatura_ativa)
+    query = Tear.query.join(Empresa).filter(Empresa.acesso_publicacao_ativo)
     if filtros_raw['tipo']:
         query = query.filter(Tear.tipo == filtros_raw['tipo'])
     if diametro is not None:
@@ -3696,6 +3801,7 @@ def exportar():
 # --------------------------------------------------------------------
 @app.route('/cadastrar_empresa', methods=['GET', 'POST'])
 def cadastrar_empresa():
+    _capturar_campanha_gratuidade()
     estados = ['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO']
     if request.method == 'POST':
         nome  = (request.form['nome'] or '').strip()
@@ -3782,7 +3888,12 @@ def cadastrar_empresa():
         _set_if_has(nova_empresa, ["cep","CEP"], cep_digits)
 
         db.session.add(nova_empresa)
+        db.session.flush()
+        if session.get(SESSION_CAMPANHA_GRATUIDADE) == CAMPANHA_GRATUIDADE_LANCAMENTO:
+            session[SESSION_CAMPANHA_EMPRESA_PENDENTE] = nova_empresa.id
+            _conceder_gratuidade_automatica(nova_empresa)
         db.session.commit()
+        _limpar_sessao_campanha_gratuidade()
 
         session['empresa_id'] = nova_empresa.id
         session['empresa_apelido'] = nova_empresa.apelido or nova_empresa.nome or nova_empresa.email.split('@')[0]
@@ -3903,7 +4014,9 @@ def editar_empresa():
     if senha:
         empresa.senha = generate_password_hash(senha)
 
+    _conceder_gratuidade_automatica(empresa)
     db.session.commit()
+    _limpar_sessao_campanha_gratuidade()
     session['empresa_apelido'] = empresa.apelido or empresa.nome or empresa.email.split('@')[0]
     return redirect(url_for('editar_empresa', ok=1))
 
@@ -4229,7 +4342,7 @@ def utils_empresas_json():
     escopo = (request.args.get("escopo") or "demo").lower()
     uf = request.args.get("uf")
     # ED01: rota sem autenticação também não pode divulgar empresas vencidas.
-    q = Empresa.query.filter(Empresa.assinatura_ativa)
+    q = Empresa.query.filter(Empresa.acesso_publicacao_ativo)
     if escopo == "demo":
         q = q.filter(DEMO_FILTER)
     elif escopo == "pagantes":
@@ -5349,7 +5462,7 @@ def empresa_perfil(empresa_id):
     # ED01: a URL direta também deve respeitar a assinatura; 404 não expõe
     # dados comerciais de uma malharia pendente ou vencida.
     empresa = Empresa.query.filter(
-        Empresa.id == empresa_id, Empresa.assinatura_ativa
+        Empresa.id == empresa_id, Empresa.acesso_publicacao_ativo
     ).first_or_404()
     teares = Tear.query.filter_by(empresa_id=empresa_id).order_by(Tear.tipo.asc()).all()
 
