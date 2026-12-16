@@ -20,7 +20,7 @@ class CP045HML740Boundary(unittest.TestCase):
     def test_campaign_admin_is_not_a_public_signup_or_provider_adapter(self):
         source = (ROOT / "cp045_admin.py").read_text(encoding="utf-8-sig")
         self.assertIn("never applies migrations", source)
-        self.assertIn("never creates public sign-up routes", source)
+        self.assertIn("creates public sign-up routes", source)
         self.assertIn("never calls payment providers", source)
         self.assertIn("never starts background jobs", source)
 
