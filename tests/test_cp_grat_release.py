@@ -217,6 +217,9 @@ class TestCPGratRelease01(unittest.TestCase):
             self.assertIn(requirement, schema)
 
     def test_migration_sql_uses_valid_dollar_quoted_do_blocks(self):
+        do_tag = "DO " + "$$"
+        end_tag = "END " + "$$" + ";"
+        malformed_tag = "DO " + "$" + "\\n"
         names = (
             "009_cp_gratuidade_90d.sql",
             "010_cp_gratuidade_notificacoes.sql",
@@ -224,12 +227,12 @@ class TestCPGratRelease01(unittest.TestCase):
         )
         for name in names:
             sql = (ROOT / "sql730" / name).read_text(encoding="utf-8")
-            self.assertIn("DO $", sql)
-            self.assertIn("END $;", sql)
-            self.assertNotIn("DO $\n", sql)
+            self.assertIn(do_tag, sql)
+            self.assertIn(end_tag, sql)
+            self.assertNotIn(malformed_tag, sql)
         bundle = (ROOT / "sql730/CP-GRAT-HML-APLICAR.sql").read_text(encoding="utf-8")
-        self.assertEqual(bundle.count("DO $"), 3)
-        self.assertEqual(bundle.count("END $;"), 3)
+        self.assertEqual(bundle.count(do_tag), 3)
+        self.assertEqual(bundle.count(end_tag), 3)
 
     def test_hml_migration_runner_is_explicitly_gated_and_idempotent(self):
         node = function("_apply_cp_grat_hml_migrations")
