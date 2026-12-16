@@ -31,6 +31,7 @@ import requests
 from datetime import timezone
 from unicodedata import normalize
 from sqlalchemy import inspect, text, or_, func, false, create_engine
+from sqlalchemy.orm import deferred
 from sqlalchemy.exc import OperationalError
 from pathlib import Path
 import random
@@ -1142,10 +1143,10 @@ class Empresa(db.Model):
     assinatura_ate = db.Column(db.DateTime)  # vigencia explicita (UTC), release V1
 
     # Gratuidade de lançamento, separada da assinatura paga e do histórico financeiro.
-    acesso_gratuito_inicio_em = db.Column(db.DateTime, nullable=True)
-    acesso_gratuito_ate = db.Column(db.DateTime, nullable=True, index=True)
-    acesso_gratuito_concedido_por = db.Column(db.String(80), nullable=True)
-    acesso_gratuito_origem = db.Column(db.String(40), nullable=True)
+    acesso_gratuito_inicio_em = deferred(db.Column(db.DateTime, nullable=True))
+    acesso_gratuito_ate = deferred(db.Column(db.DateTime, nullable=True, index=True))
+    acesso_gratuito_concedido_por = deferred(db.Column(db.String(80), nullable=True))
+    acesso_gratuito_origem = deferred(db.Column(db.String(40), nullable=True))
 
     teares = db.relationship('Tear', backref='empresa', lazy=True, cascade="all, delete-orphan")
 
