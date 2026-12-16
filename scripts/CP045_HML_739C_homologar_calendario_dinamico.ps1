@@ -1,8 +1,8 @@
-# CP045-HML.7.39C — homologação externa controlada do calendário dinâmico
+# CP045-HML.7.39C - homologacao externa controlada do calendario dinamico
 # PowerShell 5.1+ / PowerShell 7+
 # Executa exatamente UM POST /preapproval, em conta vendedora TESTE.
-# Não abre init_point, não usa cartão, não conclui checkout, não paga,
-# não grava dados no AcheTece/Render e não cancela/modifica assinaturas existentes.
+# Nao abre init_point, nao usa cartao, nao conclui checkout, nao paga,
+# nao grava dados no AcheTece/Render e nao cancela/modifica assinaturas existentes.
 
 [CmdletBinding()]
 param(
@@ -17,8 +17,8 @@ $ExpectedBuyerId = "3938808800"
 $ExpectedSellerNickname = "TESTUSER573161591"
 $ExpectedApplicationId = "3925551359470237"
 
-# Pagamento de teste já existente, usado SOMENTE para comprovar o e-mail
-# do comprador teste. Nenhuma nova cobrança será criada por esta consulta.
+# Pagamento de teste ja existente, usado SOMENTE para comprovar o e-mail
+# do comprador teste. Nenhuma nova cobranca sera criada por esta consulta.
 $SourcePaymentId = "188079970805"
 $SourcePaymentReference = "achetece-v1-fd0f21b7bf304a7c9e17800886b3ca91"
 $SourcePaymentAmount = [decimal]47.00
@@ -43,13 +43,13 @@ function Get-CP045CalendarPlan {
 
     Assert-CP045 ($Start.Offset -eq $BrazilOffset) "Fuso inicial diferente de America/Sao_Paulo (-03:00)."
     Assert-CP045 ($Expires.Offset -eq $BrazilOffset) "Fuso final diferente de America/Sao_Paulo (-03:00)."
-    Assert-CP045 ($Expires -gt $Start) "Janela de reserva inválida."
+    Assert-CP045 ($Expires -gt $Start) "Janela de reserva invalida."
     Assert-CP045 (($Expires - $Start) -le [TimeSpan]::FromMinutes(30)) "Janela de reserva superior a 30 minutos."
 
     $points = @($Start, $Expires)
 
-    # A função de aniversário civil pode ter uma descontinuidade no relógio
-    # quando a janela cruza meia-noite e o mês de destino exige clamp de dia.
+    # A funcao de aniversario civil pode ter uma descontinuidade no relogio
+    # quando a janela cruza meia-noite e o mes de destino exige clamp de dia.
     if ($Start.Date -ne $Expires.Date) {
         $midnight = [DateTimeOffset]::new(
             $Start.Year, $Start.Month, $Start.Day, 0, 0, 0, $BrazilOffset
@@ -82,19 +82,19 @@ function Test-CP045Calendar {
     $start = [DateTimeOffset]::Parse("2026-12-15T17:02:51-03:00")
     $expires = $start.AddMinutes(30)
     $p = Get-CP045CalendarPlan -Start $start -Expires $expires
-    Assert-CP045 ($p.TrialDays -eq 183) "Caso histórico: trial diferente de 183 dias."
-    Assert-CP045 ($p.MinimumCalendarDate -eq [DateTimeOffset]::Parse("2027-06-15T17:32:51-03:00")) "Caso histórico: data mínima divergente."
+    Assert-CP045 ($p.TrialDays -eq 183) "Caso historico: trial diferente de 183 dias."
+    Assert-CP045 ($p.MinimumCalendarDate -eq [DateTimeOffset]::Parse("2027-06-15T17:32:51-03:00")) "Caso historico: data minima divergente."
 
     $start = [DateTimeOffset]::Parse("2027-03-30T23:59:30-03:00")
     $expires = $start.AddMinutes(30)
     $p = Get-CP045CalendarPlan -Start $start -Expires $expires
-    Assert-CP045 ($p.TrialDays -eq 185) "Virada de mês: trial diferente de 185 dias."
-    Assert-CP045 ($p.MinimumCalendarDate -eq [DateTimeOffset]::Parse("2027-09-30T23:59:59.9999999-03:00")) "Virada de mês: data mínima divergente."
+    Assert-CP045 ($p.TrialDays -eq 185) "Virada de mes: trial diferente de 185 dias."
+    Assert-CP045 ($p.MinimumCalendarDate -eq [DateTimeOffset]::Parse("2027-09-30T23:59:59.9999999-03:00")) "Virada de mes: data minima divergente."
 
     $start = [DateTimeOffset]::Parse("2027-08-31T12:00:00-03:00")
     $expires = $start.AddMinutes(30)
     $p = Get-CP045CalendarPlan -Start $start -Expires $expires
-    Assert-CP045 ($p.MinimumCalendarDate -eq [DateTimeOffset]::Parse("2028-02-29T12:30:00-03:00")) "Ano bissexto: data mínima divergente."
+    Assert-CP045 ($p.MinimumCalendarDate -eq [DateTimeOffset]::Parse("2028-02-29T12:30:00-03:00")) "Ano bissexto: data minima divergente."
 
     Write-Host "CP045_739C_POWERSHELL_CALENDAR_SELFTEST_OK" -ForegroundColor Green
 }
@@ -147,7 +147,7 @@ function Invoke-MP {
         try {
             return ($responseText | ConvertFrom-Json -ErrorAction Stop)
         } catch {
-            throw ("Resposta JSON inválida em " + $Method + " /" + $Path + ". Conteúdo omitido.")
+            throw ("Resposta JSON invalida em " + $Method + " /" + $Path + ". Conteudo omitido.")
         }
     }
     finally {
@@ -173,7 +173,7 @@ function Get-PreapprovalsByReference {
         }
 
         if (($null -eq $page.paging) -or ($null -eq $page.paging.total)) {
-            throw "Pesquisa de pré-aprovações sem paginação verificável."
+            throw "Pesquisa de pre-aprovacoes sem paginacao verificavel."
         }
 
         $total = [int]$page.paging.total
@@ -186,7 +186,7 @@ function Get-PreapprovalsByReference {
             throw "Pesquisa excedeu 500 registros; resultado incompleto. POST bloqueado."
         }
         if ($pageResults.Count -eq 0) {
-            throw "Pesquisa não avançou apesar de haver registros pendentes."
+            throw "Pesquisa nao avancou apesar de haver registros pendentes."
         }
     } while ($true)
 
@@ -199,17 +199,17 @@ function Test-SourceTestPayment {
     $payment = Invoke-MP -Method GET -Path ("v1/payments/" + $SourcePaymentId)
 
     Assert-CP045 ([string]$payment.id -eq $SourcePaymentId) "Pagamento de origem: ID divergente."
-    Assert-CP045 ([string]$payment.status -eq "approved") "Pagamento de origem não está aprovado."
+    Assert-CP045 ([string]$payment.status -eq "approved") "Pagamento de origem nao esta aprovado."
     Assert-CP045 ([string]$payment.collector_id -eq $ExpectedSellerId) "Pagamento de origem: vendedor divergente."
     Assert-CP045 ([string]$payment.payer.id -eq $ExpectedBuyerId) "Pagamento de origem: comprador divergente."
     Assert-CP045 ([string]$payment.currency_id -eq "BRL") "Pagamento de origem: moeda divergente."
     Assert-CP045 ([decimal]$payment.transaction_amount -eq $SourcePaymentAmount) "Pagamento de origem: valor divergente."
-    Assert-CP045 ([string]$payment.external_reference -ceq $SourcePaymentReference) "Pagamento de origem: referência divergente."
+    Assert-CP045 ([string]$payment.external_reference -ceq $SourcePaymentReference) "Pagamento de origem: referencia divergente."
 
     $email = ([string]$payment.payer.email).Trim().ToLowerInvariant()
-    Assert-CP045 ($email -match $TestPayerPattern) "Pagamento de origem não contém e-mail reconhecido de comprador TESTUSER."
+    Assert-CP045 ($email -match $TestPayerPattern) "Pagamento de origem nao contem e-mail reconhecido de comprador TESTUSER."
 
-    # O e-mail é devolvido apenas em memória para a criação; nunca é impresso.
+    # O e-mail e devolvido apenas em memoria para a criacao; nunca e impresso.
     return $email
 }
 
@@ -222,47 +222,47 @@ function Test-CreatedPreapproval {
     )
 
     Assert-CP045 ([string]$Subscription.id -eq $SubscriptionId) "GET da assinatura: ID divergente."
-    Assert-CP045 ([string]$Subscription.status -eq "pending") "A pré-aprovação não permaneceu pending."
+    Assert-CP045 ([string]$Subscription.status -eq "pending") "A pre-aprovacao nao permaneceu pending."
     Assert-CP045 ([string]$Subscription.collector_id -eq $ExpectedSellerId) "GET da assinatura: vendedor divergente."
     Assert-CP045 ([string]$Subscription.payer_id -eq $ExpectedBuyerId) "GET da assinatura: comprador divergente."
-    Assert-CP045 ([string]$Subscription.application_id -eq $ExpectedApplicationId) "GET da assinatura: aplicação divergente."
+    Assert-CP045 ([string]$Subscription.application_id -eq $ExpectedApplicationId) "GET da assinatura: aplicacao divergente."
     Assert-CP045 ($null -eq $Subscription.preapproval_plan_id) "Foi associado um plano compartilhado."
-    Assert-CP045 ([string]$Subscription.external_reference -ceq $ExternalReference) "GET da assinatura: referência divergente."
+    Assert-CP045 ([string]$Subscription.external_reference -ceq $ExternalReference) "GET da assinatura: referencia divergente."
     Assert-CP045 ([string]$Subscription.reason -ceq $Reason) "GET da assinatura: motivo divergente."
 
     if (($Subscription.PSObject.Properties.Name -contains "live_mode") -and ($Subscription.live_mode -eq $true)) {
-        throw "GET da assinatura indicou live_mode=true. Homologação bloqueada."
+        throw "GET da assinatura indicou live_mode=true. Homologacao bloqueada."
     }
 
-    Assert-CP045 ($null -eq $Subscription.card_id) "A assinatura retornou card_id; método de pagamento não está vazio."
-    Assert-CP045 ($null -eq $Subscription.payment_method_id) "A assinatura retornou payment_method_id; método de pagamento não está vazio."
+    Assert-CP045 ($null -eq $Subscription.card_id) "A assinatura retornou card_id; metodo de pagamento nao esta vazio."
+    Assert-CP045 ($null -eq $Subscription.payment_method_id) "A assinatura retornou payment_method_id; metodo de pagamento nao esta vazio."
 
     $rec = $Subscription.auto_recurring
-    Assert-CP045 ($null -ne $rec) "Recorrência ausente."
-    Assert-CP045 ([int]$rec.frequency -eq 1) "Frequência de cobrança diferente de mensal."
-    Assert-CP045 ([string]$rec.frequency_type -eq "months") "Unidade de recorrência diferente de months."
-    Assert-CP045 ([string]$rec.currency_id -eq "BRL") "Moeda da recorrência divergente."
+    Assert-CP045 ($null -ne $rec) "Recorrencia ausente."
+    Assert-CP045 ([int]$rec.frequency -eq 1) "Frequencia de cobranca diferente de mensal."
+    Assert-CP045 ([string]$rec.frequency_type -eq "months") "Unidade de recorrencia diferente de months."
+    Assert-CP045 ([string]$rec.currency_id -eq "BRL") "Moeda da recorrencia divergente."
     Assert-CP045 ([decimal]$rec.transaction_amount -eq $MonthlyAmount) "Valor mensal divergente."
     Assert-CP045 ([int]$rec.free_trial.frequency -eq $Plan.TrialDays) "Free trial divergente."
     Assert-CP045 ([string]$rec.free_trial.frequency_type -eq "days") "Unidade do free trial diferente de days."
 
     $offset = [int]$Subscription.first_invoice_offset
-    Assert-CP045 ($offset -eq $Plan.TrialDays) "first_invoice_offset não corresponde ao trial calculado."
+    Assert-CP045 ($offset -eq $Plan.TrialDays) "first_invoice_offset nao corresponde ao trial calculado."
 
     $created = [DateTimeOffset]::Parse([string]$Subscription.date_created)
     $nextPayment = [DateTimeOffset]::Parse([string]$Subscription.next_payment_date)
 
-    Assert-CP045 ($created -ge $Plan.Start) "date_created anterior ao início da janela."
+    Assert-CP045 ($created -ge $Plan.Start) "date_created anterior ao inicio da janela."
     Assert-CP045 ($created -le $Plan.Expires) "date_created ultrapassou a janela de reserva de 30 minutos."
-    Assert-CP045 ($nextPayment -ge $Plan.MinimumCalendarDate) "next_payment_date ANTECIPA os seis meses de calendário."
+    Assert-CP045 ($nextPayment -ge $Plan.MinimumCalendarDate) "next_payment_date ANTECIPA os seis meses de calendario."
 
     $offsetDate = $created.AddDays($offset)
     $offsetDifference = [Math]::Abs(($nextPayment.UtcDateTime - $offsetDate.UtcDateTime).TotalSeconds)
     Assert-CP045 ($offsetDifference -le 1) "next_payment_date diverge de date_created + first_invoice_offset."
 
     $slack = $nextPayment.UtcDateTime - $Plan.MinimumCalendarDate.UtcDateTime
-    Assert-CP045 ($slack -ge [TimeSpan]::Zero) "Margem de calendário negativa."
-    Assert-CP045 ($slack -le ([TimeSpan]::FromHours(24) + [TimeSpan]::FromMinutes(30) + [TimeSpan]::FromSeconds(1))) "Margem excede o limite teórico de 24h30m."
+    Assert-CP045 ($slack -ge [TimeSpan]::Zero) "Margem de calendario negativa."
+    Assert-CP045 ($slack -le ([TimeSpan]::FromHours(24) + [TimeSpan]::FromMinutes(30) + [TimeSpan]::FromSeconds(1))) "Margem excede o limite teorico de 24h30m."
 
     if (($rec.PSObject.Properties.Name -contains "start_date") -and $rec.start_date) {
         $startDate = [DateTimeOffset]::Parse([string]$rec.start_date)
@@ -272,7 +272,7 @@ function Test-CreatedPreapproval {
     if ($null -ne $Subscription.summarized) {
         foreach ($field in @("charged_quantity","charged_amount","pending_charge_quantity","pending_charge_amount")) {
             if ($Subscription.summarized.PSObject.Properties.Name -contains $field) {
-                Assert-CP045 ([decimal]$Subscription.summarized.$field -eq [decimal]0) ("Resumo indica cobrança/pendência em " + $field + ".")
+                Assert-CP045 ([decimal]$Subscription.summarized.$field -eq [decimal]0) ("Resumo indica cobranca/pendencia em " + $field + ".")
             }
         }
     }
@@ -292,14 +292,14 @@ $postAttempted = $false
 
 try {
     Write-Host ""
-    Write-Host "CP045-HML.7.39C — homologação externa controlada" -ForegroundColor Cyan
-    Write-Host "Escopo: uma pré-aprovação individual pending em conta TESTE."
-    Write-Host "Não será aberto init_point, checkout ou formulário de cartão."
-    Write-Host "Não haverá pagamento, alteração de banco, deploy ou cancelamento."
+    Write-Host "CP045-HML.7.39C - homologacao externa controlada" -ForegroundColor Cyan
+    Write-Host "Escopo: uma pre-aprovacao individual pending em conta TESTE."
+    Write-Host "Nao sera aberto init_point, checkout ou formulario de cartao."
+    Write-Host "Nao havera pagamento, alteracao de banco, deploy ou cancelamento."
     Write-Host ""
-    Write-Host "Use o Access Token das CREDENCIAIS DE PRODUÇÃO da aplicação AcheTece Staging," -ForegroundColor Yellow
-    Write-Host "dentro da CONTA VENDEDORA DE TESTE. Não use o token da conta real."
-    Write-Host "O token será solicitado de forma oculta e não será impresso ou salvo."
+    Write-Host "Use o Access Token das CREDENCIAIS DE PRODUCAO da aplicacao AcheTece Staging," -ForegroundColor Yellow
+    Write-Host "dentro da CONTA VENDEDORA DE TESTE. Nao use o token da conta real."
+    Write-Host "O token sera solicitado de forma oculta e nao sera impresso ou salvo."
     $secureToken = Read-Host "Access Token da conta vendedora de TESTE" -AsSecureString
     $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
     $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
@@ -320,18 +320,18 @@ try {
     $isTestSeller = (($sellerTags -contains "test_user") -or ([string]$seller.user_type -eq "test_user"))
 
     Assert-CP045 ([string]$seller.id -eq $ExpectedSellerId) "Token pertence a vendedor diferente do esperado."
-    Assert-CP045 ([string]$seller.site_id -eq "MLB") "Conta vendedora não pertence ao site brasileiro MLB."
-    Assert-CP045 $isTestSeller "Conta autenticada não foi identificada como test_user."
+    Assert-CP045 ([string]$seller.site_id -eq "MLB") "Conta vendedora nao pertence ao site brasileiro MLB."
+    Assert-CP045 $isTestSeller "Conta autenticada nao foi identificada como test_user."
     Assert-CP045 ([string]$seller.nickname -eq $ExpectedSellerNickname) "Apelido da conta vendedora divergente."
 
     # 2. Confirma o comprador TESTUSER a partir de pagamento aprovado anterior.
     $payerEmail = Test-SourceTestPayment
 
-    # 3. Pesquisa completa antes do POST: evita criar duas vezes a mesma referência.
+    # 3. Pesquisa completa antes do POST: evita criar duas vezes a mesma referencia.
     $existing = @(Get-PreapprovalsByReference -PayerId $ExpectedBuyerId -Reference $ExternalReference)
-    Assert-CP045 ($existing.Count -eq 0) "Já existe pré-aprovação com a referência desta homologação. Nenhum POST será executado."
+    Assert-CP045 ($existing.Count -eq 0) "Ja existe pre-aprovacao com a referencia desta homologacao. Nenhum POST sera executado."
 
-    # 4. Abre a janela de reserva imediatamente antes da única chamada POST.
+    # 4. Abre a janela de reserva imediatamente antes da unica chamada POST.
     $reservationStart = [DateTimeOffset]::UtcNow.ToOffset($BrazilOffset)
     $reservationExpires = $reservationStart.AddMinutes(30)
     $plan = Get-CP045CalendarPlan -Start $reservationStart -Expires $reservationExpires
@@ -339,19 +339,19 @@ try {
     Write-Host ""
     Write-Host ("Vendedor TESTUSER validado: " + $ExpectedSellerId)
     Write-Host ("Comprador TESTUSER validado: " + $ExpectedBuyerId)
-    Write-Host ("Aplicação esperada: " + $ExpectedApplicationId)
-    Write-Host ("Início da janela: " + $plan.Start.ToString("o"))
+    Write-Host ("Aplicacao esperada: " + $ExpectedApplicationId)
+    Write-Host ("Inicio da janela: " + $plan.Start.ToString("o"))
     Write-Host ("Fim da janela: " + $plan.Expires.ToString("o"))
-    Write-Host ("Mínimo de seis meses: " + $plan.MinimumCalendarDate.ToString("o"))
+    Write-Host ("Minimo de seis meses: " + $plan.MinimumCalendarDate.ToString("o"))
     Write-Host ("Free trial calculado: " + $plan.TrialDays + " dias")
     Write-Host ("Mensalidade configurada: R$ 37,00")
-    Write-Host "Cartão: ausente | Checkout: não será aberto | Pagamento: não será realizado"
+    Write-Host "Cartao: ausente | Checkout: nao sera aberto | Pagamento: nao sera realizado"
     Write-Host ""
 
-    $confirmation = Read-Host 'Para autorizar o único POST de teste, digite exatamente CRIAR PRE-APROVACAO PENDENTE'
-    Assert-CP045 ($confirmation -ceq "CRIAR PRE-APROVACAO PENDENTE") "Confirmação não corresponde. Nenhum POST executado."
+    $confirmation = Read-Host 'Para autorizar o unico POST de teste, digite exatamente CRIAR PRE-APROVACAO PENDENTE'
+    Assert-CP045 ($confirmation -ceq "CRIAR PRE-APROVACAO PENDENTE") "Confirmacao nao corresponde. Nenhum POST executado."
 
-    # 5. ÚNICO POST. Sem card_token_id, account_money, plano ou start_date.
+    # 5. UNICO POST. Sem card_token_id, account_money, plano ou start_date.
     $payload = @{
         reason = $Reason
         external_reference = $ExternalReference
@@ -375,27 +375,27 @@ try {
         $created = Invoke-MP -Method POST -Path "preapproval" -Body $payload -IdempotencyKey $ExternalReference
         $createdSubscriptionId = [string]$created.id
     } catch {
-        # A resposta de POST pode se perder após a criação. Fazer somente GET
-        # pela referência; jamais repetir automaticamente o POST.
+        # A resposta de POST pode se perder apos a criacao. Fazer somente GET
+        # pela referencia; jamais repetir automaticamente o POST.
         $postError = $_.Exception.Message
         try {
             $recovered = @(Get-PreapprovalsByReference -PayerId $ExpectedBuyerId -Reference $ExternalReference)
             if ($recovered.Count -eq 1) {
                 $createdSubscriptionId = [string]$recovered[0].id
-                Write-Warning "POST sem resposta conclusiva; pré-aprovação localizada por GET. O POST não será repetido."
+                Write-Warning "POST sem resposta conclusiva; pre-aprovacao localizada por GET. O POST nao sera repetido."
             } else {
-                throw ("POST foi tentado, mas o resultado é inconclusivo (" + $postError +
-                       "). Não execute novamente. É necessária conciliação manual por GET.")
+                throw ("POST foi tentado, mas o resultado e inconclusivo (" + $postError +
+                       "). Nao execute novamente. E necessaria conciliacao manual por GET.")
             }
         } catch {
-            throw ("POST foi tentado, mas não foi possível confirmar o resultado por GET. " +
-                   "Não execute novamente. Motivo técnico: " + $_.Exception.Message)
+            throw ("POST foi tentado, mas nao foi possivel confirmar o resultado por GET. " +
+                   "Nao execute novamente. Motivo tecnico: " + $_.Exception.Message)
         }
     }
 
-    Assert-CP045 (-not [string]::IsNullOrWhiteSpace($createdSubscriptionId)) "POST não retornou ID e nenhuma pré-aprovação pôde ser localizada por GET."
+    Assert-CP045 (-not [string]::IsNullOrWhiteSpace($createdSubscriptionId)) "POST nao retornou ID e nenhuma pre-aprovacao pode ser localizada por GET."
 
-    # 6. GET da assinatura recém-criada. Nunca ler/imprimir init_point.
+    # 6. GET da assinatura recem-criada. Nunca ler/imprimir init_point.
     $subscription = Invoke-MP -Method GET -Path ("preapproval/" + [Uri]::EscapeDataString($createdSubscriptionId))
     Test-CreatedPreapproval -Subscription $subscription -SubscriptionId $createdSubscriptionId -PayerEmail $payerEmail -Plan $plan
 
@@ -405,11 +405,11 @@ try {
         limit = 15
         offset = 0
     }
-    Assert-CP045 (($null -ne $invoices.paging) -and ($null -ne $invoices.paging.total)) "Pesquisa de faturas sem paginação verificável."
-    Assert-CP045 ([int]$invoices.paging.total -eq 0) "A API retornou faturas para a nova pré-aprovação."
+    Assert-CP045 (($null -ne $invoices.paging) -and ($null -ne $invoices.paging.total)) "Pesquisa de faturas sem paginacao verificavel."
+    Assert-CP045 ([int]$invoices.paging.total -eq 0) "A API retornou faturas para a nova pre-aprovacao."
     Assert-CP045 (@($invoices.results).Count -eq 0) "A API retornou registros de faturas."
 
-    # 8. GET por external_reference para confirmar que não há pagamento.
+    # 8. GET por external_reference para confirmar que nao ha pagamento.
     $payments = Invoke-MP -Method GET -Path "v1/payments/search" -Query @{
         external_reference = $ExternalReference
         sort = "date_created"
@@ -417,33 +417,33 @@ try {
         limit = 20
         offset = 0
     }
-    Assert-CP045 (($null -ne $payments.paging) -and ($null -ne $payments.paging.total)) "Pesquisa de pagamentos sem paginação verificável."
-    Assert-CP045 ([int]$payments.paging.total -eq 0) "A API retornou pagamentos vinculados à referência de teste."
+    Assert-CP045 (($null -ne $payments.paging) -and ($null -ne $payments.paging.total)) "Pesquisa de pagamentos sem paginacao verificavel."
+    Assert-CP045 ([int]$payments.paging.total -eq 0) "A API retornou pagamentos vinculados a referencia de teste."
     Assert-CP045 (@($payments.results).Count -eq 0) "A API retornou registros de pagamentos."
 
     Write-Host ""
-    Write-Host "CP045-HML.7.39C — HOMOLOGAÇÃO EXTERNA APROVADA" -ForegroundColor Green
+    Write-Host "CP045-HML.7.39C - HOMOLOGACAO EXTERNA APROVADA" -ForegroundColor Green
     Write-Host ("Preapproval ID: " + $createdSubscriptionId)
     Write-Host ("External reference: " + $ExternalReference)
     Write-Host ("Status: " + [string]$subscription.status)
     Write-Host ("Free trial: " + $plan.TrialDays + " days")
     Write-Host ("First invoice offset: " + [string]$subscription.first_invoice_offset + " days")
-    Write-Host ("Data mínima de calendário: " + $plan.MinimumCalendarDate.ToString("o"))
-    Write-Host ("Próxima cobrança retornada: " + [string]$subscription.next_payment_date)
-    Write-Host "Método de pagamento/cartão: ausente"
+    Write-Host ("Data minima de calendario: " + $plan.MinimumCalendarDate.ToString("o"))
+    Write-Host ("Proxima cobranca retornada: " + [string]$subscription.next_payment_date)
+    Write-Host "Metodo de pagamento/cartao: ausente"
     Write-Host "Faturas: 0 | Pagamentos: 0"
-    Write-Host "init_point: não exibido, não aberto e não compartilhado"
-    Write-Host "Checkout: não iniciado | Banco AcheTece: não alterado | Render: não alterado"
-    Write-Host "A pré-aprovação permanecerá pending para inspeção. Não a autorize no checkout."
+    Write-Host "init_point: nao exibido, nao aberto e nao compartilhado"
+    Write-Host "Checkout: nao iniciado | Banco AcheTece: nao alterado | Render: nao alterado"
+    Write-Host "A pre-aprovacao permanecera pending para inspecao. Nao a autorize no checkout."
 }
 catch {
     Write-Host ""
-    Write-Host ("CP045-HML.7.39C — BLOQUEIO/RESULTADO INCONCLUSIVO: " + $_.Exception.Message) -ForegroundColor Yellow
+    Write-Host ("CP045-HML.7.39C - BLOQUEIO/RESULTADO INCONCLUSIVO: " + $_.Exception.Message) -ForegroundColor Yellow
     if ($createdSubscriptionId) {
-        Write-Host ("Pré-aprovação localizada/criada; ID para conciliação GET: " + $createdSubscriptionId)
-        Write-Host "Não execute o script novamente e não abra checkout. Preserve o ID para investigação."
+        Write-Host ("Pre-aprovacao localizada/criada; ID para conciliacao GET: " + $createdSubscriptionId)
+        Write-Host "Nao execute o script novamente e nao abra checkout. Preserve o ID para investigacao."
     } elseif ($postAttempted) {
-        Write-Host "O POST foi tentado. Não execute novamente até conciliar a referência por GET."
+        Write-Host "O POST foi tentado. Nao execute novamente ate conciliar a referencia por GET."
     } else {
         Write-Host "Nenhum POST foi executado."
     }
