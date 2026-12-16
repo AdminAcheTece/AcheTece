@@ -25,6 +25,7 @@ if ($content -notmatch 'payer\.id') { throw "Falta validacao do ID do comprador.
 if ($content -notmatch 'collector_id') { throw "Falta validacao do ID do vendedor." }
 if ($content -notmatch 'first_invoice_offset') { throw "Falta validacao do first_invoice_offset." }
 if ($content -notmatch 'next_payment_date') { throw "Falta validacao do next_payment_date." }
+if ($content -notmatch '\$ExpectedApplicationId\s*=\s*"4186189273589231"') { throw "Application ID nao corresponde a AcheTece Staging confirmada no painel." }
 if ($content -match '188079970805|achetece-v1-fd0f21b7bf304a7c9e17800886b3ca91') { throw "Pagamento de origem divergente hardcoded voltou ao script." }
 if ($content -match '\$_\.live_mode\s*-eq\s*\$false') { throw "O script nao pode rejeitar pagamento legado apenas por live_mode=true." }
 $sourceStart = $content.IndexOf('function Test-SourceTestPayment {')
