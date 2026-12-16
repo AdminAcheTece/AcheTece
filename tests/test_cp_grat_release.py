@@ -134,6 +134,36 @@ class TestCPGratRelease01(unittest.TestCase):
         self.assertIn("ON CONFLICT (version) DO NOTHING", sql)
         self.assertNotRegex(sql, r"\b(DROP|TRUNCATE|DELETE FROM)\b")
 
+
+    def test_paid_subscription_start_is_separate_from_payment_date(self):
+        empresa = ast.get_source_segment(SOURCE, class_node("Empresa"))
+        intent = ast.get_source_segment(SOURCE, class_node("BillingIntent"))
+        self.assertIn("assinatura_inicio_em", empresa)
+        self.assertIn("scheduled_start_at", intent)
+        paid = ast.get_source_segment(SOURCE, function("_processar_pagamento"))
+        self.assertIn("inicio_programado", paid)
+        self.assertIn("Fatura mensal anterior ao início contratado", paid)
+        self.assertIn("empresa.assinatura_inicio_em = origem", paid)
+        checkout = ast.get_source_segment(SOURCE, function("checkout"))
+        self.assertIn("_release_paid_start(empresa)", checkout)
+        self.assertIn("_mp_start_date_iso(intent.scheduled_start_at)", checkout)
+        self.assertIn("start_date", (ROOT / "billing_release.py").read_text(encoding="utf-8"))
+
+    def test_future_paid_start_does_not_preempt_active_trial(self):
+        empresa = ast.get_source_segment(SOURCE, class_node("Empresa"))
+        self.assertIn("inicio_programado > agora", empresa)
+        template = (ROOT / "templates/painel_malharia.html").read_text(encoding="utf-8")
+        self.assertIn("_gratuidade_ativa", template)
+        self.assertIn("a vigência paga começa após o encerramento da gratuidade", template)
+
+    def test_paid_start_migration_is_additive(self):
+        sql = (ROOT / "sql730/011_cp_gratuidade_inicio_pago.sql").read_text(encoding="utf-8")
+        self.assertIn("ADD COLUMN IF NOT EXISTS assinatura_inicio_em", sql)
+        self.assertIn("ADD COLUMN IF NOT EXISTS scheduled_start_at", sql)
+        self.assertIn("ON CONFLICT (version) DO NOTHING", sql)
+        self.assertNotRegex(sql, r"\\b(DROP|TRUNCATE|DELETE FROM)\\b")
+        self.assertIn("010_cp_gratuidade_notificacoes", sql)
+
     def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
         code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
         self.assertNotIn("MercadoPago", code)
