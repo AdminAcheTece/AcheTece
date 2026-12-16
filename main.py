@@ -29,6 +29,7 @@ import logging
 import json
 import requests
 from datetime import timezone
+from zoneinfo import ZoneInfo
 from unicodedata import normalize
 from sqlalchemy import inspect, text, or_, func, false, create_engine
 from sqlalchemy.orm import deferred
@@ -1141,6 +1142,7 @@ class Empresa(db.Model):
     status_pagamento = db.Column(db.String(20), default='pendente', index=True)
     data_pagamento = db.Column(db.DateTime)  # ultimo pagamento aprovado (UTC)
     assinatura_ate = db.Column(db.DateTime)  # vigencia explicita (UTC), release V1
+    assinatura_inicio_em = deferred(db.Column(db.DateTime, nullable=True))
 
     # Gratuidade de lançamento, separada da assinatura paga e do histórico financeiro.
     acesso_gratuito_inicio_em = deferred(db.Column(db.DateTime, nullable=True))
@@ -1180,12 +1182,17 @@ class Empresa(db.Model):
     def assinatura_ativa(self) -> bool:
         if (self.status_pagamento or '').strip().lower() != 'ativo':
             return False
+        agora = datetime.utcnow()
+        if _cp_gratuidade_habilitada():
+            inicio_programado = self.assinatura_inicio_em
+            if inicio_programado is not None and inicio_programado > agora:
+                return False
         if self.assinatura_ate is not None:
-            return self.assinatura_ate > datetime.utcnow()
+            return self.assinatura_ate > agora
         # Contas anteriores a release preservam a vigencia ED01.
         return bool(self.data_pagamento and (
             self.data_pagamento + timedelta(days=self._dias_por_plano(self.plano))
-        ) > datetime.utcnow())
+        ) > agora)
 
     @assinatura_ativa.expression
     def assinatura_ativa(cls):
@@ -1195,10 +1202,17 @@ class Empresa(db.Model):
              cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_ANUAL)),
             else_=cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_MENSAL),
         )
-        return and_(
+        vigente = and_(
             func.lower(func.coalesce(cls.status_pagamento, '')) == 'ativo',
             func.coalesce(cls.assinatura_ate, legacy_expiration) > func.now(),
         )
+        if _cp_gratuidade_habilitada():
+            vigente = and_(
+                vigente,
+                or_(cls.assinatura_inicio_em.is_(None),
+                    cls.assinatura_inicio_em <= func.now()),
+            )
+        return vigente
 
     @property
     def assinatura_expira_em(self):
@@ -1252,6 +1266,7 @@ class BillingIntent(db.Model):
     cancel_at_period_end = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    scheduled_start_at = deferred(db.Column(db.DateTime, nullable=True))
 
 
 class BillingPayment(db.Model):
@@ -1642,13 +1657,17 @@ def _ensure_cp_gratuidade_schema():
     required = {
         'acesso_gratuito_inicio_em', 'acesso_gratuito_ate',
         'acesso_gratuito_concedido_por', 'acesso_gratuito_origem',
+        'assinatura_inicio_em',
     }
     cols = {c['name'] for c in inspect(db.engine).get_columns('empresa')}
     missing = required - cols
     if missing:
         raise RuntimeError(
-            'Migração CP-GRAT.01 não aplicada: ' + ','.join(sorted(missing))
+            'Migrações CP-GRAT.01/04 não aplicadas: ' + ','.join(sorted(missing))
         )
+    intent_cols = {c['name'] for c in inspect(db.engine).get_columns('billing_intent')}
+    if 'scheduled_start_at' not in intent_cols:
+        raise RuntimeError('Migração CP-GRAT.04 não aplicada: billing_intent.scheduled_start_at')
     if not inspect(db.engine).has_table('cp_gratuidade_lembrete'):
         raise RuntimeError('Migração CP-GRAT.03 não aplicada: cp_gratuidade_lembrete')
     _CP_GRAT_SCHEMA_READY = True
@@ -4749,6 +4768,27 @@ def _release_base_url():
     return os.environ['ACHETECE_BILLING_CALLBACK_BASE_URL'].rstrip('/')
 
 
+def _release_paid_start(empresa, agora=None):
+    """Calcula início futuro sem consumir dias gratuitos nem sobrepor vigência paga."""
+    agora = agora or datetime.utcnow()
+    candidatos = [agora]
+    if _cp_gratuidade_habilitada():
+        fim_gratuidade = empresa.acesso_gratuito_ate
+        if fim_gratuidade is not None and fim_gratuidade > agora:
+            candidatos.append(fim_gratuidade)
+    fim_pago = empresa.assinatura_expira_em
+    if fim_pago is not None and fim_pago > agora:
+        candidatos.append(fim_pago)
+    return max(candidatos)
+
+
+def _mp_start_date_iso(data_inicio):
+    if data_inicio is None:
+        return None
+    instante_utc = data_inicio.replace(tzinfo=timezone.utc)
+    return instante_utc.astimezone(ZoneInfo('America/Sao_Paulo')).isoformat(timespec='milliseconds')
+
+
 def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
     """Conciliação servidor-servidor, atomicidade + idempotência do provedor."""
     if not _release_billing_ready() or not _env_bool('ACHETECE_RELEASE_SCHEMA_READY', False):
@@ -4821,9 +4861,13 @@ def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
                 remaining_contract = BillingIntent.query.get(active_payment.intent_id)
                 company.plano = remaining_contract.plano
                 company.status_pagamento = 'ativo'
+                if _cp_gratuidade_habilitada():
+                    company.assinatura_inicio_em = active_payment.period_start
                 company.assinatura_ate = active_payment.period_end
             else:
                 company.status_pagamento = 'pendente'
+                if _cp_gratuidade_habilitada():
+                    company.assinatura_inicio_em = None
                 company.assinatura_ate = now
             db.session.commit()
         return {'ok': True, 'aplicado': False, 'estornado': bool(prev)}
@@ -4838,21 +4882,30 @@ def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
 
     empresa = Empresa.query.filter_by(id=intent.empresa_id).with_for_update().one()
     agora = datetime.utcnow()
+    assinatura_paga_antes = bool(empresa.assinatura_ativa)
+    inicio_programado = intent.scheduled_start_at if _cp_gratuidade_habilitada() else None
     # Não sobrepor mensal e anual simultaneamente. Exigir cancelamento prévio.
-    if (empresa.assinatura_ativa and empresa.plano != intent.plano):
+    if (assinatura_paga_antes and empresa.plano != intent.plano):
         raise BillingError('Mudanca de plano exige conciliacao manual')
     if intent.plano == 'mensal':
         # Sem fatura autenticada nao se pode inferir um ciclo pelo horario atual.
         if invoice_id is None:
             raise BillingError('Mensalidade exige fatura autenticada para vigencia')
         origem, vencimento = monthly_invoice_period(invoice)
+        if inicio_programado is not None and origem < inicio_programado:
+            raise BillingError('Fatura mensal anterior ao início contratado')
         if vencimento <= agora:
             raise BillingError('Ciclo mensal ja encerrado')
         # Nao encurtar outro periodo ja pago, nem conceder mes adicional.
         vencimento_empresa = max(vencimento, empresa.assinatura_ate) if empresa.assinatura_ate else vencimento
     else:
-        # Plano anual: regra original preservada.
-        origem = max(agora, empresa.assinatura_ate) if empresa.assinatura_ate else agora
+        # Plano anual: o pagamento pode ocorrer durante a gratuidade,
+        # mas a vigência contratada começa somente após o benefício.
+        origem = max(
+            agora,
+            inicio_programado or agora,
+            empresa.assinatura_ate or agora,
+        )
         vencimento = next_expiration(origem, intent.plano)
         vencimento_empresa = vencimento
 
@@ -4865,6 +4918,8 @@ def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
     empresa.plano = intent.plano
     empresa.status_pagamento = 'ativo'
     empresa.data_pagamento = agora
+    if _cp_gratuidade_habilitada() and not assinatura_paga_antes:
+        empresa.assinatura_inicio_em = origem
     empresa.assinatura_ate = vencimento_empresa
     intent.status = ('paid' if intent.plano == 'anual' else
                      ('canceled' if intent.cancel_at_period_end else 'active'))
@@ -4925,8 +4980,15 @@ def checkout():
         return 'Uma contratacao ja esta em processamento. Contate o suporte.', 409
 
     reference = 'achetece-v1-' + uuid.uuid4().hex
+    inicio_programado = _release_paid_start(empresa)
+    scheduled_start_at = (
+        inicio_programado
+        if _cp_gratuidade_habilitada() and inicio_programado > datetime.utcnow()
+        else None
+    )
     intent = BillingIntent(empresa_id=empresa.id, external_reference=reference,
-                           plano=plano, amount_cents=cents, currency='BRL', status='created')
+                           plano=plano, amount_cents=cents, currency='BRL', status='created',
+                           scheduled_start_at=scheduled_start_at)
     db.session.add(intent)
     db.session.commit()
     try:
@@ -4972,7 +5034,9 @@ def checkout():
                     raise BillingError('Pagador HML: fonte de identidade nao configurada')
             result = client.create_monthly_subscription(
                 email=payer_email, reference=reference, cents=cents,
-                return_url=_release_base_url() + '/pagamento_pendente')
+                return_url=_release_base_url() + '/pagamento_pendente',
+                start_date=_mp_start_date_iso(intent.scheduled_start_at)
+                    if intent.scheduled_start_at else None)
         else:
             sdk_local = _mp_sdk()
             preference_response = sdk_local.preference().create({
