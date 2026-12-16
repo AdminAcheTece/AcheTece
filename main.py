@@ -2947,24 +2947,27 @@ def painel_malharia():
             .all()
     )
 
-    # ED01: painel e resultados públicos usam o mesmo status/validade.
-    # Exibir o painel jamais altera status ou data de pagamento no banco.
+    # O acesso público pode decorrer de assinatura paga ou gratuidade vigente.
     is_ativa = bool(emp.assinatura_ativa)
-    vencimento_proximo = emp.assinatura_expira_em.date() if emp.assinatura_expira_em else None
+    gratuidade_ativa = bool(emp.gratuidade_ativa)
+    acesso_ativo = is_ativa or gratuidade_ativa
+    if gratuidade_ativa and not is_ativa:
+        vencimento_proximo = emp.acesso_gratuito_ate.date()
+    else:
+        vencimento_proximo = emp.assinatura_expira_em.date() if emp.assinatura_expira_em else None
     hoje = datetime.utcnow().date()
     dias_restantes = ((vencimento_proximo - hoje).days
                       if vencimento_proximo is not None else None)
 
-    # ✅ CTA de pagamento no painel (pendente/vencida ou vencendo em breve)
-    # Você pode usar isso no template para mostrar o banner/botões.
-    mostrar_pagamento = (not is_ativa)
-    if (is_ativa is True) and (dias_restantes is not None) and (dias_restantes <= 7):
+    # Durante a gratuidade, o checkout fica em destaque somente nos últimos 7 dias.
+    mostrar_pagamento = not acesso_ativo
+    if (acesso_ativo is True) and (dias_restantes is not None) and (dias_restantes <= 7):
         mostrar_pagamento = True
 
     checklist = {
         "perfil_ok": all(_empresa_basica_completa(emp)),
         "teares_ok": _conta_teares(emp.id) > 0,
-        "plano_ok": is_ativa or DEMO_MODE,  # <--- aqui é "or"
+        "plano_ok": acesso_ativo or DEMO_MODE,
         "step": step,
     }
 
@@ -2992,6 +2995,8 @@ def painel_malharia():
         empresa=emp,
         teares=teares,
         assinatura_ativa=is_ativa,
+        gratuidade_ativa=gratuidade_ativa,
+        acesso_publicacao_ativo=acesso_ativo,
         checklist=checklist,
         step=step,
         notificacoes=notif_count,
