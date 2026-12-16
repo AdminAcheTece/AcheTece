@@ -1,0 +1,35 @@
+name: CP045 HML 7.39B calendar simulation
+on:
+  push:
+    branches:
+      - feature/cp045-hml-737a-gratuidade-dinamica
+    paths:
+      - '.github/workflows/cp045-hml-739b.yml'
+      - 'cp045_calendar_739b.py'
+      - 'cp045_adapter_737b.py'
+      - 'cp045_trial_737a.py'
+      - 'tests/test_cp045_739b_calendar.py'
+permissions:
+  contents: read
+jobs:
+  calendar-simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Confirm isolated offline scope
+        run: |
+          python - <<'PY'
+          import os
+          assert os.environ.get("GITHUB_ACTIONS") == "true"
+          assert not os.environ.get("RENDER_SERVICE_ID")
+          assert not os.environ.get("MP_ACCESS_TOKEN")
+          print("CP045_739B_OFFLINE_SCOPE_OK", flush=True)
+          PY
+      - name: Calendar and fail-closed regression
+        run: python -m unittest discover -s tests -p 'test_cp045_739b_calendar.py' -v
