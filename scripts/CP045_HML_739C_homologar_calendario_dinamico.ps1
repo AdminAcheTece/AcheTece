@@ -206,9 +206,24 @@ function Test-SourceTestPayment {
     $payment = Invoke-MP -Method GET -Path ("v1/payments/" + $sourcePaymentId)
 
     Assert-CP045 ([string]$payment.id -eq $sourcePaymentId) "Pagamento de origem: ID divergente."
+
+    # Diagnostico local nao sensivel antes das assercoes de identidade.
+    # O operador compara o payer_id retornado com o User ID do painel e
+    # com ACHETECE_HML_TEST_BUYER_USER_ID no Render; nenhum email e exibido.
+    $actualPayerId = [string]$payment.payer.id
+    Write-Host ""
+    Write-Host "Diagnostico somente leitura do pagamento de origem:"
+    Write-Host ("Pagamento final: " + $sourcePaymentId.Substring([Math]::Max(0,$sourcePaymentId.Length-6)))
+    Write-Host ("Status aprovado: " + ([string]$payment.status -eq "approved"))
+    Write-Host ("Vendedor esperado confere: " + ([string]$payment.collector_id -eq $ExpectedSellerId))
+    Write-Host ("User ID do comprador retornado: " + $actualPayerId)
+    Write-Host ("Comprador esperado confere: " + ($actualPayerId -eq $ExpectedBuyerId))
+    Write-Host ("Moeda BRL: " + ([string]$payment.currency_id -eq "BRL"))
+    Write-Host ""
+
     Assert-CP045 ([string]$payment.status -eq "approved") "Pagamento de origem nao esta aprovado."
     Assert-CP045 ([string]$payment.collector_id -eq $ExpectedSellerId) "Pagamento de origem: vendedor divergente."
-    Assert-CP045 ([string]$payment.payer.id -eq $ExpectedBuyerId) "Pagamento de origem: comprador divergente."
+    Assert-CP045 ($actualPayerId -eq $ExpectedBuyerId) "Pagamento de origem: comprador divergente. Compare o User ID retornado acima com ACHETECE_HML_TEST_BUYER_USER_ID no Render e com o User ID da conta Comprador no painel Mercado Pago."
     Assert-CP045 ([string]$payment.currency_id -eq "BRL") "Pagamento de origem: moeda divergente."
 
     $email = ([string]$payment.payer.email).Trim().ToLowerInvariant()
