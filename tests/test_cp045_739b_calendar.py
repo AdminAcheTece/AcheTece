@@ -61,6 +61,7 @@ class Calendar739B(unittest.TestCase):
     def test_ten_year_daily_sweep_three_times_and_three_creation_instants(self):
         fixed_180_failures = 0
         fixed_182_failures = 0
+        min_days = 999
         max_days = 0
         scenarios = 0
         for year in range(2027, 2037):
@@ -70,6 +71,7 @@ class Calendar739B(unittest.TestCase):
                     start = datetime(day.year, day.month, day.day, hour, minute, second, tzinfo=BR)
                     expires = start + timedelta(minutes=30)
                     p = planejar(start, expires)
+                    min_days = min(min_days, p.dias_trial)
                     max_days = max(max_days, p.dias_trial)
                     if start + timedelta(days=180) < p.minimo_calendario:
                         fixed_180_failures += 1
@@ -82,10 +84,11 @@ class Calendar739B(unittest.TestCase):
                         scenarios += 1
                 day += timedelta(days=1)
         self.assertEqual(scenarios, 32877)
+        self.assertEqual(min_days, 182)
         self.assertEqual(max_days, 185)
         self.assertEqual(fixed_180_failures, 10959)
         self.assertGreater(fixed_182_failures, 0)
-        print("CP045_739B_DAILY_SWEEP_OK scenarios=32877 max_trial_days=185 fixed180_early=10959 fixed182_early=" + str(fixed_182_failures), flush=True)
+        print("CP045_739B_DAILY_SWEEP_OK scenarios=32877 trial_days=182..185 fixed180_early=10959 fixed182_early=" + str(fixed_182_failures), flush=True)
 
     def test_reservation_crossing_midnight_at_month_end(self):
         start = dt(2027, 3, 30, 23, 59, 30)
