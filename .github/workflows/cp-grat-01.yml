@@ -1,5 +1,8 @@
 name: AcheTece CP-GRAT.01 — automatic 90-day launch gratuity
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - feature/cp-grat-01-gratuidade-automatica-90-dias
