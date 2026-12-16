@@ -769,6 +769,7 @@
      (empresa.nome_fantasia if empresa and empresa.nome_fantasia else
       (empresa.razao_social if empresa and empresa.razao_social else 'Minha Malharia'))) %}
 {% set _assin_ativa = (assinatura_ativa if assinatura_ativa is defined else False) %}
+{% set _gratuidade_ativa = (gratuidade_ativa if gratuidade_ativa is defined else False) %}
 {% set lista_teares =
     (teares if teares is defined and teares is not none
      else (empresa.teares if empresa and empresa.teares else [])) %}
@@ -780,7 +781,7 @@
 {% set venc_fmt = (vencimento_proximo.strftime('%d/%m/%Y') if vencimento_proximo else '') %}
 
 {# Mostra bloco completo quando: pendente OU faltam <=7 dias #}
-{% set banner_full = (not _assin_ativa) or (dias is not none and dias <= 7) %}
+{% set banner_full = ((not _assin_ativa) and (not _gratuidade_ativa)) or (dias is not none and dias <= 7) %}
 {% set is_anual = ('anual' in plano_sel) %}
 
 {% set chat_count = (chat_nao_lidos if chat_nao_lidos is defined else 0) %}
@@ -1012,7 +1013,11 @@
               <div class="sub-left">
                 <div class="sub-title">Assinatura</div>
                 <div class="sub-sub">
-                  <span class="meta-plano">Plano: <strong>{% if is_anual %}Anual{% else %}Mensal{% endif %}</strong></span>
+                  {% if _gratuidade_ativa %}
+                    <span class="meta-plano"><strong>Gratuidade promocional</strong></span>
+                  {% else %}
+                    <span class="meta-plano">Plano: <strong>{% if is_anual %}Anual{% else %}Mensal{% endif %}</strong></span>
+                  {% endif %}
                   {% if venc_fmt %}
                     <span class="meta-venc">• Vence em <strong>{{ venc_fmt }}</strong></span>
                   {% endif %}
@@ -1020,7 +1025,13 @@
               </div>
 
               <div class="sub-right">
-                {% if _assin_ativa %}
+                {% if _gratuidade_ativa and not _assin_ativa %}
+                  {% if dias is not none and dias <= 7 %}
+                    <span class="sub-pill warn">Gratuidade vencendo</span>
+                  {% else %}
+                    <span class="sub-pill ok">Gratuidade ativa</span>
+                  {% endif %}
+                {% elif _assin_ativa %}
                   {% if dias is not none and dias <= 7 %}
                     <span class="sub-pill warn">Vencendo</span>
                   {% else %}
@@ -1039,6 +1050,12 @@
             </summary>
 
             <div class="sub-body">
+              {% if _gratuidade_ativa and not _assin_ativa %}
+                <div class="sub-note">
+                  <strong>Seu período gratuito está ativo</strong>
+                  <p>Você mantém seus teares publicados até {{ venc_fmt }}. Se contratar agora, a vigência paga começa após o encerramento da gratuidade.</p>
+                </div>
+              {% endif %}
               <div class="sub-note">
                 <strong>Como funciona</strong>
                 <ul>
@@ -1076,7 +1093,13 @@
                 </button>
 
                 <div class="sub-actions">
-                  <span class="sub-hint">Você será redirecionado(a) ao Mercado Pago.</span>
+                  <span class="sub-hint">
+                    {% if _gratuidade_ativa and not _assin_ativa %}
+                      A vigência paga começará após o fim da gratuidade.
+                    {% else %}
+                      Você será redirecionado(a) ao Mercado Pago.
+                    {% endif %}
+                  </span>
                   {% if pode_cancelar_recorrencia %}
                   <form method="POST" action="{{ url_for('cancelar_assinatura') }}" onsubmit="return confirm('Cancelar futuras cobranças mensais? Seu acesso permanece até o vencimento.');" style="display:inline-block;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1084,7 +1107,7 @@
                   </form>
                   {% endif %}
                   <a id="subCta" class="btn" href="{{ url_for('checkout', plano=('anual' if is_anual else 'mensal')) }}">
-                    {% if _assin_ativa %}Renovar agora{% else %}Continuar para pagamento{% endif %}
+                    {% if _gratuidade_ativa and not _assin_ativa %}Contratar plano{% elif _assin_ativa %}Renovar agora{% else %}Continuar para pagamento{% endif %}
                   </a>
                 </div>
               </div>

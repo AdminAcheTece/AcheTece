@@ -29,8 +29,10 @@ import logging
 import json
 import requests
 from datetime import timezone
+from zoneinfo import ZoneInfo
 from unicodedata import normalize
-from sqlalchemy import inspect, text, or_, func, create_engine
+from sqlalchemy import inspect, text, or_, func, false, create_engine
+from sqlalchemy.orm import deferred
 from sqlalchemy.exc import OperationalError
 from pathlib import Path
 import random
@@ -58,6 +60,17 @@ from email.message import EmailMessage
 # === Configurações/Constantes do AcheTece ===
 # Dica: você pode ajustar pelo ambiente do Render: ASSIN_TOLERANCIA_DIAS=1..3
 TOLERANCIA_DIAS = int(os.getenv("ASSIN_TOLERANCIA_DIAS", "1"))
+
+# Campanha única de lançamento: ativada somente por link oficial e cadastro completo.
+CAMPANHA_GRATUIDADE_LANCAMENTO = "LANCAMENTO90"
+DIAS_GRATUIDADE_LANCAMENTO = 90
+SESSION_CAMPANHA_GRATUIDADE = "achetece_campanha_cadastro"
+SESSION_CAMPANHA_EMPRESA_PENDENTE = "achetece_campanha_empresa_pendente"
+ENV_GRATUIDADE_90D = "ACHETECE_GRATUIDADE_90D_ENABLED"
+_CP_GRAT_SCHEMA_READY = False
+
+def _cp_gratuidade_habilitada():
+    return _env_bool(ENV_GRATUIDADE_90D, False) and _CP_GRAT_SCHEMA_READY
 
 # Se existir a linha antiga, deixe comentada para não confundir:
 # ASSINATURA_GRACA_DIAS = 35  # (obsoleto; não usamos mais)
@@ -1129,6 +1142,13 @@ class Empresa(db.Model):
     status_pagamento = db.Column(db.String(20), default='pendente', index=True)
     data_pagamento = db.Column(db.DateTime)  # ultimo pagamento aprovado (UTC)
     assinatura_ate = db.Column(db.DateTime)  # vigencia explicita (UTC), release V1
+    assinatura_inicio_em = deferred(db.Column(db.DateTime, nullable=True))
+
+    # Gratuidade de lançamento, separada da assinatura paga e do histórico financeiro.
+    acesso_gratuito_inicio_em = deferred(db.Column(db.DateTime, nullable=True))
+    acesso_gratuito_ate = deferred(db.Column(db.DateTime, nullable=True, index=True))
+    acesso_gratuito_concedido_por = deferred(db.Column(db.String(80), nullable=True))
+    acesso_gratuito_origem = deferred(db.Column(db.String(40), nullable=True))
 
     teares = db.relationship('Tear', backref='empresa', lazy=True, cascade="all, delete-orphan")
 
@@ -1162,12 +1182,17 @@ class Empresa(db.Model):
     def assinatura_ativa(self) -> bool:
         if (self.status_pagamento or '').strip().lower() != 'ativo':
             return False
+        agora = datetime.utcnow()
+        if _cp_gratuidade_habilitada():
+            inicio_programado = self.assinatura_inicio_em
+            if inicio_programado is not None and inicio_programado > agora:
+                return False
         if self.assinatura_ate is not None:
-            return self.assinatura_ate > datetime.utcnow()
+            return self.assinatura_ate > agora
         # Contas anteriores a release preservam a vigencia ED01.
         return bool(self.data_pagamento and (
             self.data_pagamento + timedelta(days=self._dias_por_plano(self.plano))
-        ) > datetime.utcnow())
+        ) > agora)
 
     @assinatura_ativa.expression
     def assinatura_ativa(cls):
@@ -1177,10 +1202,17 @@ class Empresa(db.Model):
              cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_ANUAL)),
             else_=cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_MENSAL),
         )
-        return and_(
+        vigente = and_(
             func.lower(func.coalesce(cls.status_pagamento, '')) == 'ativo',
             func.coalesce(cls.assinatura_ate, legacy_expiration) > func.now(),
         )
+        if _cp_gratuidade_habilitada():
+            vigente = and_(
+                vigente,
+                or_(cls.assinatura_inicio_em.is_(None),
+                    cls.assinatura_inicio_em <= func.now()),
+            )
+        return vigente
 
     @property
     def assinatura_expira_em(self):
@@ -1189,6 +1221,35 @@ class Empresa(db.Model):
         if self.data_pagamento is None:
             return None
         return self.data_pagamento + timedelta(days=self._dias_por_plano(self.plano))
+
+    @hybrid_property
+    def gratuidade_ativa(self):
+        if not _cp_gratuidade_habilitada():
+            return False
+        inicio = self.acesso_gratuito_inicio_em
+        fim = self.acesso_gratuito_ate
+        agora = datetime.utcnow()
+        return bool(inicio and fim and inicio <= agora < fim)
+
+    @gratuidade_ativa.expression
+    def gratuidade_ativa(cls):
+        if not _cp_gratuidade_habilitada():
+            return false()
+        return and_(
+            cls.acesso_gratuito_inicio_em.isnot(None),
+            cls.acesso_gratuito_inicio_em <= func.now(),
+            cls.acesso_gratuito_ate > func.now(),
+        )
+
+    @hybrid_property
+    def acesso_publicacao_ativo(self):
+        return bool(self.assinatura_ativa or self.gratuidade_ativa)
+
+    @acesso_publicacao_ativo.expression
+    def acesso_publicacao_ativo(cls):
+        if not _cp_gratuidade_habilitada():
+            return cls.assinatura_ativa
+        return or_(cls.assinatura_ativa, cls.gratuidade_ativa)
 
 
 class BillingIntent(db.Model):
@@ -1205,6 +1266,7 @@ class BillingIntent(db.Model):
     cancel_at_period_end = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    scheduled_start_at = deferred(db.Column(db.DateTime, nullable=True))
 
 
 class BillingPayment(db.Model):
@@ -1218,6 +1280,21 @@ class BillingPayment(db.Model):
     period_start = db.Column(db.DateTime, nullable=False)
     period_end = db.Column(db.DateTime, nullable=False)
     processed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class GratuidadeLembrete(db.Model):
+    __tablename__ = 'cp_gratuidade_lembrete'
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_id = db.Column(db.Integer, db.ForeignKey('empresa.id'), nullable=False, index=True)
+    chave = db.Column(db.String(20), nullable=False)
+    titulo = db.Column(db.String(160), nullable=False)
+    mensagem = db.Column(db.String(500), nullable=False)
+    email_status = db.Column(db.String(20), nullable=False, default='pendente')
+    email_enviado_em = db.Column(db.DateTime, nullable=True)
+    criado_em = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (
+        UniqueConstraint('empresa_id', 'chave', name='uq_cp_gratuidade_lembrete_empresa_chave'),
+    )
 
 
 class Tear(db.Model):
@@ -1571,11 +1648,46 @@ def _boot_ensure_empresa_plano_column():
     except Exception as e:
         app.logger.warning(f"[BOOT] erro garantindo empresa.plano: {e}")
 
+def _ensure_cp_gratuidade_schema():
+    """Ativa a leitura da gratuidade somente após confirmar a migração no banco atual."""
+    global _CP_GRAT_SCHEMA_READY
+    _CP_GRAT_SCHEMA_READY = False
+    if not _env_bool(ENV_GRATUIDADE_90D, False):
+        return
+    required = {
+        'acesso_gratuito_inicio_em', 'acesso_gratuito_ate',
+        'acesso_gratuito_concedido_por', 'acesso_gratuito_origem',
+        'assinatura_inicio_em',
+    }
+    cols = {c['name'] for c in inspect(db.engine).get_columns('empresa')}
+    missing = required - cols
+    if missing:
+        raise RuntimeError(
+            'Migrações CP-GRAT.01/04 não aplicadas: ' + ','.join(sorted(missing))
+        )
+    intent_cols = {c['name'] for c in inspect(db.engine).get_columns('billing_intent')}
+    if 'scheduled_start_at' not in intent_cols:
+        raise RuntimeError('Migração CP-GRAT.04 não aplicada: billing_intent.scheduled_start_at')
+    if not inspect(db.engine).has_table('cp_gratuidade_lembrete'):
+        raise RuntimeError('Migração CP-GRAT.03 não aplicada: cp_gratuidade_lembrete')
+    _CP_GRAT_SCHEMA_READY = True
+
+
 def _ensure_release_billing_schema():
     """Fail closed until DBA applies release V1 migration in an isolated DB."""
     cols = {c['name'] for c in inspect(db.engine).get_columns('empresa')}
     if 'assinatura_ate' not in cols:
         raise RuntimeError('Migração release V1 não aplicada: empresa.assinatura_ate')
+    if _env_bool(ENV_GRATUIDADE_90D, False):
+        required_trial_cols = {
+            'acesso_gratuito_inicio_em', 'acesso_gratuito_ate',
+            'acesso_gratuito_concedido_por', 'acesso_gratuito_origem',
+        }
+        missing_trial_cols = required_trial_cols - cols
+        if missing_trial_cols:
+            raise RuntimeError(
+                'Migração CP-GRAT.01 não aplicada: ' + ','.join(sorted(missing_trial_cols))
+            )
     for table in ('billing_intent', 'billing_payment'):
         if not inspect(db.engine).has_table(table):
             raise RuntimeError(f'Migração release V1 não aplicada: {table}')
@@ -1614,6 +1726,7 @@ def _run_bootstrap_once():
         _ensure_empresa_address_columns()
         _ensure_empresa_foto_column()
         _ensure_teares_pistas_cols()
+        _ensure_cp_gratuidade_schema()
 
         # 3) auth + vinculação user_id (pode fazer SELECT minimalista)
         _ensure_auth_layer_and_link()
@@ -1827,9 +1940,100 @@ def _render_try(candidatos: list[str], **ctx):
     return render_template_string("<h2>Página temporária</h2><p>Conteúdo indisponível.</p>")
 
 def _get_notificacoes(empresa_id):
-    # Troque por consulta real quando tiver o banco
-    items = []  # ex.: [{"titulo":"Novo contato","mensagem":"João enviou msg"}]
-    return len(items), items
+    """Notificações persistidas do portal, em ordem cronológica inversa."""
+    if not _cp_gratuidade_habilitada():
+        return 0, []
+    try:
+        registros = (GratuidadeLembrete.query
+                     .filter_by(empresa_id=empresa_id)
+                     .order_by(GratuidadeLembrete.criado_em.desc(),
+                               GratuidadeLembrete.id.desc())
+                     .limit(10).all())
+        items = [{'titulo': item.titulo, 'mensagem': item.mensagem}
+                 for item in registros]
+        return len(items), items
+    except Exception:
+        db.session.rollback()
+        app.logger.warning('[CP-GRAT.03] notificações do portal indisponíveis')
+        return 0, []
+
+
+@app.cli.command('enviar-lembretes-gratuidade')
+def enviar_lembretes_gratuidade():
+    """Gera avisos de 7 dias, 1 dia e vencimento; portal e e-mail são idempotentes."""
+    _ensure_cp_gratuidade_schema()
+    if not _cp_gratuidade_habilitada():
+        raise RuntimeError('CP-GRAT.03 indisponível: migrações e flag de gratuidade não confirmadas.')
+
+    agora = datetime.utcnow()
+    empresas = (Empresa.query
+                .filter(Empresa.acesso_gratuito_inicio_em.isnot(None),
+                        Empresa.acesso_gratuito_ate.isnot(None)).all())
+    criadas = 0
+    emails = 0
+
+    for empresa in empresas:
+        dias = (empresa.acesso_gratuito_ate.date() - agora.date()).days
+        eventos = []
+        if dias == 7:
+            eventos.append(('7d', 'Sua gratuidade termina em 7 dias',
+                            'Seu período gratuito do AcheTece termina em 7 dias. Consulte os planos mensal e anual no seu painel.'))
+        if dias == 1:
+            eventos.append(('1d', 'Sua gratuidade termina amanhã',
+                            'Seu período gratuito do AcheTece termina amanhã. Escolha seu plano mensal ou anual para manter seus teares publicados.'))
+        if dias <= 0:
+            eventos.append(('expirada', 'Seu período gratuito foi encerrado',
+                            'Seu período gratuito terminou. A publicação dos teares está suspensa até a contratação de um plano mensal ou anual.'))
+
+        for chave, titulo, mensagem in eventos:
+            item = GratuidadeLembrete.query.filter_by(
+                empresa_id=empresa.id, chave=chave
+            ).first()
+            if item is None:
+                db.session.add(GratuidadeLembrete(
+                    empresa_id=empresa.id, chave=chave,
+                    titulo=titulo, mensagem=mensagem,
+                    email_status='pendente',
+                ))
+                db.session.commit()
+                criadas += 1
+
+        # Reprocessa e-mails pendentes anteriores, mesmo após o dia-alvo.
+        pendentes = GratuidadeLembrete.query.filter_by(
+            empresa_id=empresa.id, email_status='pendente'
+        ).order_by(GratuidadeLembrete.id.asc()).all()
+        for item in pendentes:
+            texto = (
+                f"Olá, {empresa.apelido or empresa.nome}.\n\n"
+                f"{item.mensagem}\n\n"
+                "Acesse o AcheTece para consultar as opções de assinatura."
+            )
+            html = render_template_string(
+                "<p>Olá, <strong>{{ nome }}</strong>.</p><p>{{ mensagem }}</p>"
+                "<p>Acesse o AcheTece para consultar os planos disponíveis.</p>",
+                nome=(empresa.apelido or empresa.nome), mensagem=item.mensagem,
+            )
+            try:
+                ok = send_email(
+                    to=empresa.email,
+                    subject=f'AcheTece: {item.titulo}',
+                    html=html,
+                    text=texto,
+                )
+                if _env_bool('MAIL_SUPPRESS_SEND', False):
+                    item.email_status = 'suprimido'
+                elif ok:
+                    item.email_status = 'enviado'
+                    item.email_enviado_em = agora
+                    emails += 1
+                else:
+                    item.email_status = 'pendente'
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                app.logger.warning('[CP-GRAT.03] falha no envio de notificação empresa_id=%s', empresa.id)
+
+    print(f'CP-GRAT.03: {criadas} notificações criadas; {emails} e-mails enviados.')
 
 # --------------------------------------------------------------------
 # INDEX
@@ -1906,7 +2110,7 @@ def index():
 
         # ED01: filtro OBRIGATÓRIO, sem fallback permissivo.
         # Em caso de falha de DB/SQL, o tratamento da rota não publica resultados.
-        q_base = q_base.filter(Empresa.assinatura_ativa)
+        q_base = q_base.filter(Empresa.acesso_publicacao_ativo)
 
         opcoes = {"tipo": [], "diâmetro": [], "galga": [], "estado": [], "cidade": []}
         from collections import defaultdict
@@ -2744,24 +2948,27 @@ def painel_malharia():
             .all()
     )
 
-    # ED01: painel e resultados públicos usam o mesmo status/validade.
-    # Exibir o painel jamais altera status ou data de pagamento no banco.
+    # O acesso público pode decorrer de assinatura paga ou gratuidade vigente.
     is_ativa = bool(emp.assinatura_ativa)
-    vencimento_proximo = emp.assinatura_expira_em.date() if emp.assinatura_expira_em else None
+    gratuidade_ativa = bool(emp.gratuidade_ativa)
+    acesso_ativo = is_ativa or gratuidade_ativa
+    if gratuidade_ativa and not is_ativa:
+        vencimento_proximo = emp.acesso_gratuito_ate.date()
+    else:
+        vencimento_proximo = emp.assinatura_expira_em.date() if emp.assinatura_expira_em else None
     hoje = datetime.utcnow().date()
     dias_restantes = ((vencimento_proximo - hoje).days
                       if vencimento_proximo is not None else None)
 
-    # ✅ CTA de pagamento no painel (pendente/vencida ou vencendo em breve)
-    # Você pode usar isso no template para mostrar o banner/botões.
-    mostrar_pagamento = (not is_ativa)
-    if (is_ativa is True) and (dias_restantes is not None) and (dias_restantes <= 7):
+    # Durante a gratuidade, o checkout fica em destaque somente nos últimos 7 dias.
+    mostrar_pagamento = not acesso_ativo
+    if (acesso_ativo is True) and (dias_restantes is not None) and (dias_restantes <= 7):
         mostrar_pagamento = True
 
     checklist = {
         "perfil_ok": all(_empresa_basica_completa(emp)),
         "teares_ok": _conta_teares(emp.id) > 0,
-        "plano_ok": is_ativa or DEMO_MODE,  # <--- aqui é "or"
+        "plano_ok": acesso_ativo or DEMO_MODE,
         "step": step,
     }
 
@@ -2789,6 +2996,8 @@ def painel_malharia():
         empresa=emp,
         teares=teares,
         assinatura_ativa=is_ativa,
+        gratuidade_ativa=gratuidade_ativa,
+        acesso_publicacao_ativo=acesso_ativo,
         checklist=checklist,
         step=step,
         notificacoes=notif_count,
@@ -3467,8 +3676,59 @@ def teares_form():
 # --------------------------------------------------------------------
 # Cadastro
 # --------------------------------------------------------------------
+def _capturar_campanha_gratuidade():
+    codigo = (request.args.get("campanha") or "").strip().upper()
+    if codigo == CAMPANHA_GRATUIDADE_LANCAMENTO:
+        session[SESSION_CAMPANHA_GRATUIDADE] = CAMPANHA_GRATUIDADE_LANCAMENTO
+
+
+def _conceder_gratuidade_automatica(empresa):
+    if not _cp_gratuidade_habilitada():
+        return False
+    if session.get(SESSION_CAMPANHA_GRATUIDADE) != CAMPANHA_GRATUIDADE_LANCAMENTO:
+        return False
+    if session.get(SESSION_CAMPANHA_EMPRESA_PENDENTE) != empresa.id:
+        return False
+    if any((
+        empresa.acesso_gratuito_inicio_em is not None,
+        empresa.acesso_gratuito_ate is not None,
+        empresa.acesso_gratuito_concedido_por is not None,
+        empresa.acesso_gratuito_origem is not None,
+        empresa.assinatura_ativa,
+    )):
+        return False
+    # Cadastro completo: exige os mesmos dados obrigatórios do formulário final.
+    endereco = (getattr(empresa, "endereco", None)
+                or getattr(empresa, "logradouro", None)
+                or getattr(empresa, "endereco_completo", None) or "")
+    cep = re.sub(r"\D", "", str(getattr(empresa, "cep", None) or getattr(empresa, "CEP", "") or ""))
+    if not all((
+        (empresa.nome or "").strip(), (empresa.email or "").strip(),
+        (empresa.cidade or "").strip(), (empresa.estado or "").strip(),
+        (empresa.telefone or "").strip(), (empresa.responsavel_nome or "").strip(),
+        str(endereco).strip(), len(cep) == 8,
+    )):
+        return False
+    inicio = datetime.utcnow()
+    empresa.acesso_gratuito_inicio_em = inicio
+    empresa.acesso_gratuito_ate = inicio + timedelta(days=DIAS_GRATUIDADE_LANCAMENTO)
+    empresa.acesso_gratuito_concedido_por = "sistema"
+    empresa.acesso_gratuito_origem = CAMPANHA_GRATUIDADE_LANCAMENTO
+    app.logger.info(
+        "[CP-GRAT.01] gratuidade concedida empresa_id=%s inicio_utc=%s fim_utc=%s",
+        empresa.id, inicio.isoformat(), empresa.acesso_gratuito_ate.isoformat(),
+    )
+    return True
+
+
+def _limpar_sessao_campanha_gratuidade():
+    session.pop(SESSION_CAMPANHA_GRATUIDADE, None)
+    session.pop(SESSION_CAMPANHA_EMPRESA_PENDENTE, None)
+
+
 @app.get("/cadastro", endpoint="cadastro_get")
 def cadastro_get():
+    _capturar_campanha_gratuidade()
     email = (request.args.get("email") or "").strip().lower()
     try:
         return render_template("cadastro.html", email=email)
@@ -3548,6 +3808,8 @@ def cadastro_post():
 
     session["empresa_id"] = nova.id
     session["empresa_apelido"] = nova.apelido or nova.nome or email.split("@")[0]
+    if session.get(SESSION_CAMPANHA_GRATUIDADE) == CAMPANHA_GRATUIDADE_LANCAMENTO:
+        session[SESSION_CAMPANHA_EMPRESA_PENDENTE] = nova.id
     flash("Conta criada! Complete os dados da sua empresa para continuar.", "success")
     return redirect(url_for("editar_empresa"))
 
@@ -3660,7 +3922,7 @@ def exportar():
     galga    = to_int(filtros_raw['galga'])
     diametro = to_float(filtros_raw['diâmetro'])
     # ED01: a exportação pública deve seguir a mesma regra da Home.
-    query = Tear.query.join(Empresa).filter(Empresa.assinatura_ativa)
+    query = Tear.query.join(Empresa).filter(Empresa.acesso_publicacao_ativo)
     if filtros_raw['tipo']:
         query = query.filter(Tear.tipo == filtros_raw['tipo'])
     if diametro is not None:
@@ -3696,6 +3958,7 @@ def exportar():
 # --------------------------------------------------------------------
 @app.route('/cadastrar_empresa', methods=['GET', 'POST'])
 def cadastrar_empresa():
+    _capturar_campanha_gratuidade()
     estados = ['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO']
     if request.method == 'POST':
         nome  = (request.form['nome'] or '').strip()
@@ -3782,7 +4045,12 @@ def cadastrar_empresa():
         _set_if_has(nova_empresa, ["cep","CEP"], cep_digits)
 
         db.session.add(nova_empresa)
+        db.session.flush()
+        if session.get(SESSION_CAMPANHA_GRATUIDADE) == CAMPANHA_GRATUIDADE_LANCAMENTO:
+            session[SESSION_CAMPANHA_EMPRESA_PENDENTE] = nova_empresa.id
+            _conceder_gratuidade_automatica(nova_empresa)
         db.session.commit()
+        _limpar_sessao_campanha_gratuidade()
 
         session['empresa_id'] = nova_empresa.id
         session['empresa_apelido'] = nova_empresa.apelido or nova_empresa.nome or nova_empresa.email.split('@')[0]
@@ -3903,7 +4171,9 @@ def editar_empresa():
     if senha:
         empresa.senha = generate_password_hash(senha)
 
+    _conceder_gratuidade_automatica(empresa)
     db.session.commit()
+    _limpar_sessao_campanha_gratuidade()
     session['empresa_apelido'] = empresa.apelido or empresa.nome or empresa.email.split('@')[0]
     return redirect(url_for('editar_empresa', ok=1))
 
@@ -4061,6 +4331,70 @@ def admin_empresas():
         data_fim=data_fim,
         plano=f_plano,                 # <- NOVO: devolve pro template manter seleção
     )
+
+@app.get('/admin/gratuidades')
+@login_admin_requerido
+def admin_gratuidades():
+    """Painel somente leitura para acompanhamento dos prazos promocionais."""
+    if not _cp_gratuidade_habilitada():
+        return 'Acompanhamento de gratuidades indisponível até a migração do banco.', 503
+
+    agora = datetime.utcnow()
+    query = Empresa.query.filter(Empresa.acesso_gratuito_inicio_em.isnot(None))
+    busca = (request.args.get('q') or '').strip()
+    situacao = (request.args.get('situacao') or 'todas').strip().lower()
+
+    total = query.count()
+    vigentes_q = query.filter(
+        Empresa.acesso_gratuito_inicio_em <= agora,
+        Empresa.acesso_gratuito_ate > agora,
+    )
+    vencendo_q = vigentes_q.filter(
+        Empresa.acesso_gratuito_ate <= agora + timedelta(days=7)
+    )
+    encerradas_q = query.filter(Empresa.acesso_gratuito_ate <= agora)
+
+    indicadores = {
+        'total': total,
+        'vigentes': vigentes_q.count(),
+        'vencendo': vencendo_q.count(),
+        'encerradas': encerradas_q.count(),
+    }
+
+    if situacao == 'vigente':
+        query = vigentes_q
+    elif situacao == 'vencendo':
+        query = vencendo_q
+    elif situacao == 'encerrada':
+        query = encerradas_q
+
+    if busca:
+        termo = '%' + busca.replace('%', r'\\%').replace('_', r'\\_') + '%'
+        query = query.filter(or_(
+            Empresa.nome.ilike(termo),
+            Empresa.apelido.ilike(termo),
+            Empresa.email.ilike(termo),
+        ))
+
+    pagina = max(1, request.args.get('pagina', 1, type=int) or 1)
+    por_pagina = 20
+    registros = (query.order_by(Empresa.acesso_gratuito_ate.asc(), Empresa.id.asc())
+                 .offset((pagina - 1) * por_pagina).limit(por_pagina).all())
+    total_filtrado = query.count()
+    total_paginas = max(1, (total_filtrado + por_pagina - 1) // por_pagina)
+
+    return render_template(
+        'admin_gratuidades.html',
+        registros=registros,
+        indicadores=indicadores,
+        busca=busca,
+        situacao=situacao,
+        pagina=pagina,
+        total_paginas=total_paginas,
+        agora=agora,
+        limite_vencimento=agora + timedelta(days=7),
+    )
+
 
 @app.route('/admin/editar_status/<int:empresa_id>', methods=['POST'])
 @login_admin_requerido
@@ -4229,7 +4563,7 @@ def utils_empresas_json():
     escopo = (request.args.get("escopo") or "demo").lower()
     uf = request.args.get("uf")
     # ED01: rota sem autenticação também não pode divulgar empresas vencidas.
-    q = Empresa.query.filter(Empresa.assinatura_ativa)
+    q = Empresa.query.filter(Empresa.acesso_publicacao_ativo)
     if escopo == "demo":
         q = q.filter(DEMO_FILTER)
     elif escopo == "pagantes":
@@ -4440,6 +4774,27 @@ def _release_base_url():
     return os.environ['ACHETECE_BILLING_CALLBACK_BASE_URL'].rstrip('/')
 
 
+def _release_paid_start(empresa, agora=None):
+    """Calcula início futuro sem consumir dias gratuitos nem sobrepor vigência paga."""
+    agora = agora or datetime.utcnow()
+    candidatos = [agora]
+    if _cp_gratuidade_habilitada():
+        fim_gratuidade = empresa.acesso_gratuito_ate
+        if fim_gratuidade is not None and fim_gratuidade > agora:
+            candidatos.append(fim_gratuidade)
+    fim_pago = empresa.assinatura_expira_em
+    if fim_pago is not None and fim_pago > agora:
+        candidatos.append(fim_pago)
+    return max(candidatos)
+
+
+def _mp_start_date_iso(data_inicio):
+    if data_inicio is None:
+        return None
+    instante_utc = data_inicio.replace(tzinfo=timezone.utc)
+    return instante_utc.astimezone(ZoneInfo('America/Sao_Paulo')).isoformat(timespec='milliseconds')
+
+
 def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
     """Conciliação servidor-servidor, atomicidade + idempotência do provedor."""
     if not _release_billing_ready() or not _env_bool('ACHETECE_RELEASE_SCHEMA_READY', False):
@@ -4512,9 +4867,13 @@ def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
                 remaining_contract = BillingIntent.query.get(active_payment.intent_id)
                 company.plano = remaining_contract.plano
                 company.status_pagamento = 'ativo'
+                if _cp_gratuidade_habilitada():
+                    company.assinatura_inicio_em = active_payment.period_start
                 company.assinatura_ate = active_payment.period_end
             else:
                 company.status_pagamento = 'pendente'
+                if _cp_gratuidade_habilitada():
+                    company.assinatura_inicio_em = None
                 company.assinatura_ate = now
             db.session.commit()
         return {'ok': True, 'aplicado': False, 'estornado': bool(prev)}
@@ -4529,21 +4888,30 @@ def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
 
     empresa = Empresa.query.filter_by(id=intent.empresa_id).with_for_update().one()
     agora = datetime.utcnow()
+    assinatura_paga_antes = bool(empresa.assinatura_ativa)
+    inicio_programado = intent.scheduled_start_at if _cp_gratuidade_habilitada() else None
     # Não sobrepor mensal e anual simultaneamente. Exigir cancelamento prévio.
-    if (empresa.assinatura_ativa and empresa.plano != intent.plano):
+    if (assinatura_paga_antes and empresa.plano != intent.plano):
         raise BillingError('Mudanca de plano exige conciliacao manual')
     if intent.plano == 'mensal':
         # Sem fatura autenticada nao se pode inferir um ciclo pelo horario atual.
         if invoice_id is None:
             raise BillingError('Mensalidade exige fatura autenticada para vigencia')
         origem, vencimento = monthly_invoice_period(invoice)
+        if inicio_programado is not None and origem < inicio_programado:
+            raise BillingError('Fatura mensal anterior ao início contratado')
         if vencimento <= agora:
             raise BillingError('Ciclo mensal ja encerrado')
         # Nao encurtar outro periodo ja pago, nem conceder mes adicional.
         vencimento_empresa = max(vencimento, empresa.assinatura_ate) if empresa.assinatura_ate else vencimento
     else:
-        # Plano anual: regra original preservada.
-        origem = max(agora, empresa.assinatura_ate) if empresa.assinatura_ate else agora
+        # Plano anual: o pagamento pode ocorrer durante a gratuidade,
+        # mas a vigência contratada começa somente após o benefício.
+        origem = max(
+            agora,
+            inicio_programado or agora,
+            empresa.assinatura_ate or agora,
+        )
         vencimento = next_expiration(origem, intent.plano)
         vencimento_empresa = vencimento
 
@@ -4556,6 +4924,8 @@ def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
     empresa.plano = intent.plano
     empresa.status_pagamento = 'ativo'
     empresa.data_pagamento = agora
+    if _cp_gratuidade_habilitada() and not assinatura_paga_antes:
+        empresa.assinatura_inicio_em = origem
     empresa.assinatura_ate = vencimento_empresa
     intent.status = ('paid' if intent.plano == 'anual' else
                      ('canceled' if intent.cancel_at_period_end else 'active'))
@@ -4566,9 +4936,31 @@ def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
         try:
             link = _make_magic_link(empresa.id)
             if not _env_bool('MAIL_SUPPRESS_SEND', False):
-                _send_email(empresa.email, 'Pagamento aprovado - AcheTece',
-                            'Sua assinatura AcheTece foi ativada. Entre em '+link,
-                            _email_ativacao_html(empresa, link))
+                if origem > agora:
+                    inicio_local = origem.replace(tzinfo=timezone.utc).astimezone(
+                        ZoneInfo('America/Sao_Paulo')
+                    ).strftime('%d/%m/%Y às %H:%M')
+                    texto_inicio = (
+                        f'Seu plano {intent.plano} foi contratado. '
+                        f'A vigência paga começará em {inicio_local} (horário de Brasília). '
+                        f'Até lá, permanece válido o acesso atualmente concedido. '
+                        f'Acesse sua conta: {link}'
+                    )
+                    html_inicio = render_template_string(
+                        '<p>Olá, <strong>{{ nome }}</strong>.</p>'
+                        '<p>Seu plano <strong>{{ plano }}</strong> foi contratado.</p>'
+                        '<p>A vigência paga começará em <strong>{{ inicio }}</strong> (horário de Brasília). '
+                        'Até lá, permanece válido o acesso atualmente concedido.</p>'
+                        '<p><a href="{{ link }}">Acessar o AcheTece</a></p>',
+                        nome=(empresa.apelido or empresa.nome), plano=intent.plano,
+                        inicio=inicio_local, link=link,
+                    )
+                    _send_email(empresa.email, 'Plano contratado - vigência programada',
+                                texto_inicio, html_inicio)
+                else:
+                    _send_email(empresa.email, 'Pagamento aprovado - AcheTece',
+                                'Sua assinatura AcheTece foi ativada. Entre em '+link,
+                                _email_ativacao_html(empresa, link))
         except Exception:
             app.logger.warning('[BILLING] Notificacao por e-mail nao concluida')
     return {'ok': True, 'aplicado': True, 'duplicado': False}
@@ -4616,8 +5008,16 @@ def checkout():
         return 'Uma contratacao ja esta em processamento. Contate o suporte.', 409
 
     reference = 'achetece-v1-' + uuid.uuid4().hex
+    inicio_programado = _release_paid_start(empresa)
+    scheduled_start_at = (
+        inicio_programado
+        if _cp_gratuidade_habilitada() and inicio_programado > datetime.utcnow()
+        else None
+    )
     intent = BillingIntent(empresa_id=empresa.id, external_reference=reference,
                            plano=plano, amount_cents=cents, currency='BRL', status='created')
+    if _cp_gratuidade_habilitada():
+        intent.scheduled_start_at = scheduled_start_at
     db.session.add(intent)
     db.session.commit()
     try:
@@ -4663,7 +5063,9 @@ def checkout():
                     raise BillingError('Pagador HML: fonte de identidade nao configurada')
             result = client.create_monthly_subscription(
                 email=payer_email, reference=reference, cents=cents,
-                return_url=_release_base_url() + '/pagamento_pendente')
+                return_url=_release_base_url() + '/pagamento_pendente',
+                start_date=_mp_start_date_iso(intent.scheduled_start_at)
+                    if (_cp_gratuidade_habilitada() and intent.scheduled_start_at) else None)
         else:
             sdk_local = _mp_sdk()
             preference_response = sdk_local.preference().create({
@@ -5349,7 +5751,7 @@ def empresa_perfil(empresa_id):
     # ED01: a URL direta também deve respeitar a assinatura; 404 não expõe
     # dados comerciais de uma malharia pendente ou vencida.
     empresa = Empresa.query.filter(
-        Empresa.id == empresa_id, Empresa.assinatura_ativa
+        Empresa.id == empresa_id, Empresa.acesso_publicacao_ativo
     ).first_or_404()
     teares = Tear.query.filter_by(empresa_id=empresa_id).order_by(Tear.tipo.asc()).all()
 

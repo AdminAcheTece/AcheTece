@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gratuidades | AcheTece</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='header.css') }}">
+  <style>
+    :root{--ink:#101214;--muted:#667085;--line:#e5e7eb;--surface:#f5f6f6;--lime:#a8e63d}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--surface);color:var(--ink);font-family:Inter,system-ui,Arial,sans-serif}
+    main{max-width:1280px;margin:28px auto;padding:0 18px 48px}
+    .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+    h1{font-size:27px;margin:0 0 6px;font-weight:850}
+    p{color:var(--muted);margin:0;line-height:1.5}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:999px;background:#101214;color:var(--lime);text-decoration:none;font-weight:800;border:0}
+    .btn.light{background:#fff;color:#101214;border:1px solid var(--line)}
+    .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+    .card span{display:block;color:var(--muted);font-size:13px;margin-bottom:8px}
+    .card strong{font-size:27px}
+    form.filters{display:flex;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+    input,select{height:42px;border:1px solid #d0d5dd;border-radius:9px;padding:0 12px;background:#fff;font:inherit}
+    input{flex:1;min-width:220px}
+    table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+    th,td{text-align:left;padding:13px 14px;border-bottom:1px solid var(--line);font-size:14px}
+    th{background:#f9fafb;color:#475467;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+    tr:last-child td{border-bottom:0}
+    .status{display:inline-block;border-radius:999px;padding:5px 9px;font-size:12px;font-weight:800}
+    .active{background:#e8f8ed;color:#176b37}.soon{background:#fff4d6;color:#8a5a00}.expired{background:#f2f4f7;color:#475467}
+    .muted{color:var(--muted)}
+    .empty{text-align:center;padding:32px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:14px}
+    .pagination{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}
+    @media(max-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}table{display:block;overflow-x:auto;white-space:nowrap}}
+    @media(max-width:420px){.cards{grid-template-columns:1fr 1fr}.card strong{font-size:23px}}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="head">
+      <div>
+        <h1>Acompanhamento de gratuidades</h1>
+        <p>Controle os períodos promocionais de 90 dias concedidos após o cadastro completo.</p>
+      </div>
+      <div class="actions">
+        <a class="btn light" href="{{ url_for('admin_empresas') }}">Empresas</a>
+        <a class="btn" href="{{ url_for('logout') + '?next=' + url_for('admin_login') }}">Sair</a>
+      </div>
+    </div>
+
+    <section class="cards" aria-label="Indicadores de gratuidade">
+      <div class="card"><span>Gratuidades registradas</span><strong>{{ indicadores.total }}</strong></div>
+      <div class="card"><span>Vigentes</span><strong>{{ indicadores.vigentes }}</strong></div>
+      <div class="card"><span>Vencem em até 7 dias</span><strong>{{ indicadores.vencendo }}</strong></div>
+      <div class="card"><span>Encerradas</span><strong>{{ indicadores.encerradas }}</strong></div>
+    </section>
+
+    <form class="filters" method="get" action="{{ url_for('admin_gratuidades') }}">
+      <input type="search" name="q" value="{{ busca }}" placeholder="Buscar por malharia, apelido ou e-mail">
+      <select name="situacao" aria-label="Filtrar situação">
+        <option value="todas" {{ 'selected' if situacao == 'todas' else '' }}>Todas as situações</option>
+        <option value="vigente" {{ 'selected' if situacao == 'vigente' else '' }}>Vigentes</option>
+        <option value="vencendo" {{ 'selected' if situacao == 'vencendo' else '' }}>Vencendo em até 7 dias</option>
+        <option value="encerrada" {{ 'selected' if situacao == 'encerrada' else '' }}>Encerradas</option>
+      </select>
+      <button class="btn" type="submit">Filtrar</button>
+      <a class="btn light" href="{{ url_for('admin_gratuidades') }}">Limpar</a>
+    </form>
+
+    {% if registros %}
+      <table>
+        <thead><tr><th>Malharia</th><th>Início</th><th>Vencimento</th><th>Dias restantes</th><th>Origem</th><th>Situação</th></tr></thead>
+        <tbody>
+        {% for empresa in registros %}
+          {% set restante = (empresa.acesso_gratuito_ate - agora).days if empresa.acesso_gratuito_ate else 0 %}
+          <tr>
+            <td><strong>{{ empresa.apelido or empresa.nome }}</strong><br><span class="muted">{{ empresa.email }}</span></td>
+            <td>{{ empresa.acesso_gratuito_inicio_em.strftime('%d/%m/%Y') if empresa.acesso_gratuito_inicio_em else '—' }}</td>
+            <td>{{ empresa.acesso_gratuito_ate.strftime('%d/%m/%Y') if empresa.acesso_gratuito_ate else '—' }}</td>
+            <td>{{ restante if restante > 0 else 0 }}</td>
+            <td>{{ empresa.acesso_gratuito_origem or '—' }}</td>
+            <td>
+              {% if empresa.acesso_gratuito_inicio_em and empresa.acesso_gratuito_inicio_em <= agora and empresa.acesso_gratuito_ate and empresa.acesso_gratuito_ate > agora %}
+                {% if empresa.acesso_gratuito_ate <= limite_vencimento %}
+                  <span class="status soon">Vencendo</span>
+                {% else %}
+                  <span class="status active">Vigente</span>
+                {% endif %}
+              {% else %}
+                <span class="status expired">Encerrada</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="pagination">
+        <span class="muted">Página {{ pagina }} de {{ total_paginas }}</span>
+        <div class="actions">
+          {% if pagina > 1 %}<a class="btn light" href="{{ url_for('admin_gratuidades', pagina=pagina-1, q=busca, situacao=situacao) }}">Anterior</a>{% endif %}
+          {% if pagina < total_paginas %}<a class="btn light" href="{{ url_for('admin_gratuidades', pagina=pagina+1, q=busca, situacao=situacao) }}">Próxima</a>{% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="empty">Nenhuma gratuidade encontrada para os filtros selecionados.</div>
+    {% endif %}
+  </main>
+</body>
+</html>

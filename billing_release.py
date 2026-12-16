@@ -526,13 +526,22 @@ class MercadoPagoClient:
             return 'falha_rede'
 
     def create_monthly_subscription(self, *, email: str, reference: str,
-                                    cents: int, return_url: str) -> dict:
+                                    cents: int, return_url: str,
+                                    start_date: str | None = None) -> dict:
+        auto_recurring = {
+            'frequency': 1,
+            'frequency_type': 'months',
+            'transaction_amount': cents / 100,
+            'currency_id': 'BRL',
+        }
+        if start_date is not None:
+            # Mercado Pago aceita start_date ISO 8601 futuro em preapproval pending.
+            auto_recurring['start_date'] = start_date
         return self._request('POST', '/preapproval', {
             'reason': 'AcheTece — assinatura mensal',
             'external_reference': reference,
             'payer_email': email,
-            'auto_recurring': {'frequency': 1, 'frequency_type': 'months',
-                               'transaction_amount': cents / 100, 'currency_id': 'BRL'},
+            'auto_recurring': auto_recurring,
             'back_url': return_url,
             'status': 'pending'
         }, idempotency_key=reference)
