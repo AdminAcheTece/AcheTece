@@ -164,6 +164,21 @@ class TestCPGratRelease01(unittest.TestCase):
         self.assertNotRegex(sql, r"\b(DROP|TRUNCATE|DELETE FROM)\b")
         self.assertIn("010_cp_gratuidade_notificacoes", sql)
 
+
+    def test_migrations_are_locked_to_the_hml_database(self):
+        for name in (
+            "009_cp_gratuidade_90d.sql",
+            "010_cp_gratuidade_notificacoes.sql",
+            "011_cp_gratuidade_inicio_pago.sql",
+        ):
+            sql = (ROOT / "sql730" / name).read_text(encoding="utf-8")
+            self.assertIn("current_database() <> 'achetece_release_v1_test'", sql)
+            self.assertIn("RAISE EXCEPTION 'CP-GRAT HML: banco incorreto", sql)
+        bundle = (ROOT / "sql730/CP-GRAT-HML-APLICAR.sql").read_text(encoding="utf-8")
+        self.assertLess(bundle.index("009_cp_gratuidade_90d"), bundle.index("010_cp_gratuidade_notificacoes"))
+        self.assertLess(bundle.index("010_cp_gratuidade_notificacoes"), bundle.index("011_cp_gratuidade_inicio_pago"))
+        self.assertIn("achetece_release_v1_test", bundle)
+
     def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
         code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
         self.assertNotIn("MercadoPago", code)
