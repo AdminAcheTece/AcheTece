@@ -189,6 +189,8 @@ try {
     Write-Host ("Status pending: " + $statusPending)
     Write-Host ("Payer ID confere com comprador CP045 3938808800: " + $payerIdMatches)
     Write-Host ("Collector ID confere: " + $sellerIdMatches)
+    Write-Host ("Application ID retornado pelo Mercado Pago: " + [string]$subscription.application_id)
+    Write-Host ("Application ID esperado no script: " + $ExpectedApplicationId)
     Write-Host ("Application ID confere: " + $appIdMatches)
     Write-Host ("Referencia exclusiva confere: " + $referenceMatches)
     Write-Host ("Sem plano compartilhado: " + $noSharedPlan)
