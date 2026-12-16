@@ -215,7 +215,7 @@ def ensaiar(db, pedido, simular):
         exigir(
             termos == (
                 p.versao,p.aceite,p.conta,p.aplicativo,p.pagador,
-                p.meses,p.centavos,p.dias if hasattr(p,"dias") else proposta.dias,
+                p.meses,p.centavos,proposta.dias,
                 proposta.primeira,
             ),
             "aceite individual nao registrado corretamente",
