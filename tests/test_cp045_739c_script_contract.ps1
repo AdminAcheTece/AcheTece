@@ -18,12 +18,15 @@ if ($content -match 'Start-Process|Invoke-Item|\.init_point') { throw "O script 
 if ($content -match 'cancel_subscription|/preapproval/.+PUT|Method\s+PUT') { throw "O script nao pode cancelar ou alterar assinaturas." }
 if ($content -match 'INTERNAL_DATABASE_URL|DATABASE_URL|Render\.com/api|trigger_deploy') { throw "O script nao pode acessar banco ou Render." }
 if ($content -notmatch 'authorized_payments/search') { throw "Falta verificacao GET de faturas." }
-if ($content -notmatch 'v1/payments/search') { throw "Falta verificacao GET de pagamentos." }
-if ($content -notmatch '"collector\.id"\s*=\s*\$ExpectedSellerId') { throw "A busca nao filtra o vendedor comprovado." }
-if ($content -notmatch '"payer\.id"\s*=\s*\$ExpectedBuyerId') { throw "A busca nao filtra o comprador comprovado." }
-if ($content -notmatch '\$_.live_mode\s*-eq\s*\$false') { throw "A busca nao exige pagamento de teste." }
-if ($content -match '188079970805|achetece-v1-fd0f21b7bf304a7c9e17800886b3ca91|\$SourcePaymentId') { throw "O script nao pode depender do pagamento de origem divergente." }
+if ($content -notmatch 'v1/payments/') { throw "Falta GET individual do pagamento de origem." }
+if ($content -notmatch 'ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID') { throw "Falta referencia a fonte de pagamento configurada no Render HML." }
+if ($content -notmatch 'ACHETECE_HML_MP_TEST_PAYER_EMAIL') { throw "Falta comparacao com o e-mail configurado no Render HML." }
+if ($content -notmatch 'payer\.id') { throw "Falta validacao do ID do comprador." }
+if ($content -notmatch 'collector_id') { throw "Falta validacao do ID do vendedor." }
 if ($content -notmatch 'first_invoice_offset') { throw "Falta validacao do first_invoice_offset." }
 if ($content -notmatch 'next_payment_date') { throw "Falta validacao do next_payment_date." }
+if ($content -match '188079970805|achetece-v1-fd0f21b7bf304a7c9e17800886b3ca91') { throw "Pagamento de origem divergente hardcoded voltou ao script." }
+if ($content -match '\$_\.live_mode\s*-eq\s*\$false') { throw "O script nao pode rejeitar pagamento legado apenas por live_mode=true." }
+if ($content -match 'Path\s+"v1/payments/search"') { throw "A busca ampla de pagamentos nao pode substituir o ID de origem configurado." }
 
-Write-Host "CP045_739C_SCRIPT_CONTRACT_OK one_post_pending_no_card_no_checkout_no_db_no_render" -ForegroundColor Green
+Write-Host "CP045_739C_SCRIPT_CONTRACT_OK one_post_pending_no_card_no_checkout_no_db_no_render_exact_source_payment_get" -ForegroundColor Green
