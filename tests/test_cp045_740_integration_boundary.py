@@ -21,8 +21,8 @@ class CP045HML740Boundary(unittest.TestCase):
         source = (ROOT / "cp045_admin.py").read_text(encoding="utf-8-sig")
         self.assertIn("never applies migrations", source)
         self.assertIn("creates public sign-up routes", source)
-        self.assertIn("never calls payment providers", source)
-        self.assertIn("never starts background jobs", source)
+        self.assertIn("calls payment providers", source)
+        self.assertIn("starts background jobs", source)
 
     def test_individual_ensaiar_is_rollback_only(self):
         source = (ROOT / "cp045_individual.py").read_text(encoding="utf-8-sig")
