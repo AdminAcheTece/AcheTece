@@ -163,7 +163,8 @@
         <input type="hidden" name="csrf_token" value="{{ portal_csrf }}">
         <input type="hidden" name="tipo" value="preferencias">
         <fieldset class="portal-bloco portal-canais"><legend>Canais de notificação</legend>
-          <label><input type="checkbox" name="email_acessos" value="sim" {{ 'checked' if preferencias.email_acessos }}> E-mail</label>
+          <label><input type="checkbox" name="email_acessos" value="sim" {{ 'checked' if preferencias.email_acessos }}> E-mail para novos acessos</label>
+          <label><input type="checkbox" name="email_gratuidade" value="sim" {{ 'checked' if preferencias.email_gratuidade }}> E-mail para lembretes de gratuidade</label>
           <label><input type="checkbox" disabled> WhatsApp <small>Envio indisponível</small></label>
         </fieldset>
         <fieldset class="portal-bloco"><legend>Tipos de notificação</legend>
@@ -172,13 +173,29 @@
           <label><input type="checkbox" name="assinatura" value="sim" {{ 'checked' if preferencias.assinatura }}> {{ icone('financeiro') }} Assinatura · situação atual no portal</label>
         </fieldset>
         <fieldset class="portal-bloco"><legend>Outras notificações</legend>
-          <label><input type="checkbox" disabled> Lembretes de prazo · envio em preparação</label>
+          <label><input type="checkbox" name="lembretes_gratuidade" value="sim" {{ 'checked' if preferencias.lembretes_gratuidade }}> Lembretes de vencimento da gratuidade no portal</label>
           <label><input type="checkbox" disabled> Atualizações do sistema · indisponível</label>
         </fieldset>
         <div class="portal-acoes-fim"><button class="painel-botao">Salvar preferências</button></div>
       </form>
       {% if preferencias.novos_acessos %}<p>Acessos identificados nos últimos 7 dias: {{ novos_acessos }}</p>{% endif %}
       {% if preferencias.assinatura %}<p>Assinatura: {{ rotulo_assinatura }}</p>{% endif %}
+      <div class="portal-bloco" aria-labelledby="avisos-gratuidade">
+        <h3 id="avisos-gratuidade">Avisos de gratuidade</h3>
+        <ul class="portal-registros">
+          {% for aviso in notificacoes_gratuidade %}
+          <li>
+            <strong>{{ aviso.titulo }}</strong>
+            <p>{{ aviso.mensagem }}</p>
+            <small>Registrado em {{ aviso.criado_em.strftime('%d/%m/%Y às %H:%M') }} ·
+              {{ 'E-mail enviado' if aviso.email_status == 'enviado' else ('E-mail desativado nas preferências' if aviso.email_status == 'desativado' else 'E-mail não confirmado') }}
+            </small>
+          </li>
+          {% else %}
+          <li>Não há avisos de vencimento registrados.</li>
+          {% endfor %}
+        </ul>
+      </div>
     </section>
     {% elif secao == 'seguranca' %}
     <section class="painel-cartao" id="seguranca">

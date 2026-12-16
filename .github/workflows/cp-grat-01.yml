@@ -7,14 +7,18 @@ on:
     branches:
       - feature/cp-grat-01-gratuidade-automatica-90-dias
       - feature/cp-grat-02-painel-gratuidades
+      - feature/cp-grat-03-notificacoes-gratuidade
     paths:
       - 'main.py'
       - 'templates/admin_empresa_ficha.html'
       - 'templates/admin_gratuidades.html'
+      - 'templates/painel_malharia.html'
+      - 'portal_fluxos.py'
       - 'templates/admin_base.html'
       - 'test_ux2_admin.py'
       - 'docs/ACESSO_GRATUITO_MANUAL_LANCAMENTO.md'
       - 'docs/CP-GRAT-02-PAINEL-GRATUIDADES.md'
+      - 'docs/CP-GRAT-03-NOTIFICACOES-GRATUIDADE.md'
       - '.github/workflows/cp-grat-01.yml'
   workflow_dispatch:
 permissions:
