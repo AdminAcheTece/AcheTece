@@ -205,7 +205,8 @@ class AdminUX2Tests(unittest.TestCase):
             ).scalar_one()
             self.assertEqual(total, 0)
 
-    def _iniciar_checkout_mock(self, plano):
+    def _iniciar_checkout_mock(self, plano, empresa_id=None):
+        empresa_id = empresa_id or self.gratuidade_empresa_id
         m = self.app_module
         sdk = Mock()
         sdk.preference.return_value.create.return_value = {
@@ -215,7 +216,7 @@ class AdminUX2Tests(unittest.TestCase):
             }
         }
         with self.client.session_transaction() as sessao:
-            sessao["empresa_id"] = self.gratuidade_empresa_id
+            sessao["empresa_id"] = empresa_id
         with patch.object(m.mercadopago, "SDK", return_value=sdk):
             response = self.client.get(f"/checkout?plano={plano}")
         self.assertEqual(response.status_code, 302)
@@ -223,13 +224,84 @@ class AdminUX2Tests(unittest.TestCase):
         payload = sdk.preference.return_value.create.call_args.args[0]
         with m.app.app_context():
             contrato = m.CheckoutContrato.query.filter_by(
-                empresa_id=self.gratuidade_empresa_id,
+                empresa_id=empresa_id,
                 plano=plano,
             ).order_by(m.CheckoutContrato.id.desc()).first()
             self.assertIsNotNone(contrato)
             self.assertEqual(payload["external_reference"], contrato.external_reference)
             self.assertEqual(contrato.status, "aguardando_pagamento")
             return contrato, payload
+
+    def test_ciclo_integrado_cadastro_gratuidade_lembrete_checkout_e_pagamento(self):
+        m = self.app_module
+        empresa_id = self._concluir_cadastro_com_campanha(campanha=True)
+        with m.app.app_context():
+            m.PLAN_YEARLY = 377.40
+            agora = datetime.utcnow()
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            empresa.acesso_gratuito_concedido_em = agora - timedelta(days=83)
+            empresa.acesso_gratuito_ate = agora + timedelta(days=7)
+            empresa.acesso_gratuito_origem = "LANCAMENTO90"
+            m.db.session.add(m.Tear(
+                marca="Mayer", modelo="Tear Integrado", tipo="MONO",
+                finura=28, diametro=30, alimentadores=90,
+                elastano="Não", empresa_id=empresa_id,
+            ))
+            m.db.session.commit()
+            m.app.config["MAIL_SUPPRESS_SEND"] = True
+            self.assertFalse(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count() == 0
+            )
+
+        # 1) O lembrete é criado antes do fim da gratuidade e sem envio externo real.
+        resultado_lembrete = m.app.test_cli_runner().invoke(args=["enviar-lembretes-gratuidade"])
+        self.assertEqual(resultado_lembrete.exit_code, 0, resultado_lembrete.exception)
+        with m.app.app_context():
+            aviso = m.db.session.execute(
+                m.text("SELECT COUNT(*) FROM portal_lembrete_gratuidade WHERE empresa_id = :id"),
+                {"id": empresa_id},
+            ).scalar_one()
+            self.assertEqual(aviso, 1)
+
+        # 2) Simula o fim do benefício: o tear deixa de ser publicável até o pagamento.
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            empresa.acesso_gratuito_ate = datetime.utcnow() - timedelta(seconds=1)
+            m.db.session.commit()
+            self.assertEqual(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count(),
+                0,
+            )
+
+        # 3) A malharia contrata o plano anual por uma preferência Mercado Pago simulada.
+        contrato, payload = self._iniciar_checkout_mock("anual", empresa_id=empresa_id)
+        self.assertEqual(payload["items"][0]["unit_price"], 377.40)
+        pagamento = {
+            "id": "payment-integracao-90d",
+            "status": "approved",
+            "status_detail": "accredited",
+            "external_reference": contrato.external_reference,
+            "transaction_amount": 377.40,
+            "currency_id": "BRL",
+        }
+        with m.app.app_context():
+            with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email"):
+                confirmado = m._processar_pagamento("payment-integracao-90d")
+            self.assertTrue(confirmado["ativou"])
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            self.assertEqual(empresa.plano, "anual")
+            self.assertEqual(empresa.status_pagamento, "ativo")
+            self.assertTrue(empresa.assinatura_ativa)
+            self.assertEqual(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count(),
+                1,
+            )
 
     def test_checkout_mensal_e_anual_criam_contrato_com_valor_e_plano_corretos(self):
         m = self.app_module
