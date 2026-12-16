@@ -84,11 +84,11 @@ class Concurrency(unittest.TestCase):
     def test_01_tenth_slot(self):
         c=self.campaign('individual','ten',10)
         for i in range(9):
-            self.eligible(100+i,f'{100+i:014d}')
-            self.reserve(self.db,c,100+i,f'{100+i:014d}',f'ten-{i}',i+1)
-        for i in (110,111):self.eligible(i,f'{i:014d}')
-        self.race(lambda db:self.reserve(db,c,110,f'{110:014d}','ten-a',10),
-                  lambda db:self.reserve(db,c,111,f'{111:014d}','ten-b',10))
+            self.eligible(1000+i,f'{1000+i:014d}')
+            self.reserve(self.db,c,1000+i,f'{1000+i:014d}',f'ten-{i}',i+1)
+        for i in (1010,1011):self.eligible(i,f'{i:014d}')
+        self.race(lambda db:self.reserve(db,c,1010,f'{1010:014d}','ten-a',10),
+                  lambda db:self.reserve(db,c,1011,f'{1011:014d}','ten-b',10))
         self.assertEqual(self.db.execute("SELECT count(*) FROM public.campanhas_adesoes WHERE campanha_id=%s AND status='reservada'",(c,)).fetchone()[0],10)
         print('CP045_738_LAST_SLOT_OK',flush=True)
 
@@ -178,5 +178,29 @@ class Concurrency(unittest.TestCase):
         self.assertFalse(self.db.execute("SELECT has_table_privilege('cp045_operador','cp045_fin.pagador_guard','SELECT,INSERT,UPDATE,DELETE')").fetchone()[0])
         print('CP045_738_NO_FINANCIAL_EFFECT',flush=True)
 
+
+    def test_10_confirmed_benefit_remains_protected(self):
+        a=self.campaign('compartilhada','confirmed-a');b=self.campaign('individual','confirmed-b')
+        self.eligible(901,f'{901:014d}')
+        self.eligible(901,f'{902:014d}')
+        self.eligible(903,f'{903:014d}')
+        # Local synthetic confirmation only; entire transaction rolls back.
+        with self.db.transaction(force_rollback=True):
+            x=self.reserve(self.db,a,901,f'{901:014d}','confirmed-a')
+            self.claim(self.db,x,9001,'compartilhada')
+            self.db.execute("""UPDATE public.campanhas_adesoes SET status='autorizada',
+                mp_assinatura_id='synthetic-738-confirmed',confirmada_em=clock_timestamp(),
+                gratuidade_inicio_em=clock_timestamp(),
+                gratuidade_fim_em=clock_timestamp()+interval '6 months' WHERE id=%s""",(x,))
+            self.db.execute("UPDATE public.campanhas_adesoes SET status='cancelada' WHERE id=%s",(x,))
+            for empresa,cnpj,ref in [(901,f'{901:014d}','confirmed-cnpj'),(901,f'{902:014d}','confirmed-company')]:
+                with self.assertRaises(psycopg.errors.UniqueViolation),self.db.transaction():
+                    self.reserve(self.db,b,empresa,cnpj,ref)
+            y=self.reserve(self.db,b,903,f'{903:014d}','confirmed-payer')
+            with self.assertRaises((psycopg.errors.UniqueViolation,psycopg.errors.CheckViolation)),self.db.transaction():
+                self.claim(self.db,y,9001,'individual')
+            self.assertEqual(self.db.execute('SELECT count(*) FROM cp045_fin.pagador_guard WHERE pagador=9001').fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM public.campanhas_adesoes WHERE referencia_externa='confirmed-a'").fetchone()[0],0)
+        print('CP045_738_CONFIRMED_BENEFIT_OK',flush=True)
 
 if __name__=='__main__':unittest.main(verbosity=2)
