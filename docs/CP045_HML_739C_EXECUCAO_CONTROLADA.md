@@ -10,7 +10,7 @@ Comprovar no Mercado Pago, por meio de exatamente uma nova pré-aprovação indi
 - Status inicial obrigatório: `pending`.
 - Mensalidade: R$ 37,00, BRL.
 - Trial: calculado dinamicamente em dias; nunca fixado manualmente em 180 ou 182.
-- Comprador: conta de teste já identificada por um pagamento aprovado anterior.
+- Comprador: conta TESTUSER cujo User ID deve ser conferido pelo operador no painel oficial e cujo e-mail deve coincidir com o pagamento de origem configurado no HML.
 - Vendedor: conta TESTUSER brasileira previamente identificada.
 - Não enviar `card_token_id`, `account_money` ou `preapproval_plan_id`.
 - Omitir `start_date` para não introduzir um segundo calendário independente.
@@ -105,8 +105,12 @@ Qualquer campo ausente, paginação incompleta, divergência de identidade, data
 ```
 
 5. Informe o Access Token da conta vendedora de teste quando solicitado.
-6. Confira os dados calculados e digite exatamente `CRIAR PRE-APROVACAO PENDENTE` para autorizar o único POST.
-7. Envie o resultado final do console, incluindo o ID da pré-aprovação, mas sem token, e-mail do pagador ou link de checkout.
+6. Quando solicitado, consulte no painel oficial o User ID da conta Comprador e digite esse número; deve coincidir com `ACHETECE_HML_TEST_BUYER_USER_ID`.
+7. No Render > serviço `achetece-assinaturas-hml` > Environment, copie localmente o valor de `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID` e informe o ID no PowerShell. Não o envie ao chat.
+8. Copie localmente o valor de `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e informe-o na entrada oculta do PowerShell. Não o envie ao chat.
+9. O script executará `GET /v1/payments/{id}` e validará a correspondência entre vendedor, comprador, status, moeda e e-mail. Se houver divergência, nenhum POST será executado.
+10. Confira os dados calculados e digite exatamente `CRIAR PRE-APROVACAO PENDENTE` somente se autorizar o único POST.
+11. Envie o resultado final do console, incluindo o ID da pré-aprovação, mas sem token, e-mail do pagador ou link de checkout.
 
 Se houver bloqueio antes do POST, nenhum registro novo será criado. Se houver resultado inconclusivo depois do POST, não execute o script novamente: envie a saída para conciliação por GET.
 
