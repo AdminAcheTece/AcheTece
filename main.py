@@ -4171,7 +4171,9 @@ def admin_empresas():
 def admin_gratuidades():
     """Painel somente leitura para acompanhar todas as gratuidades registradas."""
     agora = datetime.now(timezone.utc)
+    agora_sqlite = datetime.utcnow()
     em_sete_dias = agora + timedelta(days=7)
+    limite_naive = agora_sqlite + timedelta(days=7)
     filtros = {
         'q': (request.args.get('q') or '').strip()[:120],
         'status': (request.args.get('status') or 'todas').strip().lower(),
@@ -4215,10 +4217,17 @@ def admin_gratuidades():
     empresas = query.order_by(
         Empresa.acesso_gratuito_ate.asc(), Empresa.nome.asc(), Empresa.id.asc()
     ).offset((pagina - 1) * por_pagina).limit(por_pagina).all()
+    linhas = []
+    for empresa in empresas:
+        fim_naive = Empresa._utc_naive(empresa.acesso_gratuito_ate)
+        ativa = bool(fim_naive and fim_naive > agora_sqlite)
+        vence_7 = bool(ativa and fim_naive <= limite_naive)
+        linhas.append((empresa, ativa, vence_7))
 
     return render_template(
         'admin_gratuidades.html',
         empresas=empresas,
+        linhas=linhas,
         indicadores={
             'total': total_registros,
             'vigentes': total_vigentes,
@@ -4230,7 +4239,6 @@ def admin_gratuidades():
         pagina=pagina,
         total_paginas=total_paginas,
         agora=agora,
-        timedelta=timedelta,
         vigencia_data_label=_vigencia_data_label,
         csrf_token=_csrf_admin(),
     )

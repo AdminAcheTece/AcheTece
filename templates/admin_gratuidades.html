@@ -53,9 +53,7 @@
       <th scope="col" role="columnheader">Ficha</th>
     </tr></thead>
     <tbody role="rowgroup">
-      {% for empresa in empresas %}
-      {% set ativa = empresa.acesso_gratuito_ate > agora %}
-      {% set vence_7 = ativa and empresa.acesso_gratuito_ate <= (agora + timedelta(days=7)) %}
+      {% for empresa, ativa, vence_7 in linhas %}
       <tr role="row">
         <th scope="row" role="rowheader">
           <small>{{ empresa.codigo_achetece }}</small><br>
