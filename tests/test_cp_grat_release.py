@@ -75,7 +75,7 @@ class TestCPGratRelease01(unittest.TestCase):
         empresa = ast.get_source_segment(SOURCE, class_node("Empresa"))
         paid = empresa[empresa.index("def assinatura_ativa(self)"):]
         paid = paid[:paid.index("@assinatura_ativa.expression")]
-        self.assertNotIn("gratuidade", paid.lower())
+        self.assertNotIn("acesso_gratuito", paid.lower())
         self.assertIn("status_pagamento", paid)
         self.assertIn("assinatura_ate", paid)
 
@@ -161,7 +161,7 @@ class TestCPGratRelease01(unittest.TestCase):
         self.assertIn("ADD COLUMN IF NOT EXISTS assinatura_inicio_em", sql)
         self.assertIn("ADD COLUMN IF NOT EXISTS scheduled_start_at", sql)
         self.assertIn("ON CONFLICT (version) DO NOTHING", sql)
-        self.assertNotRegex(sql, r"\\b(DROP|TRUNCATE|DELETE FROM)\\b")
+        self.assertNotRegex(sql, r"\b(DROP|TRUNCATE|DELETE FROM)\b")
         self.assertIn("010_cp_gratuidade_notificacoes", sql)
 
     def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
