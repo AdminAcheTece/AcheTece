@@ -11,7 +11,7 @@ from cp045_adapter_737b import prazo
 from cp045_trial_737a import instante, ler_data, Bloqueio
 
 DAY = timedelta(days=1)
-MAX_PROVIDER_SLACK = DAY + timedelta(seconds=1)
+MAX_PROVIDER_SLACK = DAY + timedelta(minutes=30, seconds=1)
 
 
 @dataclass(frozen=True)
