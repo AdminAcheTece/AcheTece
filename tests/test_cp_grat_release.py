@@ -96,6 +96,21 @@ class TestCPGratRelease01(unittest.TestCase):
         self.assertIn("008_cp045_access", MIGRATION)
         self.assertIn("009_cp_gratuidade_90d", MIGRATION)
 
+
+    def test_admin_gratuities_panel_is_read_only_and_protected(self):
+        node = function("admin_gratuidades")
+        code = ast.get_source_segment(SOURCE, node)
+        decorators = " ".join(ast.get_source_segment(SOURCE, d) for d in node.decorator_list)
+        self.assertIn("login_admin_requerido", decorators)
+        self.assertIn("_cp_gratuidade_habilitada()", code)
+        self.assertIn("indicadores", code)
+        self.assertIn("vencendo_q", code)
+        self.assertNotIn("db.session.commit()", code)
+        template = (ROOT / "templates/admin_gratuidades.html").read_text(encoding="utf-8")
+        self.assertIn("Acompanhamento de gratuidades", template)
+        self.assertIn("Vencendo em até 7 dias", template)
+        self.assertIn("url_for('admin_gratuidades')", template)
+
     def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
         code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
         self.assertNotIn("MercadoPago", code)
