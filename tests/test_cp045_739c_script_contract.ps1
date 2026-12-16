@@ -7,19 +7,19 @@ if ($posts.Count -ne 1) { throw "Esperado exatamente um ponto de POST /preapprov
 
 $payloadStart = $content.IndexOf('$payload = @{')
 $payloadEnd = $content.IndexOf('$postAttempted = $true', $payloadStart)
-if ($payloadStart -lt 0 -or $payloadEnd -lt 0) { throw "Bloco de payload não localizado." }
+if ($payloadStart -lt 0 -or $payloadEnd -lt 0) { throw "Bloco de payload nao localizado." }
 $payload = $content.Substring($payloadStart, $payloadEnd - $payloadStart)
 
 foreach ($forbidden in @('card_token_id\s*=','account_money\s*=','preapproval_plan_id\s*=','start_date\s*=')) {
     if ([regex]::IsMatch($payload, $forbidden)) { throw "Campo proibido encontrado no payload: $forbidden" }
 }
 
-if ($content -match 'Start-Process|Invoke-Item|\.init_point') { throw "O script não pode abrir ou acessar init_point." }
-if ($content -match 'cancel_subscription|/preapproval/.+PUT|Method\s+PUT') { throw "O script não pode cancelar ou alterar assinaturas." }
-if ($content -match 'INTERNAL_DATABASE_URL|DATABASE_URL|Render\.com/api|trigger_deploy') { throw "O script não pode acessar banco ou Render." }
-if ($content -notmatch 'authorized_payments/search') { throw "Falta verificação GET de faturas." }
-if ($content -notmatch 'v1/payments/search') { throw "Falta verificação GET de pagamentos." }
-if ($content -notmatch 'first_invoice_offset') { throw "Falta validação do first_invoice_offset." }
-if ($content -notmatch 'next_payment_date') { throw "Falta validação do next_payment_date." }
+if ($content -match 'Start-Process|Invoke-Item|\.init_point') { throw "O script nao pode abrir ou acessar init_point." }
+if ($content -match 'cancel_subscription|/preapproval/.+PUT|Method\s+PUT') { throw "O script nao pode cancelar ou alterar assinaturas." }
+if ($content -match 'INTERNAL_DATABASE_URL|DATABASE_URL|Render\.com/api|trigger_deploy') { throw "O script nao pode acessar banco ou Render." }
+if ($content -notmatch 'authorized_payments/search') { throw "Falta verificacao GET de faturas." }
+if ($content -notmatch 'v1/payments/search') { throw "Falta verificacao GET de pagamentos." }
+if ($content -notmatch 'first_invoice_offset') { throw "Falta validacao do first_invoice_offset." }
+if ($content -notmatch 'next_payment_date') { throw "Falta validacao do next_payment_date." }
 
 Write-Host "CP045_739C_SCRIPT_CONTRACT_OK one_post_pending_no_card_no_checkout_no_db_no_render" -ForegroundColor Green
