@@ -10,6 +10,7 @@ from functools import wraps
 from threading import Lock
 from cachetools import TTLCache
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 import mercadopago
 import hmac
 import os
@@ -538,11 +539,9 @@ def _otp_validate(email: str, codigo: str):
 
     return False, "Código não encontrado para este e-mail. Reenvie o código."
 
-# Mercado Pago (mantido para compat)
-MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN") or os.getenv("MERCADO_PAGO_TOKEN", "")
-sdk = mercadopago.SDK(MP_ACCESS_TOKEN)
-PLAN_MONTHLY = float(os.getenv("PLAN_MONTHLY", "2.00"))
-PLAN_YEARLY  = float(os.getenv("PLAN_YEARLY", "2.00"))
+# Mercado Pago: token exclusivo do AcheTece (sem fallback para credenciais genéricas/terceiras).
+PLAN_MONTHLY = float(os.getenv("PLAN_MONTHLY", "37.00"))
+PLAN_YEARLY  = float(os.getenv("PLAN_YEARLY", "377.40"))
 
 # DEMO
 DEMO_MODE  = os.getenv("DEMO_MODE", "false").lower() == "true"
@@ -1062,7 +1061,8 @@ class Empresa(db.Model):
     plano = db.Column(db.String(10), default="mensal", nullable=False, index=True)
 
     status_pagamento = db.Column(db.String(20), default='pendente', index=True)
-    data_pagamento = db.Column(db.DateTime)  # último pagamento aprovado (UTC)
+    data_pagamento = db.Column(db.DateTime)  # instante real do último pagamento aprovado (UTC)
+    assinatura_inicio_em = db.Column(db.DateTime, nullable=True)
 
     # Gratuidade de lançamento concedida manualmente pelo administrador do AcheTece.
     # Não representa pagamento, assinatura recorrente ou autorização no Mercado Pago.
@@ -1108,9 +1108,8 @@ class Empresa(db.Model):
     def _vigencia_legada(self):
         if (self.status_pagamento or "").strip().lower() != "ativo" or self.data_pagamento is None:
             return False
-        return self.data_pagamento + timedelta(
-            days=self._dias_por_plano(self.plano)
-        ) > datetime.utcnow()
+        inicio = self._utc_naive(self.assinatura_inicio_em) or self._utc_naive(self.data_pagamento)
+        return inicio + timedelta(days=self._dias_por_plano(self.plano)) > datetime.utcnow()
 
     @property
     def gratuidade_lancamento_ativa(self) -> bool:
@@ -1126,15 +1125,25 @@ class Empresa(db.Model):
     def assinatura_ativa(cls):
         """Mesma regra de vigência aplicada nas consultas públicas."""
         from sqlalchemy import case
-        vencimento = case(
-            (func.lower(func.coalesce(cls.plano, "mensal")) == "anual",
-             cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_ANUAL)),
-            else_=cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_MENSAL),
-        )
+        inicio_pago = func.coalesce(cls.assinatura_inicio_em, cls.data_pagamento)
+        if db.engine.dialect.name == "sqlite":
+            vencimento = case(
+                (func.lower(func.coalesce(cls.plano, "mensal")) == "anual",
+                 func.datetime(inicio_pago, f"+{ASSINATURA_DIAS_ANUAL} days")),
+                else_=func.datetime(inicio_pago, f"+{ASSINATURA_DIAS_MENSAL} days"),
+            )
+            agora_sql = func.datetime("now")
+        else:
+            vencimento = case(
+                (func.lower(func.coalesce(cls.plano, "mensal")) == "anual",
+                 inicio_pago + timedelta(days=ASSINATURA_DIAS_ANUAL)),
+                else_=inicio_pago + timedelta(days=ASSINATURA_DIAS_MENSAL),
+            )
+            agora_sql = func.now()
         legado = and_(
             func.lower(func.coalesce(cls.status_pagamento, "")) == "ativo",
-            cls.data_pagamento.isnot(None),
-            vencimento > func.now(),
+            inicio_pago.isnot(None),
+            vencimento > agora_sql,
         )
         gratuidade = and_(
             cls.acesso_gratuito_ate.isnot(None),
@@ -1145,14 +1154,31 @@ class Empresa(db.Model):
     @property
     def assinatura_expira_em(self):
         prazos = []
-        if self.data_pagamento is not None:
-            prazos.append(self.data_pagamento + timedelta(
+        inicio_pago = self._utc_naive(self.assinatura_inicio_em) or self._utc_naive(self.data_pagamento)
+        if inicio_pago is not None:
+            prazos.append(inicio_pago + timedelta(
                 days=self._dias_por_plano(getattr(self, "plano", "mensal"))
             ))
         fim_gratuidade = self._utc_naive(self.acesso_gratuito_ate)
         if fim_gratuidade is not None:
             prazos.append(fim_gratuidade)
         return max(prazos) if prazos else None
+
+class CheckoutContrato(db.Model):
+    """Contrato local do checkout, usado para validar plano, valor e idempotência do pagamento."""
+    __tablename__ = "checkout_contrato"
+    id = db.Column(db.Integer, primary_key=True)
+    external_reference = db.Column(db.String(180), nullable=False, unique=True, index=True)
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresa.id", ondelete="CASCADE"), nullable=False, index=True)
+    plano = db.Column(db.String(10), nullable=False)
+    valor = db.Column(db.Numeric(12, 2), nullable=False)
+    moeda = db.Column(db.String(3), nullable=False, default="BRL")
+    preference_id = db.Column(db.String(100))
+    payment_id = db.Column(db.String(80), unique=True, nullable=True)
+    status = db.Column(db.String(24), nullable=False, default="criando")
+    criado_em = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    aprovado_em = db.Column(db.DateTime)
+
 
 class EmpresaArquivamento(db.Model):
     """Registro operacional independente da assinatura e do último pagamento."""
@@ -1485,7 +1511,9 @@ def _ensure_acesso_gratuito_cols():
     insp = inspect(db.engine)
     existentes = {c["name"] for c in insp.get_columns("empresa")}
     tipo_data = "TIMESTAMPTZ" if db.engine.dialect.name == "postgresql" else "DATETIME"
+    tipo_data_sem_fuso = "TIMESTAMP" if db.engine.dialect.name == "postgresql" else "DATETIME"
     definicoes = {
+        "assinatura_inicio_em": f"{tipo_data_sem_fuso} NULL",
         "acesso_gratuito_ate": f"{tipo_data} NULL",
         "acesso_gratuito_concedido_em": f"{tipo_data} NULL",
         "acesso_gratuito_concedido_por": "VARCHAR(254) NULL",
@@ -4038,15 +4066,25 @@ def _csv_safe_cell(valor):
 
 def _situacao_assinatura_admin_sql():
     situacao = func.lower(func.trim(func.coalesce(Empresa.status_pagamento, '')))
-    vencimento = db.case(
-        (func.lower(func.coalesce(Empresa.plano, "mensal")) == "anual",
-         Empresa.data_pagamento + timedelta(days=ASSINATURA_DIAS_ANUAL)),
-        else_=Empresa.data_pagamento + timedelta(days=ASSINATURA_DIAS_MENSAL),
-    )
+    inicio_pago = func.coalesce(Empresa.assinatura_inicio_em, Empresa.data_pagamento)
+    if db.engine.dialect.name == "sqlite":
+        vencimento = db.case(
+            (func.lower(func.coalesce(Empresa.plano, "mensal")) == "anual",
+             func.datetime(inicio_pago, f"+{ASSINATURA_DIAS_ANUAL} days")),
+            else_=func.datetime(inicio_pago, f"+{ASSINATURA_DIAS_MENSAL} days"),
+        )
+        agora_sql = func.datetime("now")
+    else:
+        vencimento = db.case(
+            (func.lower(func.coalesce(Empresa.plano, "mensal")) == "anual",
+             inicio_pago + timedelta(days=ASSINATURA_DIAS_ANUAL)),
+            else_=inicio_pago + timedelta(days=ASSINATURA_DIAS_MENSAL),
+        )
+        agora_sql = func.now()
     pagamento_ativo = db.and_(
         situacao == "ativo",
-        Empresa.data_pagamento.isnot(None),
-        vencimento > func.now(),
+        inicio_pago.isnot(None),
+        vencimento > agora_sql,
     )
     gratuidade_ativa = db.and_(
         Empresa.acesso_gratuito_ate.isnot(None),
@@ -4305,8 +4343,9 @@ def _gratuidade_data_input(empresa):
 
 def _vigencia_fim_data(empresa):
     fim_pago = None
-    if empresa.data_pagamento is not None:
-        fim_pago = empresa.data_pagamento + timedelta(
+    inicio_pago = Empresa._utc_naive(empresa.assinatura_inicio_em) or Empresa._utc_naive(empresa.data_pagamento)
+    if inicio_pago is not None:
+        fim_pago = inicio_pago + timedelta(
             days=empresa._dias_por_plano(empresa.plano)
         )
     fim_gratuidade = empresa._utc_naive(empresa.acesso_gratuito_ate)
@@ -4658,9 +4697,9 @@ def pagar():
 
 # --- Checkout Mercado Pago ---------------------------------------------------
 def _mp_sdk():
-    token = os.environ.get("MP_ACCESS_TOKEN", "")
+    token = os.environ.get("ACHETECE_MP_ACCESS_TOKEN", "").strip()
     if not token:
-        raise RuntimeError("MP_ACCESS_TOKEN não definido.")
+        raise RuntimeError("ACHETECE_MP_ACCESS_TOKEN não definido para a conta própria do AcheTece.")
     return mercadopago.SDK(token)
 
 def _extract_payment_id(req):
@@ -4705,6 +4744,89 @@ def _parse_empresa_id_from_external_reference(ext_ref: str):
         except:
             return None
     return None
+
+
+def _parse_plano_from_external_reference(ext_ref: str):
+    """Lê o plano apenas no formato novo de checkout com contrato local."""
+    partes = str(ext_ref or "").split(":")
+    if len(partes) == 4 and partes[0] == "achetece" and partes[2] in {"mensal", "anual"}:
+        return partes[2]
+    return None
+
+
+def _valor_decimal(valor):
+    try:
+        return Decimal(str(valor)).quantize(Decimal("0.01"))
+    except (InvalidOperation, TypeError, ValueError):
+        raise RuntimeError("Valor do pagamento inválido.") from None
+
+
+def _processar_pagamento_contrato(payment_id: str, payment: dict, contrato):
+    """Confirma pagamento do checkout novo com contrato, valor, moeda e idempotência."""
+    if _env_bool("ED02_FINANCIAL_GUARD_HOMOLOG", False) or _env_bool("ED02_EXACT_ONCE_HOMOLOG", False):
+        raise RuntimeError("Checkout CP-GRAT bloqueado enquanto as flags ED02 de homologação estiverem ativas.")
+    if str(payment.get("id") or payment_id) != str(payment_id):
+        raise RuntimeError("Identificador do pagamento não corresponde à consulta do Mercado Pago.")
+    if str(payment.get("external_reference") or "") != contrato.external_reference:
+        raise RuntimeError("Referência externa do pagamento não corresponde ao contrato.")
+    if contrato.payment_id == str(payment_id) and contrato.status == "approved":
+        return {
+            "ok": True, "empresa_id": contrato.empresa_id,
+            "ativou": False, "duplicado": True, "modo": "contrato_local",
+        }
+    if contrato.status == "approved" and contrato.payment_id != str(payment_id):
+        raise RuntimeError("Este contrato já foi liquidado por outro pagamento.")
+
+    status = (payment.get("status") or "").strip().lower()
+    if status != "approved":
+        contrato.status = (status or "pendente")[:24]
+        db.session.commit()
+        return {
+            "ok": True, "empresa_id": contrato.empresa_id,
+            "ativou": False, "duplicado": False, "status": status or "pendente",
+            "modo": "contrato_local",
+        }
+
+    moeda = (payment.get("currency_id") or "").strip().upper()
+    valor = _valor_decimal(payment.get("transaction_amount"))
+    if moeda != contrato.moeda or valor != _valor_decimal(contrato.valor):
+        raise RuntimeError("Moeda ou valor do pagamento diverge do contrato local.")
+
+    empresa = db.session.get(Empresa, contrato.empresa_id)
+    if not empresa:
+        raise RuntimeError("Empresa do contrato não encontrada.")
+
+    agora = datetime.utcnow()
+    fim_atual = empresa.assinatura_expira_em
+    fim_atual = Empresa._utc_naive(fim_atual)
+    inicio_vigencia = max(agora, fim_atual) if fim_atual else agora
+
+    empresa.plano = contrato.plano
+    empresa.status_pagamento = "ativo"
+    empresa.data_pagamento = agora
+    empresa.assinatura_inicio_em = inicio_vigencia
+    contrato.payment_id = str(payment_id)
+    contrato.status = "approved"
+    contrato.aprovado_em = agora
+    db.session.commit()
+
+    try:
+        link = _make_magic_link(empresa.id)
+        html = _email_ativacao_html(empresa, link)
+        _send_email(
+            empresa.email,
+            "Pagamento aprovado - AcheTece",
+            "Seu pagamento foi aprovado. Acesse o Portal da Malharia para consultar sua assinatura.",
+            html,
+        )
+    except Exception:
+        app.logger.exception("[CHECKOUT CONTRATO] Falha no e-mail após confirmação; pagamento preservado.")
+
+    return {
+        "ok": True, "empresa_id": empresa.id, "ativou": True,
+        "duplicado": False, "modo": "contrato_local", "plano": contrato.plano,
+        "inicio_vigencia": inicio_vigencia.isoformat(),
+    }
 
 def _send_email(to_email: str, subject: str, text_body: str, html_body: str):
     # Aceita tanto MAIL_* quanto SMTP_*
@@ -4801,6 +4923,16 @@ def _processar_pagamento(payment_id: str):
 
     app.logger.info(f"[MP] payment_id={payment_id} status={status} detail={detail} ext_ref={ext_ref}")
 
+    # Checkout novo: contrato local validado antes de qualquer ativação.
+    plano_ref = _parse_plano_from_external_reference(ext_ref)
+    contrato = CheckoutContrato.query.filter_by(external_reference=ext_ref).with_for_update().first() if plano_ref else None
+    if plano_ref and contrato is None:
+        raise RuntimeError("Contrato local do checkout não encontrado.")
+    if contrato is not None:
+        if contrato.empresa_id != _parse_empresa_id_from_external_reference(ext_ref) or contrato.plano != plano_ref:
+            raise RuntimeError("Contrato local não corresponde à referência externa.")
+        return _processar_pagamento_contrato(str(payment_id), payment, contrato)
+
     # ED02.3G.7D.2: validacao financeira obrigatoria antes de identificar
     # empresa ou acionar qualquer caminho de atualizacao, apenas homologacao.
     _ed02_guarda_financeira = _env_bool("ED02_FINANCIAL_GUARD_HOMOLOG", False)
@@ -4837,7 +4969,12 @@ def _processar_pagamento(payment_id: str):
             try:
                 link = _make_magic_link(empresa.id)
                 html = _email_ativacao_html(empresa, link)
-                _send_email(empresa.email, "Pagamento aprovado - AcheTece", html)
+                _send_email(
+            empresa.email,
+            "Pagamento aprovado - AcheTece",
+            "Seu pagamento foi aprovado. Acesse o Portal da Malharia para consultar sua assinatura.",
+            html,
+        )
             except Exception:
                 app.logger.exception("[ED02.3E] Falha no e-mail apos commit; nao reprocessar pagamento")
         return {"ok": True, "empresa_id": empresa.id,
@@ -4868,7 +5005,12 @@ def _processar_pagamento(payment_id: str):
         if status_atual != "ativo":
             link = _make_magic_link(empresa.id)
             html = _email_ativacao_html(empresa, link)
-            _send_email(empresa.email, "Pagamento aprovado - AcheTece", html)
+            _send_email(
+            empresa.email,
+            "Pagamento aprovado - AcheTece",
+            "Seu pagamento foi aprovado. Acesse o Portal da Malharia para consultar sua assinatura.",
+            html,
+        )
     
         return {"ok": True, "empresa_id": empresa.id, "ativou": True}
 
@@ -4917,7 +5059,22 @@ def checkout():
     pending_url = f"{base}/pagamento_pendente?plano={plano}"
     notify_url  = f"{base}/webhook"  # se sua rota for /webhook/mercadopago, troque aqui
 
-    ext_ref = f"achetece:{empresa.id}:{uuid.uuid4().hex}"
+    ext_ref = f"achetece:{empresa.id}:{plano}:{uuid.uuid4().hex}"
+    contrato = CheckoutContrato(
+        external_reference=ext_ref,
+        empresa_id=empresa.id,
+        plano=plano,
+        valor=_valor_decimal(preco),
+        moeda="BRL",
+        status="criando",
+    )
+    try:
+        db.session.add(contrato)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("[CHECKOUT CONTRATO] Não foi possível registrar o contrato local.")
+        return "<h2>Não foi possível iniciar o pagamento.</h2>", 503
 
     # ED02.3G.7C: somente homologacao e desligado por padrao.
     _ed02_registro_checkout = _env_bool("ED02_CHECKOUT_LEDGER_HOMOLOG", False)
@@ -4949,10 +5106,23 @@ def checkout():
     }
 
     try:
-        sdk = mercadopago.SDK(os.environ.get("MP_ACCESS_TOKEN", ""))
+        token_achetece = os.environ.get("ACHETECE_MP_ACCESS_TOKEN", "").strip()
+        if not token_achetece:
+            contrato.status = "configuracao_pendente"
+            db.session.commit()
+            app.logger.error("[CHECKOUT CONTRATO] token próprio do AcheTece não configurado.")
+            return "<h2>Checkout temporariamente indisponível. Tente novamente mais tarde.</h2>", 503
+        sdk = mercadopago.SDK(token_achetece)
         preference_response = sdk.preference().create(preference_data)
         preference = preference_response.get("response", {}) if isinstance(preference_response, dict) else {}
         init_point = preference.get("init_point") or preference.get("sandbox_init_point")
+        if init_point:
+            contrato.preference_id = str(preference.get("id") or "") or None
+            contrato.status = "aguardando_pagamento"
+            db.session.commit()
+        else:
+            contrato.status = "falha_preferencia"
+            db.session.commit()
 
         if _ed02_registro_checkout:
             try:
@@ -4974,6 +5144,11 @@ def checkout():
         return redirect(init_point)
 
     except Exception as e:
+        try:
+            contrato.status = "falha_preferencia"
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
         if not _ed02_registro_checkout:
             app.logger.exception(f"[CHECKOUT] Erro: {e}")
         else:

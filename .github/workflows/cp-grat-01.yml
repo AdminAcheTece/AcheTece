@@ -8,6 +8,7 @@ on:
       - feature/cp-grat-01-gratuidade-automatica-90-dias
       - feature/cp-grat-02-painel-gratuidades
       - feature/cp-grat-03-notificacoes-gratuidade
+      - feature/cp-grat-04-conversao-planos-mercadopago
     paths:
       - 'main.py'
       - 'templates/admin_empresa_ficha.html'

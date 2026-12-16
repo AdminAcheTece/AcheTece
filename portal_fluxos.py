@@ -272,6 +272,8 @@ def instalar(app, db, Empresa, empresa_publicavel, identificar, enviar_email, li
     @app.cli.command("enviar-lembretes-gratuidade")
     def enviar_lembretes_gratuidade():
         """Gera avisos no portal e envia e-mails 7 e 1 dia antes do vencimento."""
+        # O comando também pode ser executado por Cron Job sem uma requisição HTTP anterior.
+        db.create_all()
         fuso = ZoneInfo("America/Sao_Paulo")
         agora_local = datetime.now(fuso)
         agora_utc = datetime.utcnow()

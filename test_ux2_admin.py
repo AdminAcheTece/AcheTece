@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 
 class AdminUX2Tests(unittest.TestCase):
@@ -204,6 +204,213 @@ class AdminUX2Tests(unittest.TestCase):
                 {'id': self.gratuidade_empresa_id},
             ).scalar_one()
             self.assertEqual(total, 0)
+
+    def _iniciar_checkout_mock(self, plano, empresa_id=None):
+        empresa_id = empresa_id or self.gratuidade_empresa_id
+        m = self.app_module
+        sdk = Mock()
+        sdk.preference.return_value.create.return_value = {
+            "response": {
+                "id": f"pref-{plano}",
+                "init_point": f"https://checkout.example.invalid/{plano}",
+            }
+        }
+        with self.client.session_transaction() as sessao:
+            sessao["empresa_id"] = empresa_id
+        with patch.dict("os.environ", {"ACHETECE_MP_ACCESS_TOKEN": "TEST_ACHETECE_TOKEN"}), \
+             patch.object(m.mercadopago, "SDK", return_value=sdk):
+            response = self.client.get(f"/checkout?plano={plano}")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], f"https://checkout.example.invalid/{plano}")
+        payload = sdk.preference.return_value.create.call_args.args[0]
+        with m.app.app_context():
+            contrato = m.CheckoutContrato.query.filter_by(
+                empresa_id=empresa_id,
+                plano=plano,
+            ).order_by(m.CheckoutContrato.id.desc()).first()
+            self.assertIsNotNone(contrato)
+            self.assertEqual(payload["external_reference"], contrato.external_reference)
+            self.assertEqual(contrato.status, "aguardando_pagamento")
+            return contrato, payload
+
+    def test_ciclo_integrado_cadastro_gratuidade_lembrete_checkout_e_pagamento(self):
+        m = self.app_module
+        empresa_id = self._concluir_cadastro_com_campanha(campanha=True)
+        with m.app.app_context():
+            m.PLAN_YEARLY = 377.40
+            agora = datetime.utcnow()
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            empresa.acesso_gratuito_concedido_em = agora - timedelta(days=83)
+            empresa.acesso_gratuito_ate = agora + timedelta(days=7)
+            empresa.acesso_gratuito_origem = "LANCAMENTO90"
+            m.db.session.add(m.Tear(
+                marca="Mayer", modelo="Tear Integrado", tipo="MONO",
+                finura=28, diametro=30, alimentadores=90,
+                elastano="Não", empresa_id=empresa_id,
+            ))
+            m.db.session.commit()
+            m.app.config["MAIL_SUPPRESS_SEND"] = True
+            self.assertFalse(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count() == 0
+            )
+
+        # 1) O lembrete é criado antes do fim da gratuidade e sem envio externo real.
+        resultado_lembrete = m.app.test_cli_runner().invoke(args=["enviar-lembretes-gratuidade"])
+        self.assertEqual(resultado_lembrete.exit_code, 0, resultado_lembrete.exception)
+        with m.app.app_context():
+            aviso = m.db.session.execute(
+                m.text("SELECT COUNT(*) FROM portal_lembrete_gratuidade WHERE empresa_id = :id"),
+                {"id": empresa_id},
+            ).scalar_one()
+            self.assertEqual(aviso, 1)
+
+        # 2) Simula o fim do benefício: o tear deixa de ser publicável até o pagamento.
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            empresa.acesso_gratuito_ate = datetime.utcnow() - timedelta(seconds=1)
+            m.db.session.commit()
+            self.assertEqual(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count(),
+                0,
+            )
+
+        # 3) A malharia contrata o plano anual por uma preferência Mercado Pago simulada.
+        contrato, payload = self._iniciar_checkout_mock("anual", empresa_id=empresa_id)
+        self.assertEqual(payload["items"][0]["unit_price"], 377.40)
+        pagamento = {
+            "id": "payment-integracao-90d",
+            "status": "approved",
+            "status_detail": "accredited",
+            "external_reference": contrato.external_reference,
+            "transaction_amount": 377.40,
+            "currency_id": "BRL",
+        }
+        with m.app.app_context():
+            with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email"):
+                confirmado = m._processar_pagamento("payment-integracao-90d")
+            self.assertTrue(confirmado["ativou"])
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            self.assertEqual(empresa.plano, "anual")
+            self.assertEqual(empresa.status_pagamento, "ativo")
+            self.assertTrue(empresa.assinatura_ativa)
+            self.assertEqual(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count(),
+                1,
+            )
+
+    def test_checkout_nao_usa_token_generico_ou_de_terceiro(self):
+        m = self.app_module
+        with self.client.session_transaction() as sessao:
+            sessao["empresa_id"] = self.gratuidade_empresa_id
+        with patch.dict("os.environ", {"MP_ACCESS_TOKEN": "TOKEN_LEGADO_NAO_UTILIZAR"}, clear=True):
+            with patch.object(m.mercadopago, "SDK") as sdk:
+                response = self.client.get("/checkout?plano=mensal")
+        self.assertEqual(response.status_code, 503)
+        sdk.assert_not_called()
+        with m.app.app_context():
+            contrato = m.CheckoutContrato.query.filter_by(
+                empresa_id=self.gratuidade_empresa_id,
+                status="configuracao_pendente",
+            ).first()
+            self.assertIsNotNone(contrato)
+
+    def test_checkout_mensal_e_anual_criam_contrato_com_valor_e_plano_corretos(self):
+        m = self.app_module
+        with m.app.app_context():
+            m.PLAN_MONTHLY = 37.00
+            m.PLAN_YEARLY = 377.40
+        mensal, payload_mensal = self._iniciar_checkout_mock("mensal")
+        anual, payload_anual = self._iniciar_checkout_mock("anual")
+        self.assertEqual(float(mensal.valor), 37.00)
+        self.assertEqual(float(anual.valor), 377.40)
+        self.assertEqual(payload_mensal["items"][0]["unit_price"], 37.00)
+        self.assertEqual(payload_anual["items"][0]["unit_price"], 377.40)
+        self.assertEqual(m._parse_empresa_id_from_external_reference(anual.external_reference), self.gratuidade_empresa_id)
+        self.assertEqual(m._parse_plano_from_external_reference(anual.external_reference), "anual")
+
+    def test_pagamento_aprovado_inicia_plano_apos_gratuidade_e_webhook_duplicado_nao_estende(self):
+        m = self.app_module
+        with m.app.app_context():
+            m.PLAN_MONTHLY = 37.00
+            empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
+            agora = datetime.utcnow()
+            fim_gratuidade = agora + timedelta(days=20)
+            empresa.acesso_gratuito_ate = fim_gratuidade
+            empresa.acesso_gratuito_concedido_em = agora - timedelta(days=70)
+            empresa.acesso_gratuito_origem = "LANCAMENTO90"
+            m.db.session.commit()
+        contrato, _ = self._iniciar_checkout_mock("mensal")
+        pagamento = {
+            "id": "payment-contract-001",
+            "status": "approved",
+            "status_detail": "accredited",
+            "external_reference": contrato.external_reference,
+            "transaction_amount": 37.00,
+            "currency_id": "BRL",
+        }
+        with m.app.app_context():
+            with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email"):
+                resultado = m._processar_pagamento("payment-contract-001")
+        self.assertTrue(resultado["ativou"])
+        self.assertEqual(resultado["plano"], "mensal")
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
+            inicio_gravado = m.Empresa._utc_naive(empresa.assinatura_inicio_em)
+            fim_gratuidade_naive = m.Empresa._utc_naive(empresa.acesso_gratuito_ate)
+            self.assertEqual(empresa.plano, "mensal")
+            self.assertEqual(empresa.status_pagamento, "ativo")
+            self.assertGreaterEqual(inicio_gravado, fim_gratuidade_naive)
+            self.assertEqual(empresa.data_pagamento.date(), datetime.utcnow().date())
+            fim_pago_esperado = inicio_gravado + timedelta(days=m.ASSINATURA_DIAS_MENSAL)
+            self.assertEqual(m.Empresa._utc_naive(empresa.assinatura_expira_em), fim_pago_esperado)
+            # Após o período gratuito, a assinatura paga continua vigente.
+            empresa.acesso_gratuito_ate = agora - timedelta(seconds=1)
+            m.db.session.commit()
+            m.db.session.expire_all()
+            empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
+            self.assertTrue(empresa.assinatura_ativa)
+            inicio_antes = m.Empresa._utc_naive(empresa.assinatura_inicio_em)
+            pagamento_em = empresa.data_pagamento
+        with m.app.app_context():
+            with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email") as email:
+                duplicado = m._processar_pagamento("payment-contract-001")
+        self.assertTrue(duplicado["duplicado"])
+        email.assert_not_called()
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
+            self.assertEqual(m.Empresa._utc_naive(empresa.assinatura_inicio_em), inicio_antes)
+            self.assertEqual(empresa.data_pagamento, pagamento_em)
+
+    def test_pagamento_com_valor_ou_moeda_divergente_nao_ativa_empresa(self):
+        m = self.app_module
+        with m.app.app_context():
+            m.PLAN_YEARLY = 377.40
+        contrato, _ = self._iniciar_checkout_mock("anual")
+        pagamento = {
+            "id": "payment-contract-invalid",
+            "status": "approved",
+            "external_reference": contrato.external_reference,
+            "transaction_amount": 37.00,
+            "currency_id": "BRL",
+        }
+        with m.app.app_context():
+            with patch.object(m, "_mp_get_payment", return_value=pagamento):
+                with self.assertRaises(RuntimeError):
+                    m._processar_pagamento("payment-contract-invalid")
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
+            self.assertEqual(empresa.status_pagamento, "pendente")
+            self.assertIsNone(empresa.data_pagamento)
+            self.assertIsNone(empresa.assinatura_inicio_em)
+            self.assertIsNone(m.CheckoutContrato.query.filter_by(
+                id=contrato.id
+            ).one().payment_id)
 
     def test_busca_e_exportacao_usam_o_universo_filtrado(self):
         self.assertEqual(self.client.get('/admin/empresas').status_code, 302)
