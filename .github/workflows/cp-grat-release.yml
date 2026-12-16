@@ -8,6 +8,8 @@ on:
       - "sql730/009_cp_gratuidade_90d.sql"
       - "sql730/010_cp_gratuidade_notificacoes.sql"
       - "sql730/011_cp_gratuidade_inicio_pago.sql"
+      - "docs/CP-GRAT-01-GRATUIDADE-90-DIAS.md"
+      - "docs/CP-GRAT-02-PAINEL-ADMINISTRATIVO.md"
       - "docs/CP-GRAT-04-CONVERSAO-PLANOS.md"
       - "billing_release.py"
       - "tests/test_billing_release.py"
@@ -44,5 +46,9 @@ jobs:
           python-version: "3.12"
       - name: Compile application modules
         run: python -m py_compile main.py billing_release.py
+      - name: Install minimal test dependency
+        run: pip install requests
       - name: Run CP-GRAT release invariants
         run: python -m unittest discover -s tests -p 'test_cp_grat_release.py' -v
+      - name: Run Mercado Pago client tests
+        run: python -m unittest discover -s tests -p 'test_billing_release.py' -v
