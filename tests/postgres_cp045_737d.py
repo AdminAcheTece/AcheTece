@@ -23,7 +23,12 @@ class Postgres737D(unittest.TestCase):
             dbname='achetece_cp045_737c', user='postgres', password='postgres', autocommit=True)
         cls.addClassCleanup(cls.db.close)
         q=cls.db.execute
-        assert q('SELECT count(*) FROM public.cp045_schema_migrations').fetchone()[0]==8
+        # 004 changes privileges but deliberately records no migration version.
+        expected = {'001_cp045_campaigns_schema', '002_cp045_least_privilege_security',
+                    '003_cp045_privilege_hardening', '005_cp045_commercial_limits',
+                    '006_cp045_finance', '007_cp045_webhooks', '008_cp045_access'}
+        assert {row[0] for row in q('SELECT version FROM public.cp045_schema_migrations')} == expected
+        assert q("SELECT has_column_privilege('cp045_operador','public.empresa','nome','SELECT'), has_column_privilege('cp045_operador','public.empresa','senha','SELECT')").fetchone() == (True,False)
         assert q('SELECT count(*) FROM public.campanhas_adesoes').fetchone()[0]==0
         cls.now=q('SELECT clock_timestamp()').fetchone()[0]
         cls.p=Politica('achetece-assinaturas-hml','achetece_release_v1_test',1,2,3,frozenset({10}),frozenset({30}))
