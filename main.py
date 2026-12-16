@@ -4166,6 +4166,76 @@ def admin_empresas():
     )
 
 
+@app.get('/admin/gratuidades')
+@login_admin_requerido
+def admin_gratuidades():
+    """Painel somente leitura para acompanhar todas as gratuidades registradas."""
+    agora = datetime.now(timezone.utc)
+    em_sete_dias = agora + timedelta(days=7)
+    filtros = {
+        'q': (request.args.get('q') or '').strip()[:120],
+        'status': (request.args.get('status') or 'todas').strip().lower(),
+    }
+    if filtros['status'] not in {'todas', 'vigente', 'vence_7_dias', 'encerrada'}:
+        filtros['status'] = 'todas'
+
+    query = Empresa.query.filter(Empresa.acesso_gratuito_ate.isnot(None))
+    if filtros['q']:
+        termo = filtros['q']
+        codigo = _ga_codigo_id(termo, 'M')
+        if codigo is not None:
+            query = query.filter(Empresa.id == codigo)
+        else:
+            query = query.filter(or_(
+                Empresa.nome.icontains(termo, autoescape=True),
+                Empresa.apelido.icontains(termo, autoescape=True),
+                Empresa.email.icontains(termo, autoescape=True),
+            ))
+
+    total_registros = query.count()
+    vigentes = query.filter(Empresa.acesso_gratuito_ate > agora)
+    total_vigentes = vigentes.count()
+    total_vencem_7_dias = vigentes.filter(Empresa.acesso_gratuito_ate <= em_sete_dias).count()
+    total_encerradas = query.filter(Empresa.acesso_gratuito_ate <= agora).count()
+
+    if filtros['status'] == 'vigente':
+        query = query.filter(Empresa.acesso_gratuito_ate > agora)
+    elif filtros['status'] == 'vence_7_dias':
+        query = query.filter(
+            Empresa.acesso_gratuito_ate > agora,
+            Empresa.acesso_gratuito_ate <= em_sete_dias,
+        )
+    elif filtros['status'] == 'encerrada':
+        query = query.filter(Empresa.acesso_gratuito_ate <= agora)
+
+    total = query.count()
+    por_pagina = 20
+    total_paginas = max(1, (total + por_pagina - 1) // por_pagina)
+    pagina = min(total_paginas, max(1, request.args.get('pagina', 1, type=int)))
+    empresas = query.order_by(
+        Empresa.acesso_gratuito_ate.asc(), Empresa.nome.asc(), Empresa.id.asc()
+    ).offset((pagina - 1) * por_pagina).limit(por_pagina).all()
+
+    return render_template(
+        'admin_gratuidades.html',
+        empresas=empresas,
+        indicadores={
+            'total': total_registros,
+            'vigentes': total_vigentes,
+            'vence_7_dias': total_vencem_7_dias,
+            'encerradas': total_encerradas,
+        },
+        filtros=filtros,
+        total=total,
+        pagina=pagina,
+        total_paginas=total_paginas,
+        agora=agora,
+        timedelta=timedelta,
+        vigencia_data_label=_vigencia_data_label,
+        csrf_token=_csrf_admin(),
+    )
+
+
 @app.get('/admin/empresas/exportar')
 @login_admin_requerido
 def admin_exportar_empresas():
