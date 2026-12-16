@@ -7,6 +7,7 @@ on:
       - 'scripts/CP045_HML_739C_homologar_calendario_dinamico.ps1'
       - 'tests/test_cp045_739c_script_contract.ps1'
       - '.github/workflows/cp045-hml-739c.yml'
+ # Offline-only validation; never calls Mercado Pago or Render.
 permissions:
   contents: read
 jobs:
