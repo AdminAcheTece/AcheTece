@@ -27,4 +27,4 @@ jobs:
       - name: Compile application modules
         run: python -m py_compile main.py billing_release.py
       - name: Run CP-GRAT release invariants
-        run: python -m unittest tests.test_cp_grat_release -v
+        run: python -m unittest discover -s tests -p 'test_cp_grat_release.py' -v

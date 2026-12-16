@@ -66,7 +66,7 @@ class TestCPGratRelease01(unittest.TestCase):
             elif route == "empresa_perfil":
                 node = function("empresa_perfil")
             else:
-                node = function("empresas_publicas")
+                node = function("utils_empresas_json")
             code = ast.get_source_segment(SOURCE, node)
             self.assertIn("Empresa.acesso_publicacao_ativo", code)
         self.assertIn("def acesso_publicacao_ativo", SOURCE)
