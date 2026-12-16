@@ -1748,7 +1748,8 @@ def _apply_cp_grat_hml_migrations():
                 continue
             migration_path = Path(app.root_path) / 'sql730' / filename
             sql = migration_path.read_text(encoding='utf-8')
-            if not any(line.strip() == 'DO $' for line in sql.splitlines()):
+            dollar_tag = 'DO ' + chr(36) * 2
+            if not any(line.strip() == dollar_tag for line in sql.splitlines()):
                 raise RuntimeError(f'[CP-GRAT HML] bloco DO inválido em {filename}.')
             try:
                 driver.execute(sql, prepare=False)
