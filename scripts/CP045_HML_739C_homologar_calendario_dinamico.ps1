@@ -15,7 +15,7 @@ $script:Client = $null
 $ExpectedSellerId = "2569815840"
 $ExpectedBuyerId = "3938808800"
 $ExpectedSellerNickname = "TESTUSER573161591"
-$ExpectedApplicationId = "3925551359470237"
+$ExpectedApplicationId = "4186189273589231"
 
 # Pagamento de teste ja existente, usado SOMENTE para comprovar o e-mail
 # do comprador teste. Nenhuma nova cobranca sera criada por esta consulta.
