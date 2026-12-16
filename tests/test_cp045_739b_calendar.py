@@ -87,6 +87,20 @@ class Calendar739B(unittest.TestCase):
         self.assertGreater(fixed_182_failures, 0)
         print("CP045_739B_DAILY_SWEEP_OK scenarios=32877 max_trial_days=185 fixed180_early=10959 fixed182_early=" + str(fixed_182_failures), flush=True)
 
+    def test_reservation_crossing_midnight_at_month_end(self):
+        start = dt(2027, 3, 30, 23, 59, 30)
+        expires = start + timedelta(minutes=30)
+        p = planejar(start, expires)
+        expected = dt(2027, 9, 30, 23, 59, 59).replace(microsecond=999999)
+        self.assertEqual(p.minimo_calendario, expected.astimezone(p.minimo_calendario.tzinfo))
+        self.assertEqual(p.dias_trial, 185)
+        latest_create = expires - timedelta(microseconds=1)
+        first = latest_create + timedelta(days=p.dias_trial)
+        self.assertGreaterEqual(first, p.minimo_calendario)
+        self.assertLessEqual(first, p.primeira_data_maxima)
+        self.assertLessEqual(first - p.minimo_calendario, timedelta(hours=24, minutes=30))
+        print("CP045_739B_MIDNIGHT_MONTH_END_OK days=185 max_slack<=24h30m", flush=True)
+
     def test_month_end_and_leap_year_examples(self):
         cases = [
             (dt(2027, 1, 31), dt(2027, 7, 31)),
