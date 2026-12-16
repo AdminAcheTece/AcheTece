@@ -19,6 +19,10 @@ if ($content -match 'cancel_subscription|/preapproval/.+PUT|Method\s+PUT') { thr
 if ($content -match 'INTERNAL_DATABASE_URL|DATABASE_URL|Render\.com/api|trigger_deploy') { throw "O script nao pode acessar banco ou Render." }
 if ($content -notmatch 'authorized_payments/search') { throw "Falta verificacao GET de faturas." }
 if ($content -notmatch 'v1/payments/search') { throw "Falta verificacao GET de pagamentos." }
+if ($content -notmatch '"collector\.id"\s*=\s*\$ExpectedSellerId') { throw "A busca nao filtra o vendedor comprovado." }
+if ($content -notmatch '"payer\.id"\s*=\s*\$ExpectedBuyerId') { throw "A busca nao filtra o comprador comprovado." }
+if ($content -notmatch '\$_.live_mode\s*-eq\s*\$false') { throw "A busca nao exige pagamento de teste." }
+if ($content -match '188079970805|achetece-v1-fd0f21b7bf304a7c9e17800886b3ca91|\$SourcePaymentId') { throw "O script nao pode depender do pagamento de origem divergente." }
 if ($content -notmatch 'first_invoice_offset') { throw "Falta validacao do first_invoice_offset." }
 if ($content -notmatch 'next_payment_date') { throw "Falta validacao do next_payment_date." }
 
