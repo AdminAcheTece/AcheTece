@@ -170,6 +170,32 @@ class AdminUX2Tests(unittest.TestCase):
             self.assertTrue(empresa.gratuidade_lancamento_ativa)
             self.assertTrue(empresa.assinatura_ativa)
             self.assertEqual(m._situacao_assinatura(empresa)[0], 'gratuidade_ativa')
+            m.db.session.add(m.Tear(
+                marca='Mayer', modelo='Teste 90 dias', tipo='MONO', finura=28,
+                diametro=30, alimentadores=90, elastano='Não', empresa_id=empresa_id,
+            ))
+            m.db.session.commit()
+            self.assertEqual(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count(),
+                1,
+            )
+            # O próprio vencimento retira a empresa das buscas sem scheduler ou cobrança.
+            empresa.acesso_gratuito_ate = datetime.now(UTC) - timedelta(seconds=1)
+            m.db.session.commit()
+            m.db.session.expire_all()
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            self.assertFalse(empresa.gratuidade_lancamento_ativa)
+            self.assertFalse(empresa.assinatura_ativa)
+            self.assertEqual(
+                m.Tear.query.join(m.Empresa).filter(
+                    m.Tear.empresa_id == empresa_id, m.empresa_publicavel(),
+                ).count(),
+                0,
+            )
+            self.assertEqual(empresa.status_pagamento, 'pendente')
+            self.assertIsNone(empresa.data_pagamento)
         with self.client.session_transaction() as sessao:
             self.assertNotIn(m.SESSION_CAMPANHA_GRATUIDADE, sessao)
             self.assertNotIn(m.SESSION_CAMPANHA_EMPRESA_PENDENTE, sessao)
