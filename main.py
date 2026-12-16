@@ -542,8 +542,8 @@ def _otp_validate(email: str, codigo: str):
 # Mercado Pago (mantido para compat)
 MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN") or os.getenv("MERCADO_PAGO_TOKEN", "")
 sdk = mercadopago.SDK(MP_ACCESS_TOKEN)
-PLAN_MONTHLY = float(os.getenv("PLAN_MONTHLY", "2.00"))
-PLAN_YEARLY  = float(os.getenv("PLAN_YEARLY", "2.00"))
+PLAN_MONTHLY = float(os.getenv("PLAN_MONTHLY", "37.00"))
+PLAN_YEARLY  = float(os.getenv("PLAN_YEARLY", "377.40"))
 
 # DEMO
 DEMO_MODE  = os.getenv("DEMO_MODE", "false").lower() == "true"
@@ -4746,6 +4746,10 @@ def _valor_decimal(valor):
 
 def _processar_pagamento_contrato(payment_id: str, payment: dict, contrato):
     """Confirma pagamento do checkout novo com contrato, valor, moeda e idempotência."""
+    if _env_bool("ED02_FINANCIAL_GUARD_HOMOLOG", False) or _env_bool("ED02_EXACT_ONCE_HOMOLOG", False):
+        raise RuntimeError("Checkout CP-GRAT bloqueado enquanto as flags ED02 de homologação estiverem ativas.")
+    if str(payment.get("id") or payment_id) != str(payment_id):
+        raise RuntimeError("Identificador do pagamento não corresponde à consulta do Mercado Pago.")
     if str(payment.get("external_reference") or "") != contrato.external_reference:
         raise RuntimeError("Referência externa do pagamento não corresponde ao contrato.")
     if contrato.payment_id == str(payment_id) and contrato.status == "approved":
@@ -4792,7 +4796,12 @@ def _processar_pagamento_contrato(payment_id: str, payment: dict, contrato):
     try:
         link = _make_magic_link(empresa.id)
         html = _email_ativacao_html(empresa, link)
-        _send_email(empresa.email, "Pagamento aprovado - AcheTece", html)
+        _send_email(
+            empresa.email,
+            "Pagamento aprovado - AcheTece",
+            "Seu pagamento foi aprovado. Acesse o Portal da Malharia para consultar sua assinatura.",
+            html,
+        )
     except Exception:
         app.logger.exception("[CHECKOUT CONTRATO] Falha no e-mail após confirmação; pagamento preservado.")
 
@@ -4943,7 +4952,12 @@ def _processar_pagamento(payment_id: str):
             try:
                 link = _make_magic_link(empresa.id)
                 html = _email_ativacao_html(empresa, link)
-                _send_email(empresa.email, "Pagamento aprovado - AcheTece", html)
+                _send_email(
+            empresa.email,
+            "Pagamento aprovado - AcheTece",
+            "Seu pagamento foi aprovado. Acesse o Portal da Malharia para consultar sua assinatura.",
+            html,
+        )
             except Exception:
                 app.logger.exception("[ED02.3E] Falha no e-mail apos commit; nao reprocessar pagamento")
         return {"ok": True, "empresa_id": empresa.id,
@@ -4974,7 +4988,12 @@ def _processar_pagamento(payment_id: str):
         if status_atual != "ativo":
             link = _make_magic_link(empresa.id)
             html = _email_ativacao_html(empresa, link)
-            _send_email(empresa.email, "Pagamento aprovado - AcheTece", html)
+            _send_email(
+            empresa.email,
+            "Pagamento aprovado - AcheTece",
+            "Seu pagamento foi aprovado. Acesse o Portal da Malharia para consultar sua assinatura.",
+            html,
+        )
     
         return {"ok": True, "empresa_id": empresa.id, "ativou": True}
 
