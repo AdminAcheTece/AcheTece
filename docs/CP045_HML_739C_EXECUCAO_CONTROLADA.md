@@ -28,7 +28,7 @@ A pré-aprovação de teste, se criada e validada, permanecerá `pending` para i
 O script valida novamente antes do POST:
 - Vendedor: `2569815840`, apelido `TESTUSER573161591`, site `MLB` e marcador `test_user`.
 - Comprador esperado configurado: `3938808800`; a auditoria 7.39A.1 confirmou que a assinatura individual consultada retornou esse `payer_id`, mas o arquivo de auditoria não autenticou independentemente a conta compradora no painel oficial.
-- Aplicação esperada na pré-aprovação: `3925551359470237`.
+- Aplicação esperada na pré-aprovação: `4186189273589231`.
 - O serviço Render HML possui os nomes de variáveis `ACHETECE_HML_TEST_BUYER_USER_ID`, `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID`. A listagem do Render retornou apenas os nomes; nenhum valor foi lido.
 - A primeira execução do script utilizou um pagamento de origem fixo e encontrou outro `payer.id`; nenhum POST foi executado.
 - A segunda versão pesquisou pagamentos genericamente e não encontrou pagamento aprovado correspondente; nenhum POST foi executado.
