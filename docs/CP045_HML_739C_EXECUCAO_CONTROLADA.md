@@ -10,7 +10,7 @@ Comprovar no Mercado Pago, por meio de exatamente uma nova pré-aprovação indi
 - Status inicial obrigatório: `pending`.
 - Mensalidade: R$ 37,00, BRL.
 - Trial: calculado dinamicamente em dias; nunca fixado manualmente em 180 ou 182.
-- Comprador: conta TESTUSER cujo User ID deve ser conferido pelo operador no painel oficial e cujo e-mail deve coincidir com o pagamento de origem configurado no HML.
+- Comprador: conta TESTUSER CP045, User ID `3938808800`, confirmada pelo operador no painel oficial. O e-mail é copiado diretamente do perfil após login nessa conta, digitado duas vezes em entrada oculta e validado pelo padrão TESTUSER. O GET da pré-aprovação confirma `payer_id` após o único POST.
 - Vendedor: conta TESTUSER brasileira previamente identificada.
 - Não enviar `card_token_id`, `account_money` ou `preapproval_plan_id`.
 - Omitir `start_date` para não introduzir um segundo calendário independente.
@@ -23,23 +23,31 @@ Comprovar no Mercado Pago, por meio de exatamente uma nova pré-aprovação indi
 
 A pré-aprovação de teste, se criada e validada, permanecerá `pending` para inspeção. Não deve ser autorizada no checkout.
 
-## Identidades de teste e pagamento de origem
+## Identidades de teste e e-mail do comprador CP045
 
 O script valida novamente antes do POST:
 - Vendedor: `2569815840`, apelido `TESTUSER573161591`, site `MLB` e marcador `test_user`.
-- Comprador esperado configurado: `3938808800`; a auditoria 7.39A.1 confirmou que a assinatura individual consultada retornou esse `payer_id`, mas o arquivo de auditoria não autenticou independentemente a conta compradora no painel oficial.
+- Comprador CP045: `3938808800`, confirmado pelo operador no painel Mercado Pago Developers > AcheTece Staging > Contas de teste > Comprador.
 - Aplicação esperada na pré-aprovação: `4186189273589231`.
-- O serviço Render HML possui os nomes de variáveis `ACHETECE_HML_TEST_BUYER_USER_ID`, `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID`. A listagem do Render retornou apenas os nomes; nenhum valor foi lido.
-- A primeira execução do script utilizou um pagamento de origem fixo e encontrou outro `payer.id`; nenhum POST foi executado.
-- A segunda versão pesquisou pagamentos genericamente e não encontrou pagamento aprovado correspondente; nenhum POST foi executado.
-- A execução seguinte consultou o pagamento de origem configurado (`187868512909`), confirmou o vendedor, mas encontrou `payer.id` diferente de `3938808800`; nenhum POST foi executado.
-- Correção atual: o script solicita ao operador o User ID exibido em Mercado Pago Developers > Suas integrações > aplicação > Contas de teste > Comprador, exige que corresponda ao ID configurado, solicita o ID de `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID` e o e-mail de `ACHETECE_HML_MP_TEST_PAYER_EMAIL` (entrada oculta), e consulta exatamente `GET /v1/payments/{id}`.
+- Existe uma segunda conta compradora HML, `2564853871`, utilizada historicamente pelo serviço de homologação e pelo pagamento anual de origem `187868512909`. Essa conta não é o comprador CP045 e não deve ser reutilizada nesta execução.
+- O serviço Render HML mantém variáveis históricas `ACHETECE_HML_TEST_BUYER_USER_ID`, `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID`. Seus valores não são alterados nem utilizados pelo script CP045.
 
-Antes de interromper por divergência de comprador, o script imprime no console local o `payer.id` retornado e indicadores de correspondência de status, vendedor, comprador e moeda. Não imprime e-mail, token ou referência. O operador deve comparar esse `payer.id` com o User ID da conta Comprador no painel e com `ACHETECE_HML_TEST_BUYER_USER_ID` no Render HML. O GET valida ID, status `approved`, `collector_id`, `payer.id`, moeda BRL, e-mail TESTUSER e referência no formato AcheTece. O e-mail retornado é comparado ao valor configurado no Render, permanece apenas em memória e nunca é impresso. A aplicação HML V1.9 também exige que a fonte esteja conciliada no banco HML como pagamento anual aprovado, com referência e valor iguais aos registros locais.
+### Fonte de identidade do comprador
 
-Não se rejeita `live_mode=true` isoladamente: o código HML V1.9 documenta que alguns pagamentos legados do Checkout Pro podem retornar esse valor mesmo para comprador TESTUSER. A identidade continua exigindo o vendedor de teste, o comprador confirmado, o pagamento aprovado e o e-mail TESTUSER correspondente.
+A conta CP045 foi aberta pelo operador em sessão separada do navegador, com as credenciais de teste mostradas no painel oficial. O e-mail foi consultado diretamente em Perfil > Dados pessoais dessa mesma conta.
 
-Se qualquer dado divergir, o script para antes do POST. Não altere o comprador esperado nem substitua o pagamento de origem até identificar qual das duas configurações está divergente.
+O script solicita:
+1. O User ID mostrado no painel e compara com `3938808800`.
+2. Uma confirmação explícita de que o e-mail foi copiado do perfil após login nessa conta.
+3. O e-mail duas vezes, ambas com entrada oculta.
+4. Validação de igualdade entre as duas entradas e do formato de e-mail TESTUSER aceito pelo projeto.
+
+O e-mail não é exibido, gravado em arquivo ou enviado ao Render. O script não usa o pagamento de origem da conta compradora antiga como prova de identidade.
+
+Essa estratégia é alinhada ao contrato público do Mercado Pago: `payer_email` é obrigatório na criação de assinatura e o `payer_id` é o identificador do assinante criado a partir do e-mail usado. O fluxo pós-criação faz `GET /preapproval/{id}` e exige que o `payer_id` retornado seja exatamente `3938808800`. Se a API associar o e-mail a outro comprador, a homologação falha e o ID criado é preservado para conciliação; o script não cancela nem repete o POST.
+
+A documentação oficial também descreve que as contas vendedora e compradora devem ser contas de teste do mesmo país e que uma assinatura pendente é criada sem meio de pagamento, permanecendo `pending` até o comprador definir o meio de pagamento no checkout. Nesta homologação o checkout não será aberto.
+
 
 ## Credencial
 
@@ -63,9 +71,9 @@ No instante local de referência de 16/12/2026 às 09:24 (-03:00), uma janela de
 
 Antes do POST, o script:
 1. valida a identidade do vendedor por `GET /users/me`;
-2. valida o pagamento de origem por `GET /v1/payments/{id}`;
-3. confirma o User ID no painel oficial e valida o pagamento anual de origem configurado no Render HML por GET;
-4. interrompe se já existir qualquer registro com a referência exclusiva `CP045-HML-7.39C-CALENDARIO-20261216-01`.
+2. confirma o User ID do comprador CP045 no painel oficial e solicita o e-mail copiado do perfil dessa conta em duas entradas ocultas;
+3. valida o formato TESTUSER e pesquisa pré-aprovações existentes por `payer_email` e valor, filtrando depois pela referência exclusiva;
+4. interrompe se já existir qualquer registro com a referência `CP045-HML-7.39C-CALENDARIO-20261216-01`.
 
 A referência e a chave de idempotência são estáveis. Se a resposta do POST for perdida, o script faz somente GET para tentar localizar o registro. Ele nunca repete automaticamente o POST. Se a conciliação não for conclusiva, não execute novamente até investigar a referência.
 
@@ -106,12 +114,13 @@ Qualquer campo ausente, paginação incompleta, divergência de identidade, data
 ```
 
 5. Informe o Access Token da conta vendedora de teste quando solicitado.
-6. Quando solicitado, consulte no painel oficial o User ID da conta Comprador e digite esse número; deve coincidir com `ACHETECE_HML_TEST_BUYER_USER_ID`.
-7. No Render > serviço `achetece-assinaturas-hml` > Environment, copie localmente o valor de `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID` e informe o ID no PowerShell. Não o envie ao chat.
-8. Copie localmente o valor de `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e informe-o na entrada oculta do PowerShell. Não o envie ao chat.
-9. O script executará `GET /v1/payments/{id}` e validará a correspondência entre vendedor, comprador, status, moeda e e-mail. Se houver divergência, nenhum POST será executado.
+6. Confirme o User ID `3938808800` exibido no painel oficial.
+7. Confirme que o e-mail foi copiado do perfil após login na conta `AcheTece CP045 Comprador`.
+8. Digite o e-mail do perfil duas vezes nas entradas ocultas do PowerShell. Não o envie ao chat nem o grave no Render.
+9. O script validará o formato TESTUSER, pesquisará duplicidade por e-mail e referência, e exibirá o calendário calculado sem revelar o e-mail.
 10. Confira os dados calculados e digite exatamente `CRIAR PRE-APROVACAO PENDENTE` somente se autorizar o único POST.
-11. Envie o resultado final do console, incluindo o ID da pré-aprovação, mas sem token, e-mail do pagador ou link de checkout.
+11. O script consultará a pré-aprovação por GET e exigirá `payer_id=3938808800`, `status=pending`, ausência de cartão/plano, trial e datas corretos, além de zero faturas e zero pagamentos.
+12. Envie o resultado final do console, incluindo o ID da pré-aprovação, mas sem token, e-mail do pagador ou link de checkout.
 
 Se houver bloqueio antes do POST, nenhum registro novo será criado. Se houver resultado inconclusivo depois do POST, não execute o script novamente: envie a saída para conciliação por GET.
 
@@ -125,6 +134,7 @@ Esta homologação é executada localmente pelo script PowerShell diretamente co
 
 ## Referências oficiais
 
+- Contas de teste: https://www.mercadopago.com.br/developers/pt/docs/your-integrations/test/accounts
 - Testar uma assinatura: https://www.mercadopago.com.br/developers/pt/docs/subscriptions/integration-test/payment-approval
 - Criar assinatura: https://www.mercadopago.com.br/developers/pt/reference/online-payments/subscriptions/create-preapproval/post
 - Obter assinatura: https://www.mercadopago.com.br/developers/pt/reference/online-payments/subscriptions/get-preapproval/get
@@ -136,7 +146,7 @@ Esta homologação é executada localmente pelo script PowerShell diretamente co
 
 A primeira execução local detectou que o pagamento de origem fixo retornava `payer.id` divergente; nenhum POST foi executado. A segunda tentativa pesquisou pagamentos genericamente e não localizou registros aprovados correspondentes; novamente nenhum POST foi executado.
 
-A revisão do código HML V1.9 revelou a fonte de identidade correta: o pagamento anual aprovado indicado por `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID`, vinculado no banco HML a um `BillingIntent` anual, com referência e valor conciliados. A aplicação também usa `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e `ACHETECE_HML_TEST_BUYER_USER_ID`. O script foi alinhado a esse fluxo e agora solicita os valores localmente, consulta o pagamento exato por GET e compara o e-mail retornado com o configurado.
+A investigação confirmou que o pagamento anual de origem `187868512909` pertence ao comprador antigo `2564853871`, não à conta CP045 `3938808800`. O Render também mantém `ACHETECE_HML_TEST_BUYER_USER_ID=2564853871`. Não alteramos esses valores porque pertencem ao fluxo HML anterior. O script CP045 foi isolado dessa configuração compartilhada: agora solicita o e-mail diretamente do perfil da conta compradora CP045, em duas entradas ocultas, e usa esse e-mail no `payer_email` da pré-aprovação individual. O GET pós-criação deverá confirmar `payer_id=3938808800`. Nenhuma assinatura externa foi criada durante essa correção.
 
 ## Estado
 
