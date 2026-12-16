@@ -35,6 +35,16 @@ class AdminUX2Tests(unittest.TestCase):
         cls.app_module._ANALYTICS_READY = True
 
     def setUp(self):
+        self._mp_test_env = patch.dict(os.environ, {
+            "ACHETECE_BILLING_ENV": "sandbox",
+            "ACHETECE_HML_EXPECTED_DB_NAME": "achetece_release_v1_test",
+            "ACHETECE_MP_TEST_TOKEN_CONFIRMED": "1",
+            "ACHETECE_HML_TEST_BUYER_USER_ID": "990001",
+            "MP_COLLECTOR_ID": "880001",
+            "ACHETECE_MP_ACCESS_TOKEN": "TEST_ACHETECE_TOKEN",
+        })
+        self._mp_test_env.start()
+        self.addCleanup(self._mp_test_env.stop)
         m = self.app_module
         self.client = m.app.test_client()
         with m.app.app_context():
@@ -288,6 +298,9 @@ class AdminUX2Tests(unittest.TestCase):
             "external_reference": contrato.external_reference,
             "transaction_amount": 377.40,
             "currency_id": "BRL",
+            "collector_id": 880001,
+            "live_mode": False,
+            "payer": {"id": 990001},
         }
         with m.app.app_context():
             with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email"):
@@ -353,6 +366,9 @@ class AdminUX2Tests(unittest.TestCase):
             "external_reference": contrato.external_reference,
             "transaction_amount": 37.00,
             "currency_id": "BRL",
+            "collector_id": 880001,
+            "live_mode": False,
+            "payer": {"id": 990001},
         }
         with m.app.app_context():
             with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email"):
@@ -387,6 +403,51 @@ class AdminUX2Tests(unittest.TestCase):
             self.assertEqual(m.Empresa._utc_naive(empresa.assinatura_inicio_em), inicio_antes)
             self.assertEqual(empresa.data_pagamento, pagamento_em)
 
+    def test_pagamento_com_conta_recebedora_ou_comprador_divergente_nao_ativa(self):
+        m = self.app_module
+        contrato, _ = self._iniciar_checkout_mock("mensal")
+        base = {
+            "id": "payment-identity-test",
+            "status": "approved",
+            "external_reference": contrato.external_reference,
+            "transaction_amount": 37.00,
+            "currency_id": "BRL",
+            "collector_id": 880001,
+            "live_mode": False,
+            "payer": {"id": 990001},
+        }
+        variacoes = [
+            {**base, "collector_id": 123456},
+            {**base, "live_mode": True},
+            {**base, "payer": {"id": 123456}},
+        ]
+        for pagamento in variacoes:
+            with m.app.app_context():
+                with self.subTest(collector=pagamento.get("collector_id"),
+                                  live_mode=pagamento.get("live_mode"),
+                                  payer=pagamento.get("payer")):
+                    with self.assertRaises(RuntimeError):
+                        m._processar_pagamento_contrato(
+                            "payment-identity-test", pagamento, m.db.session.get(
+                                m.CheckoutContrato, contrato.id
+                            )
+                        )
+                    m.db.session.rollback()
+
+    def test_ambiente_producao_exige_credenciais_dedicadas_sem_fallback_hml(self):
+        m = self.app_module
+        with patch.dict(os.environ, {
+            "ACHETECE_BILLING_ENV": "production",
+            "ACHETECE_HML_EXPECTED_DB_NAME": "achetece_release_v1_test",
+            "ACHETECE_MP_TEST_TOKEN_CONFIRMED": "1",
+            "MP_ACCESS_TOKEN": "TOKEN_LEGADO",
+            "MP_COLLECTOR_ID": "880001",
+        }, clear=True):
+            with self.assertRaises(RuntimeError):
+                m._achetece_mp_access_token()
+            with self.assertRaises(RuntimeError):
+                m._achetece_mp_collector_id()
+
     def test_pagamento_com_valor_ou_moeda_divergente_nao_ativa_empresa(self):
         m = self.app_module
         with m.app.app_context():
@@ -398,6 +459,9 @@ class AdminUX2Tests(unittest.TestCase):
             "external_reference": contrato.external_reference,
             "transaction_amount": 37.00,
             "currency_id": "BRL",
+            "collector_id": 880001,
+            "live_mode": False,
+            "payer": {"id": 990001},
         }
         with m.app.app_context():
             with patch.object(m, "_mp_get_payment", return_value=pagamento):
