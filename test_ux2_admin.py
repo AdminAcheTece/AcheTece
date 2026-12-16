@@ -220,6 +220,51 @@ class AdminUX2Tests(unittest.TestCase):
             self.assertIsNone(empresa.data_pagamento)
             self.assertFalse(empresa.assinatura_ativa)
 
+    def test_gratuidade_preserva_assinatura_paga_existente(self):
+        m = self.app_module
+        empresa_id = self.empresa_id
+        ficha = f'/admin/empresas/{empresa_id}'
+        self.autenticar()
+        self.client.get(ficha)
+        with self.client.session_transaction() as sessao:
+            token = sessao['admin_csrf']
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            pagamento_original = empresa.data_pagamento
+            status_original = empresa.status_pagamento
+            self.assertTrue(empresa._vigencia_legada())
+
+        data_fim = (datetime.now(UTC).date() + timedelta(days=90)).isoformat()
+        self.assertEqual(
+            self.client.post(
+                f'{ficha}/gratuidade',
+                data={'csrf_token': token, 'data_fim': data_fim},
+            ).status_code,
+            302,
+        )
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            self.assertEqual(empresa.status_pagamento, status_original)
+            self.assertEqual(empresa.data_pagamento, pagamento_original)
+            self.assertTrue(empresa._vigencia_legada())
+            self.assertTrue(empresa.gratuidade_lancamento_ativa)
+            self.assertTrue(empresa.assinatura_ativa)
+
+        self.assertEqual(
+            self.client.post(
+                f'{ficha}/gratuidade/remover',
+                data={'csrf_token': token, 'confirmar': 'sim'},
+            ).status_code,
+            302,
+        )
+        with m.app.app_context():
+            empresa = m.db.session.get(m.Empresa, empresa_id)
+            self.assertEqual(empresa.status_pagamento, status_original)
+            self.assertEqual(empresa.data_pagamento, pagamento_original)
+            self.assertTrue(empresa._vigencia_legada())
+            self.assertFalse(empresa.gratuidade_lancamento_ativa)
+            self.assertTrue(empresa.assinatura_ativa)
+
     def test_desarquivamento_mantem_historico_e_rejeita_confirmacao_antiga(self):
         m = self.app_module
         ficha = f'/admin/empresas/{self.empresa_id}'
