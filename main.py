@@ -9,7 +9,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
 from threading import Lock
 from cachetools import TTLCache
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import mercadopago
 import hmac
 import os
@@ -1057,6 +1057,12 @@ class Empresa(db.Model):
     status_pagamento = db.Column(db.String(20), default='pendente', index=True)
     data_pagamento = db.Column(db.DateTime)  # último pagamento aprovado (UTC)
 
+    # Gratuidade de lançamento concedida manualmente pelo administrador do AcheTece.
+    # Não representa pagamento, assinatura recorrente ou autorização no Mercado Pago.
+    acesso_gratuito_ate = db.Column(db.DateTime(timezone=True), nullable=True, index=True)
+    acesso_gratuito_concedido_em = db.Column(db.DateTime(timezone=True), nullable=True)
+    acesso_gratuito_concedido_por = db.Column(db.String(254), nullable=True)
+
     teares = db.relationship('Tear', backref='empresa', lazy=True, cascade="all, delete-orphan")
 
     responsavel_nome = db.Column(db.String(120))
@@ -1085,41 +1091,60 @@ class Empresa(db.Model):
         # fallback seguro
         return "pendente"
 
+    @staticmethod
+    def _utc_naive(valor):
+        if valor is not None and valor.tzinfo is not None:
+            return valor.astimezone(timezone.utc).replace(tzinfo=None)
+        return valor
+
+    def _vigencia_legada(self):
+        if (self.status_pagamento or "").strip().lower() != "ativo" or self.data_pagamento is None:
+            return False
+        return self.data_pagamento + timedelta(
+            days=self._dias_por_plano(self.plano)
+        ) > datetime.utcnow()
+
+    @property
+    def gratuidade_lancamento_ativa(self) -> bool:
+        fim = self._utc_naive(self.acesso_gratuito_ate)
+        return bool(fim and fim > datetime.utcnow())
+
     @hybrid_property
     def assinatura_ativa(self) -> bool:
-        """ED01: fail closed; apenas ATIVO e pagamento com vigência não expirada.
-
-        Mantém temporariamente as durações legadas (35/370 dias). ED02
-        substituirá por data contratual explícita após conciliação de registros.
-        """
-        if (self.status_pagamento or "").strip().lower() != "ativo":
-            return False
-        if self.data_pagamento is None:
-            return False
-        return (self.data_pagamento + timedelta(
-            days=self._dias_por_plano(self.plano))) > datetime.utcnow()
+        """Vigência paga ou gratuidade manual de lançamento, ambas com prazo."""
+        return self._vigencia_legada() or self.gratuidade_lancamento_ativa
 
     @assinatura_ativa.expression
     def assinatura_ativa(cls):
-        """Mesmo contrato aplicado diretamente pelo PostgreSQL nas buscas."""
+        """Mesma regra de vigência aplicada nas consultas públicas."""
         from sqlalchemy import case
         vencimento = case(
             (func.lower(func.coalesce(cls.plano, "mensal")) == "anual",
              cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_ANUAL)),
             else_=cls.data_pagamento + timedelta(days=ASSINATURA_DIAS_MENSAL),
         )
-        return and_(
+        legado = and_(
             func.lower(func.coalesce(cls.status_pagamento, "")) == "ativo",
             cls.data_pagamento.isnot(None),
             vencimento > func.now(),
         )
+        gratuidade = and_(
+            cls.acesso_gratuito_ate.isnot(None),
+            cls.acesso_gratuito_ate > func.now(),
+        )
+        return or_(legado, gratuidade)
 
     @property
     def assinatura_expira_em(self):
-        if self.data_pagamento is None:
-            return None
-        dias = self._dias_por_plano(getattr(self, "plano", "mensal"))
-        return self.data_pagamento + timedelta(days=dias)
+        prazos = []
+        if self.data_pagamento is not None:
+            prazos.append(self.data_pagamento + timedelta(
+                days=self._dias_por_plano(getattr(self, "plano", "mensal"))
+            ))
+        fim_gratuidade = self._utc_naive(self.acesso_gratuito_ate)
+        if fim_gratuidade is not None:
+            prazos.append(fim_gratuidade)
+        return max(prazos) if prazos else None
 
 class EmpresaArquivamento(db.Model):
     """Registro operacional independente da assinatura e do último pagamento."""
@@ -1370,7 +1395,7 @@ def assinatura_ativa_requerida(f):
         if is_demo:
             return f(*args, **kwargs)
         status = (emp.status_pagamento or "pendente").lower()
-        if status not in ("ativo", "aprovado"):
+        if not emp.assinatura_ativa:
             flash("Ative seu plano para acessar esta funcionalidade.", "error")
             return redirect(url_for("painel_malharia"))
         return f(*args, **kwargs)
@@ -1445,6 +1470,27 @@ def _ensure_pagamento_cols():
         app.logger.info("[BOOT] Pagamento: colunas OK")
     except Exception as e:
         app.logger.error(f"[BOOT] Falha ao garantir colunas de pagamento: {e}")
+
+
+def _ensure_acesso_gratuito_cols():
+    """Migração aditiva e idempotente para a gratuidade manual do AcheTece."""
+    insp = inspect(db.engine)
+    existentes = {c["name"] for c in insp.get_columns("empresa")}
+    tipo_data = "TIMESTAMPTZ" if db.engine.dialect.name == "postgresql" else "DATETIME"
+    definicoes = {
+        "acesso_gratuito_ate": f"{tipo_data} NULL",
+        "acesso_gratuito_concedido_em": f"{tipo_data} NULL",
+        "acesso_gratuito_concedido_por": "VARCHAR(254) NULL",
+    }
+    with db.engine.begin() as con:
+        for nome, definicao in definicoes.items():
+            if nome not in existentes:
+                con.exec_driver_sql(f"ALTER TABLE empresa ADD COLUMN {nome} {definicao}")
+        con.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_empresa_acesso_gratuito_ate "
+            "ON empresa (acesso_gratuito_ate)"
+        )
+    app.logger.info("[BOOT] Gratuidade manual: colunas OK")
 
 def _ensure_empresa_address_columns():
     """
@@ -1548,6 +1594,7 @@ def _run_bootstrap_once():
 
         # 2) GARANTE colunas críticas ANTES de qualquer query em Empresa
         _ensure_pagamento_cols()
+        _ensure_acesso_gratuito_cols()
         _boot_ensure_empresa_plano_column()
         _ensure_empresa_address_columns()
         _ensure_empresa_foto_column()
@@ -2555,6 +2602,8 @@ def minhas_oportunidades():
 
 ROTULOS_ASSINATURA = {
     "ativa": "Ativa",
+    "gratuidade_ativa": "Gratuidade de lançamento vigente",
+    "gratuidade_encerrada": "Gratuidade de lançamento encerrada",
     "vencida": "Vencida",
     "processamento": "Em processamento",
     "cancelada": "Cancelada",
@@ -2574,12 +2623,16 @@ _SITUACOES_ASSINATURA = {
 
 
 def _situacao_assinatura(empresa):
-    """Interpreta somente o que o cadastro informa sobre a assinatura."""
+    """Distingue vigência paga de gratuidade manual, sem misturar seus registros."""
     status = (empresa.status_pagamento or "").strip().lower()
-    if empresa.assinatura_ativa:
+    if empresa._vigencia_legada():
         situacao = "ativa"
+    elif empresa.gratuidade_lancamento_ativa:
+        situacao = "gratuidade_ativa"
     elif status == "ativo" and empresa.data_pagamento:
         situacao = "vencida"
+    elif empresa.acesso_gratuito_ate is not None:
+        situacao = "gratuidade_encerrada"
     elif not status and not empresa.data_pagamento:
         situacao = "sem_assinatura"
     else:
@@ -2625,10 +2678,13 @@ def painel_malharia():
         ))
     }
     situacao, rotulo = _situacao_assinatura(emp)
-    fim_vigencia = emp.assinatura_expira_em if situacao in {"ativa", "vencida"} else None
+    fim_vigencia = emp.assinatura_expira_em if situacao in {"ativa", "vencida", "gratuidade_ativa", "gratuidade_encerrada"} else None
+    fim_data = _vigencia_fim_data(emp) if fim_vigencia else None
+    fim_vigencia_iso = fim_data.isoformat() if fim_data else None
+    fim_vigencia_texto = fim_data.strftime("%d/%m/%Y") if fim_data else None
     renovar = bool(situacao == "ativa" and fim_vigencia <= datetime.utcnow() + timedelta(days=7))
     mostrar_pagamento = not arquivada and (
-        renovar or situacao in {"pendente", "vencida", "sem_assinatura", "cancelada"}
+        renovar or situacao in {"pendente", "vencida", "gratuidade_encerrada", "sem_assinatura", "cancelada"}
     )
 
     if "tear_csrf" not in session:
@@ -2647,6 +2703,8 @@ def painel_malharia():
         rotulo_assinatura=rotulo,
         plano=Empresa._plano_norm(emp.plano),
         fim_vigencia=fim_vigencia,
+        fim_vigencia_iso=fim_vigencia_iso,
+        fim_vigencia_texto=fim_vigencia_texto,
         mostrar_pagamento=mostrar_pagamento,
         notificacoes=notif_count,
         notificacoes_lista=notif_lista,
@@ -3327,7 +3385,7 @@ def cadastrar_teares():
         def formulario_erro(mensagem, status):
             return render_template("cadastrar_teares.html", empresa=emp, tear=t,
                                    erro_codigo_interno=mensagem,
-                                   assinatura_ativa=(emp.status_pagamento or "pendente") in ("ativo", "aprovado")), status
+                                   assinatura_ativa=emp.assinatura_ativa), status
         if erro_codigo:
             return formulario_erro(erro_codigo, 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400)
         db.session.add(t)
@@ -3349,7 +3407,7 @@ def cadastrar_teares():
         empresa=emp,
         teares=teares,
         tear=None,
-        assinatura_ativa=(emp.status_pagamento or "pendente") in ("ativo", "aprovado"),
+        assinatura_ativa=emp.assinatura_ativa,
     )
 
 # Alias amigável do painel: /painel/teares
@@ -3917,13 +3975,29 @@ def _csv_safe_cell(valor):
 
 def _situacao_assinatura_admin_sql():
     situacao = func.lower(func.trim(func.coalesce(Empresa.status_pagamento, '')))
+    vencimento = db.case(
+        (func.lower(func.coalesce(Empresa.plano, "mensal")) == "anual",
+         Empresa.data_pagamento + timedelta(days=ASSINATURA_DIAS_ANUAL)),
+        else_=Empresa.data_pagamento + timedelta(days=ASSINATURA_DIAS_MENSAL),
+    )
+    pagamento_ativo = db.and_(
+        situacao == "ativo",
+        Empresa.data_pagamento.isnot(None),
+        vencimento > func.now(),
+    )
+    gratuidade_ativa = db.and_(
+        Empresa.acesso_gratuito_ate.isnot(None),
+        Empresa.acesso_gratuito_ate > func.now(),
+    )
     return db.case(
-        (Empresa.assinatura_ativa, 'ativa'),
-        (db.and_(situacao == 'ativo', Empresa.data_pagamento.isnot(None)), 'vencida'),
+        (pagamento_ativo, "ativa"),
+        (gratuidade_ativa, "gratuidade_ativa"),
+        (db.and_(situacao == "ativo", Empresa.data_pagamento.isnot(None)), "vencida"),
+        (Empresa.acesso_gratuito_ate.isnot(None), "gratuidade_encerrada"),
         *[(situacao == origem, destino)
           for origem, destino in _SITUACOES_ASSINATURA.items() if origem],
-        (db.and_(situacao == '', Empresa.data_pagamento.is_(None)), 'sem_assinatura'),
-        else_='nao_confirmada',
+        (db.and_(situacao == "", Empresa.data_pagamento.is_(None)), "sem_assinatura"),
+        else_="nao_confirmada",
     )
 
 
@@ -4025,6 +4099,7 @@ def admin_empresas():
         pagina=pagina, total_paginas=total_paginas, total=total, filtros=filtros,
         erros=erros, rotulos_assinatura=ROTULOS_ASSINATURA,
         situacao_assinatura=_situacao_assinatura, csrf_token=_csrf_admin(),
+        vigencia_data_label=_vigencia_data_label,
     )
 
 
@@ -4038,15 +4113,14 @@ def admin_exportar_empresas():
     writer = csv.writer(output)
     writer.writerow([
         'Empresa', 'Apelido', 'Cidade', 'UF', 'Teares cadastrados',
-        'Teares publicados', 'Plano', 'Assinatura', 'Visibilidade', 'Vigência até (UTC)',
+        'Teares publicados', 'Plano', 'Assinatura', 'Visibilidade', 'Vigência até',
     ])
     for emp, arquivada, cadastrados, publicados in query.order_by(Empresa.nome, Empresa.id).yield_per(200):
-        expiracao = emp.assinatura_expira_em
+        expiracao = _vigencia_data_label(emp)
         writer.writerow([_csv_safe_cell(valor) for valor in (
             emp.nome, emp.apelido, emp.cidade, emp.estado, cadastrados, publicados,
             _plano_label(emp.plano), _situacao_assinatura(emp)[1],
-            _visibilidade_admin(arquivada, publicados),
-            expiracao.date().isoformat() if expiracao else '',
+            _visibilidade_admin(arquivada, publicados), expiracao or '',
         )])
     return send_file(
         io.BytesIO(output.getvalue().encode('utf-8-sig')), mimetype='text/csv',
@@ -4058,6 +4132,62 @@ def _visibilidade_admin(arquivada, publicados):
     if arquivada:
         return 'Arquivada'
     return 'Publicada' if publicados else 'Sem teares publicados'
+
+
+_FUSO_BR_GRATUIDADE = ZoneInfo("America/Sao_Paulo") if ZoneInfo else timezone(timedelta(hours=-3))
+
+
+def _gratuidade_fim_data(empresa):
+    fim = empresa.acesso_gratuito_ate
+    if fim is None:
+        return None
+    if fim.tzinfo is None:
+        fim = fim.replace(tzinfo=timezone.utc)
+    return (fim.astimezone(_FUSO_BR_GRATUIDADE) - timedelta(microseconds=1)).date()
+
+
+def _gratuidade_data_input(empresa):
+    fim = empresa.acesso_gratuito_ate
+    if fim is not None:
+        if fim.tzinfo is None:
+            fim = fim.replace(tzinfo=timezone.utc)
+        fim_local = fim.astimezone(_FUSO_BR_GRATUIDADE) - timedelta(microseconds=1)
+        if fim_local.date() >= datetime.now(_FUSO_BR_GRATUIDADE).date():
+            return fim_local.date().isoformat()
+    hoje = datetime.now(_FUSO_BR_GRATUIDADE).date()
+    ano, mes_zero = divmod(hoje.month - 1 + 6, 12)
+    ano += hoje.year
+    mes = mes_zero + 1
+    dia = min(hoje.day, monthrange(ano, mes)[1])
+    return date(ano, mes, dia).isoformat()
+
+
+def _vigencia_fim_data(empresa):
+    fim_pago = None
+    if empresa.data_pagamento is not None:
+        fim_pago = empresa.data_pagamento + timedelta(
+            days=empresa._dias_por_plano(empresa.plano)
+        )
+    fim_gratuidade = empresa._utc_naive(empresa.acesso_gratuito_ate)
+    if fim_gratuidade is not None and (
+        fim_pago is None or fim_gratuidade >= fim_pago
+    ):
+        return _gratuidade_fim_data(empresa)
+    return fim_pago.date() if fim_pago else None
+
+
+def _gratuidade_fim_label(empresa):
+    fim = empresa.acesso_gratuito_ate
+    if fim is None:
+        return None
+    if fim.tzinfo is None:
+        fim = fim.replace(tzinfo=timezone.utc)
+    return (fim.astimezone(_FUSO_BR_GRATUIDADE) - timedelta(microseconds=1)).strftime("%d/%m/%Y")
+
+
+def _vigencia_data_label(empresa):
+    data = _vigencia_fim_data(empresa)
+    return data.strftime("%d/%m/%Y") if data else None
 
 
 @app.get('/admin/empresas/<int:empresa_id>')
@@ -4075,7 +4205,70 @@ def admin_empresa_ficha(empresa_id):
         historico=historico,
         visibilidade=_visibilidade_admin(registro is not None, publicavel and any(t.ativo for t in teares)),
         situacao_assinatura=_situacao_assinatura(empresa)[1], csrf_token=_csrf_admin(),
+        gratuidade_data_input=_gratuidade_data_input(empresa),
+        gratuidade_fim_label=_gratuidade_fim_label(empresa),
+        gratuidade_ativa=empresa.gratuidade_lancamento_ativa,
+        gratuidade_data_minima=datetime.now(_FUSO_BR_GRATUIDADE).date().isoformat(),
+        vigencia_data_label=_vigencia_data_label,
     )
+
+
+@app.post('/admin/empresas/<int:empresa_id>/gratuidade')
+@login_admin_requerido
+def admin_conceder_gratuidade(empresa_id):
+    _validar_csrf_admin()
+    if set(request.form.keys()) != {"csrf_token", "data_fim"} or any(
+        len(request.form.getlist(campo)) != 1 for campo in ("csrf_token", "data_fim")
+    ):
+        abort(400, "Formulário de gratuidade inválido.")
+    bruto = (request.form.get("data_fim") or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", bruto):
+        abort(400, "Informe uma data final válida.")
+    try:
+        data_fim = datetime.strptime(bruto, "%Y-%m-%d").date()
+    except ValueError:
+        abort(400, "Informe uma data final válida.")
+    hoje = datetime.now(_FUSO_BR_GRATUIDADE).date()
+    if data_fim < hoje:
+        abort(400, "A data final não pode estar no passado.")
+    empresa = Empresa.query.filter_by(id=empresa_id).with_for_update().first_or_404()
+    if db.session.get(EmpresaArquivamento, empresa.id) is not None:
+        abort(409, "Desarquive a empresa antes de conceder a gratuidade.")
+    fim_local_exclusivo = datetime.combine(
+        data_fim + timedelta(days=1), datetime.min.time(), tzinfo=_FUSO_BR_GRATUIDADE
+    )
+    empresa.acesso_gratuito_ate = fim_local_exclusivo.astimezone(timezone.utc)
+    empresa.acesso_gratuito_concedido_em = datetime.now(timezone.utc)
+    empresa.acesso_gratuito_concedido_por = session.get("admin_email", "")
+    db.session.commit()
+    app.logger.info(
+        "[ACHEtece GRATUIDADE] empresa_id=%s data_fim=%s admin=%s",
+        empresa.id, data_fim.isoformat(), empresa.acesso_gratuito_concedido_por,
+    )
+    flash(
+        f"Gratuidade de lançamento concedida até {data_fim.strftime('%d/%m/%Y')} (horário de Brasília).",
+        "success",
+    )
+    return redirect(url_for("admin_empresa_ficha", empresa_id=empresa_id))
+
+
+@app.post('/admin/empresas/<int:empresa_id>/gratuidade/remover')
+@login_admin_requerido
+def admin_remover_gratuidade(empresa_id):
+    _validar_csrf_admin()
+    if set(request.form.keys()) != {"csrf_token", "confirmar"} or request.form.get("confirmar") != "sim":
+        abort(400, "Confirme a remoção da gratuidade.")
+    empresa = Empresa.query.filter_by(id=empresa_id).with_for_update().first_or_404()
+    empresa.acesso_gratuito_ate = None
+    empresa.acesso_gratuito_concedido_em = None
+    empresa.acesso_gratuito_concedido_por = None
+    db.session.commit()
+    app.logger.info(
+        "[ACHEtece GRATUIDADE] removida empresa_id=%s admin=%s",
+        empresa.id, session.get("admin_email", ""),
+    )
+    flash("Gratuidade de lançamento removida. Os dados de pagamento não foram alterados.", "success")
+    return redirect(url_for("admin_empresa_ficha", empresa_id=empresa_id))
 
 
 @app.post('/admin/empresas/<int:empresa_id>/arquivar')

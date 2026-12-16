@@ -4,6 +4,8 @@
 {% set nome_empresa = empresa.apelido or empresa.nome %}
 {% set assinatura_tom = {
   'ativa': 'ok',
+  'gratuidade_ativa': 'ok',
+  'gratuidade_encerrada': 'danger',
   'pendente': 'warn',
   'processamento': 'warn',
   'vencida': 'danger',
@@ -12,7 +14,9 @@
 {% set assinatura_descricao = {
   'pendente': 'O cadastro aguarda a confirmação do pagamento.',
   'processamento': 'O pagamento está em processamento. Aguarde a confirmação.',
-  'vencida': 'A vigência encerrou. A publicação depende de uma assinatura ativa.',
+  'gratuidade_ativa': 'Sua malharia está com gratuidade de lançamento vigente. Os teares podem aparecer nas buscas públicas até a data informada.',
+  'gratuidade_encerrada': 'O período gratuito terminou. Para manter a publicação dos teares, escolha um plano.',
+  'vencida': 'A vigência encerrou. A publicação depende de uma assinatura ativa ou gratuidade vigente.',
   'cancelada': 'A assinatura foi cancelada. Escolha um plano para solicitar nova ativação.',
   'bloqueada': 'Entre em contato com o suporte para verificar a situação.',
   'sem_assinatura': 'Escolha um plano para ativar a publicação dos teares.',
@@ -66,9 +70,14 @@
         <span class="painel-status {{ assinatura_tom.get(situacao_assinatura, '') }}">{{ rotulo_assinatura }}</span>
       </div>
       {% if fim_vigencia %}
-        <p>Plano {{ 'anual' if plano == 'anual' else 'mensal' }} ·
-          {{ 'Vigente até' if situacao_assinatura == 'ativa' else 'Vigência encerrada em' }}
-          <time datetime="{{ fim_vigencia.date().isoformat() }}">{{ fim_vigencia.strftime('%d/%m/%Y') }}</time>
+        <p>
+          {% if situacao_assinatura in ('gratuidade_ativa', 'gratuidade_encerrada') %}
+            Gratuidade de lançamento · {{ 'Vigente até' if situacao_assinatura == 'gratuidade_ativa' else 'Encerrada em' }}
+          {% else %}
+            Plano {{ 'anual' if plano == 'anual' else 'mensal' }} ·
+            {{ 'Vigente até' if situacao_assinatura == 'ativa' else 'Vigência encerrada em' }}
+          {% endif %}
+          <time datetime="{{ fim_vigencia_iso }}">{{ fim_vigencia_texto }}</time>
         </p>
       {% endif %}
       {% if arquivada %}
@@ -238,7 +247,7 @@
       </ul>
     </section>
     <section class="painel-cartao">
-      <details><summary>Como publico meus teares?</summary><p>Cadastre o tear pelo botão + Novo Tear. A assinatura ativa é necessária para aparecer na busca.</p></details>
+      <details><summary>Como publico meus teares?</summary><p>Cadastre o tear pelo botão + Novo Tear. Uma assinatura ativa ou uma gratuidade de lançamento vigente é necessária para aparecer na busca.</p></details>
       <details><summary>Onde vejo o vencimento?</summary><p>Abra Assinatura e planos no menu do portal para consultar sua assinatura.</p></details>
       <p><a class="painel-acao" href="{{ url_for('contato') }}">Outras dúvidas? Acesse a Central de Atendimento.</a></p>
     </section>
@@ -249,7 +258,7 @@
     {% endif %}
     {% if not session.get('portal_membro') %}
     <p><a class="painel-acao" href="{{ url_for('painel_malharia', secao='financeiro') }}">Assinatura · {{ rotulo_assinatura }}</a>
-      {% if fim_vigencia %} · {{ fim_vigencia.strftime('%d/%m/%Y') }}{% endif %}</p>
+      {% if fim_vigencia %} · {{ fim_vigencia_texto }}{% endif %}</p>
     {% endif %}
     {% set filtro = request.args.get('situacao', secao if secao in ('ativos','inativos') else 'todos') %}
     {% set total_teares = teares|length %}
