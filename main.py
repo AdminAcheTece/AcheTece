@@ -1961,6 +1961,7 @@ def _get_notificacoes(empresa_id):
 @app.cli.command('enviar-lembretes-gratuidade')
 def enviar_lembretes_gratuidade():
     """Gera avisos de 7 dias, 1 dia e vencimento; portal e e-mail são idempotentes."""
+    _ensure_cp_gratuidade_schema()
     if not _cp_gratuidade_habilitada():
         raise RuntimeError('CP-GRAT.03 indisponível: migrações e flag de gratuidade não confirmadas.')
 
