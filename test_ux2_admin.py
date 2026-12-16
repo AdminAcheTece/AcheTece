@@ -265,8 +265,9 @@ class AdminUX2Tests(unittest.TestCase):
             "transaction_amount": 37.00,
             "currency_id": "BRL",
         }
-        with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email"):
-            resultado = m._processar_pagamento("payment-contract-001")
+        with m.app.app_context():
+            with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email"):
+                resultado = m._processar_pagamento("payment-contract-001")
         self.assertTrue(resultado["ativou"])
         self.assertEqual(resultado["plano"], "mensal")
         with m.app.app_context():
@@ -287,8 +288,9 @@ class AdminUX2Tests(unittest.TestCase):
             self.assertTrue(empresa.assinatura_ativa)
             inicio_antes = m.Empresa._utc_naive(empresa.assinatura_inicio_em)
             pagamento_em = empresa.data_pagamento
-        with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email") as email:
-            duplicado = m._processar_pagamento("payment-contract-001")
+        with m.app.app_context():
+            with patch.object(m, "_mp_get_payment", return_value=pagamento), patch.object(m, "_send_email") as email:
+                duplicado = m._processar_pagamento("payment-contract-001")
         self.assertTrue(duplicado["duplicado"])
         email.assert_not_called()
         with m.app.app_context():
@@ -308,9 +310,10 @@ class AdminUX2Tests(unittest.TestCase):
             "transaction_amount": 37.00,
             "currency_id": "BRL",
         }
-        with patch.object(m, "_mp_get_payment", return_value=pagamento):
-            with self.assertRaises(RuntimeError):
-                m._processar_pagamento("payment-contract-invalid")
+        with m.app.app_context():
+            with patch.object(m, "_mp_get_payment", return_value=pagamento):
+                with self.assertRaises(RuntimeError):
+                    m._processar_pagamento("payment-contract-invalid")
         with m.app.app_context():
             empresa = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
             self.assertEqual(empresa.status_pagamento, "pendente")
