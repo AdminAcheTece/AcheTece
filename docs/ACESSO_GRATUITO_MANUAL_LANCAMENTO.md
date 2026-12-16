@@ -1,73 +1,74 @@
-# AcheTece — gratuidade manual de lançamento
+# AcheTece — campanha automática LANCAMENTO90
 
 ## Objetivo
 
-Conceder, manualmente e por empresa, um período gratuito de publicação das malharias e de seus teares nas buscas públicas do AcheTece durante o lançamento.
+Conceder automaticamente 90 dias corridos de publicação gratuita às novas malharias que concluírem o cadastro a partir do link oficial:
 
-Isto não é um sistema de campanhas promocionais, assinaturas individuais, teste grátis do Mercado Pago ou cobrança recorrente.
+`https://www.achetece.com.br/cadastro?campanha=LANCAMENTO90`
+
+A gratuidade começa somente depois da validação e gravação bem-sucedida dos dados completos da empresa. A criação inicial da conta, isoladamente, não inicia a contagem.
 
 ## Escopo e separação
 
-- Projeto: exclusivamente AcheTece.
+- Projeto exclusivamente AcheTece.
 - Não utilizar contas, credenciais, aplicações, bancos, serviços, dados, contratos ou infraestrutura da GL Têxtil.
-- Nenhuma chamada ao Mercado Pago é feita para conceder, consultar, renovar ou encerrar a gratuidade.
-- Não são usadas contas TESTUSER.
-- Não é criada uma nova tabela de campanhas, fila, webhook, scheduler ou motor financeiro.
-- O checkout e a cobrança normal de clientes pagantes permanecem inalterados.
-- A gratuidade não altera `status_pagamento` nem `data_pagamento`.
+- Não chamar o Mercado Pago para conceder a gratuidade.
+- Não usar contas TESTUSER.
+- Não criar motor genérico de campanhas, fila, webhook, scheduler ou motor financeiro nesta etapa.
+- Não alterar checkout, cobrança ou assinaturas existentes.
+- Não alterar `status_pagamento` nem `data_pagamento`.
 
-## Operação administrativa
+## Funcionamento
 
-Na ficha individual da empresa, em `/admin/empresas/<id>`, o administrador encontra a seção **Gratuidade de lançamento**.
+1. A pessoa acessa o link com `campanha=LANCAMENTO90`.
+2. O servidor valida o código e marca a sessão.
+3. A pessoa conclui a criação inicial da conta.
+4. A sessão vincula a campanha ao ID da empresa recém-criada.
+5. O prazo só começa quando os dados completos da empresa são validados e salvos.
+6. O sistema registra início, fim, origem e concessor técnico.
+7. A marca de campanha é consumida após a conclusão, impedindo reaproveitamento na edição futura de empresa existente.
 
-1. Abrir a ficha da malharia.
-2. Selecionar a data final do benefício (o formulário sugere seis meses a partir do dia atual).
-3. Salvar. A concessão registra a data final, o instante da concessão e o administrador responsável.
-4. Para prorrogar, selecionar uma nova data e salvar novamente.
-5. Para cancelar antes do prazo, usar **Remover gratuidade**, com confirmação.
+Prazo: exatamente 90 × 24 horas a partir do instante UTC de conclusão do cadastro. A expiração é exclusiva: ao atingir o instante final, a publicação deixa de ser elegível pela regra de vigência existente.
 
-A data selecionada é inclusiva no horário de Brasília. Exemplo: se a data escolhida for 16/06, a publicação permanece válida durante todo o dia 16/06 e expira no início de 17/06 (America/Sao_Paulo).
+Cadastros sem o código oficial não recebem gratuidade. A campanha não reinicia por atualização de perfil, novo acesso ou reenvio de formulário.
 
-A seleção das malharias é manual. O sistema não impõe quantidade máxima nem abre adesões públicas automáticas. Se for mantida a oferta comercial de lançamento das dez primeiras malharias por seis meses, o administrador controla a lista e a data empresa por empresa.
+## Persistência
+
+Reutiliza os campos já publicados:
+- `acesso_gratuito_ate`: instante UTC de encerramento.
+- `acesso_gratuito_concedido_em`: instante UTC de início.
+- `acesso_gratuito_concedido_por`: identificador técnico da concessão.
+
+Adiciona:
+- `acesso_gratuito_origem`: código `LANCAMENTO90`.
+
+A coluna nova é adicionada por bootstrap idempotente. Os registros manuais anteriores são preservados e continuam sujeitos à data de expiração originalmente registrada.
+
+## Correção da concessão manual publicada
+
+As rotas administrativas de concessão, prorrogação e remoção manual respondem HTTP 410. A ficha administrativa mantém apenas consulta histórica, sem controles de alteração. Nenhum registro legado é apagado ou convertido automaticamente.
 
 ## Regra de publicação
 
-A vigência gratuita é considerada junto à vigência paga já existente na propriedade `Empresa.assinatura_ativa` e na expressão SQL usada pelas buscas públicas.
-
-- Gratuidade vigente: malharia e teares ativos, completos e não arquivados podem aparecer nas buscas.
-- Gratuidade vencida: a consulta pública deixa de retornar os teares automaticamente.
-- Não existe tarefa agendada para vencer o benefício.
-- Não existe cobrança automática no vencimento.
-- A empresa continua podendo entrar no painel e consultar seus dados.
-- A empresa pode contratar um plano posteriormente pelo fluxo normal do AcheTece.
-
-A concessão gratuita não reativa uma empresa arquivada; o arquivamento precisa ser tratado separadamente no painel administrativo.
-
-## Persistência mínima
-
-Campos aditivos na tabela `empresa`:
-
-- `acesso_gratuito_ate`: instante exclusivo de encerramento, armazenado com fuso.
-- `acesso_gratuito_concedido_em`: instante da última concessão/renovação.
-- `acesso_gratuito_concedido_por`: administrador responsável pela última concessão/renovação.
-
-A rotina de bootstrap cria as colunas e o índice de forma idempotente. Não altera registros de pagamento existentes.
+A campanha utiliza a regra existente `Empresa.assinatura_ativa` / `empresa_publicavel()`. Gratuidade vigente permite publicação de malharias e teares ativos, completos e não arquivados. Após o vencimento, a publicação é bloqueada sem remover acesso ao painel nem alterar dados financeiros.
 
 ## Homologação
 
-O workflow `AcheTece manual launch gratuity` executa os testes do painel administrativo em SQLite descartável, sem secrets e sem serviços externos.
+O workflow CP-GRAT.01 executa compilação e testes em banco SQLite descartável, sem secrets, serviços externos ou ambiente de produção.
 
 Coberturas:
-- acesso administrativo e CSRF;
-- concessão e prorrogação com data final válida;
-- publicação real do tear através da mesma regra `empresa_publicavel()` usada pelo portal;
-- expiração automática sem scheduler;
-- status administrativo de gratuidade vigente/encerrada;
-- revogação confirmada;
-- preservação de `status_pagamento` e `data_pagamento`.
+- captura e validação do código da campanha;
+- concessão somente após cadastro completo;
+- cálculo exato de 90 dias;
+- cadastro sem campanha não recebe gratuidade;
+- formulário incompleto não inicia o prazo;
+- consumo da campanha após conclusão;
+- rotas manuais desativadas;
+- histórico manual preservado;
+- pagamento e data do pagamento inalterados.
 
-## Limites desta branch
+## Limites
 
-Branch isolada: `feature/achetece-gratuidade-manual-lancamento`.
+Branch isolada: `feature/cp-grat-01-gratuidade-automatica-90-dias`.
 
-A implementação e a homologação ocorrem em branch separada. Não executar merge, migração em banco Render ou deploy de produção antes da revisão final e autorização específica.
+Não executar merge, migração em banco Render, alteração no Mercado Pago ou deploy de produção nesta etapa.
