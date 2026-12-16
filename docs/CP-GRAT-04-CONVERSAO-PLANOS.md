@@ -7,8 +7,12 @@ Permitir que uma malharia com gratuidade vigente ou encerrada contrate os planos
 - Mensal: R$ 37,00 (configurável por `PLAN_MONTHLY`).
 - Anual: R$ 377,40 (configurável por `PLAN_YEARLY`).
 - Os valores padrão do código correspondem à tabela comercial aprovada; variáveis de ambiente podem sobrescrevê-los.
-- O checkout e a consulta de pagamentos exigem `ACHETECE_MP_ACCESS_TOKEN`, exclusivo da conta Mercado Pago do AcheTece.
-- Não existe fallback para `MP_ACCESS_TOKEN` ou `MERCADO_PAGO_TOKEN`; sem o token próprio, o checkout falha fechado.
+- O checkout e a consulta exigem credencial própria do AcheTece.
+- Em produção, somente `ACHETECE_MP_ACCESS_TOKEN` é aceito; o recebedor deve ser identificado por `ACHETECE_MP_COLLECTOR_ID`.
+- A única compatibilidade com `MP_ACCESS_TOKEN` e `MP_COLLECTOR_ID` é restrita ao HML sandbox quando `ACHETECE_BILLING_ENV=sandbox`, `ACHETECE_HML_EXPECTED_DB_NAME=achetece_release_v1_test` e `ACHETECE_MP_TEST_TOKEN_CONFIRMED=1` estão simultaneamente ativos.
+- A validação do pagamento exige correspondência de `collector_id`, `live_mode`, moeda, valor, referência externa e identificador.
+- Em sandbox, o comprador deve corresponder ao `ACHETECE_HML_TEST_BUYER_USER_ID` configurado para a conta TESTUSER autorizada.
+- Ausência ou divergência de qualquer identidade financeira impede a ativação.
 
 ## Contrato local de checkout
 Cada checkout gera um registro `checkout_contrato` com referência externa exclusiva, empresa, plano, valor, moeda, preferência e situação.
@@ -41,7 +45,7 @@ As regras Python e SQL de elegibilidade, visibilidade pública, situação admin
 Testes SQLite descartáveis e mocks locais cobrem:
 - Criação de preferência mensal e anual com valor e plano corretos.
 - Associação do contrato à empresa e à referência externa.
-- Pagamento aprovado com validação de moeda e valor.
+- Pagamento aprovado com validação de recebedor, comprador TESTUSER, ambiente live/sandbox, moeda e valor.
 - Início da vigência paga após o término da gratuidade.
 - Continuidade da assinatura após expiração da gratuidade.
 - Idempotência de webhook repetido.
