@@ -174,6 +174,35 @@ class AdminUX2Tests(unittest.TestCase):
             self.assertNotIn(m.SESSION_CAMPANHA_GRATUIDADE, sessao)
             self.assertNotIn(m.SESSION_CAMPANHA_EMPRESA_PENDENTE, sessao)
 
+    def test_link_da_campanha_funciona_no_formulario_completo_de_cadastro(self):
+        m = self.app_module
+        self.assertEqual(self.client.get('/cadastro?campanha=LANCAMENTO90').status_code, 200)
+        response = self.client.post('/cadastrar_empresa', data={
+            'nome': 'Malharia Formulário Completo',
+            'apelido': 'Malharia Formulário Completo',
+            'email': 'formulario-completo@example.invalid',
+            'senha': 'senha-teste-123',
+            'cidade': 'Jaraguá do Sul',
+            'estado': 'SC',
+            'telefone': '47999990000',
+            'responsavel_nome': 'Responsável',
+            'responsavel_sobrenome': 'Teste',
+            'rua': 'Rua de Teste',
+            'numero': '100',
+            'complemento': '',
+            'bairro': 'Centro',
+            'cep': '89251000',
+        })
+        self.assertEqual(response.status_code, 302)
+        with m.app.app_context():
+            empresa = m.Empresa.query.filter_by(email='formulario-completo@example.invalid').one()
+            inicio = empresa._utc_naive(empresa.acesso_gratuito_concedido_em)
+            fim = empresa._utc_naive(empresa.acesso_gratuito_ate)
+            self.assertEqual(fim - inicio, timedelta(days=90))
+            self.assertEqual(empresa.acesso_gratuito_origem, 'LANCAMENTO90')
+            self.assertEqual(empresa.status_pagamento, 'pendente')
+            self.assertIsNone(empresa.data_pagamento)
+
     def test_cadastro_sem_campanha_nao_concede_gratuidade(self):
         m = self.app_module
         empresa_id = self._concluir_cadastro_com_campanha(campanha=False)

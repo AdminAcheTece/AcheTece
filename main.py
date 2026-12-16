@@ -3875,6 +3875,8 @@ def editar_empresa():
     cidade = (request.form.get('cidade','') or '').strip()
     estado = (request.form.get('estado','') or '').strip()
     telefone = _only_digits(request.form.get('telefone',''))
+    responsavel_nome = (request.form.get('responsavel_nome') or '').strip()
+    responsavel_sobrenome = (request.form.get('responsavel_sobrenome') or '').strip()
 
     # NOVOS CAMPOS
     detalhes = {campo: request.form.get(campo, "").strip() for campo in ("rua", "numero", "complemento", "bairro", "linkedin")}
