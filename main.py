@@ -2679,6 +2679,12 @@ def painel_malharia():
     }
     situacao, rotulo = _situacao_assinatura(emp)
     fim_vigencia = emp.assinatura_expira_em if situacao in {"ativa", "vencida", "gratuidade_ativa", "gratuidade_encerrada"} else None
+    fim_vigencia_iso = fim_vigencia.date().isoformat() if fim_vigencia else None
+    fim_vigencia_texto = fim_vigencia.strftime("%d/%m/%Y") if fim_vigencia else None
+    if situacao in {"gratuidade_ativa", "gratuidade_encerrada"} and emp.acesso_gratuito_ate is not None:
+        fim_local = _gratuidade_fim_data(emp)
+        fim_vigencia_iso = fim_local.isoformat()
+        fim_vigencia_texto = fim_local.strftime("%d/%m/%Y")
     renovar = bool(situacao == "ativa" and fim_vigencia <= datetime.utcnow() + timedelta(days=7))
     mostrar_pagamento = not arquivada and (
         renovar or situacao in {"pendente", "vencida", "gratuidade_encerrada", "sem_assinatura", "cancelada"}
@@ -2700,6 +2706,8 @@ def painel_malharia():
         rotulo_assinatura=rotulo,
         plano=Empresa._plano_norm(emp.plano),
         fim_vigencia=fim_vigencia,
+        fim_vigencia_iso=fim_vigencia_iso,
+        fim_vigencia_texto=fim_vigencia_texto,
         mostrar_pagamento=mostrar_pagamento,
         notificacoes=notif_count,
         notificacoes_lista=notif_lista,
@@ -4130,6 +4138,15 @@ def _visibilidade_admin(arquivada, publicados):
 
 
 _FUSO_BR_GRATUIDADE = ZoneInfo("America/Sao_Paulo") if ZoneInfo else timezone(timedelta(hours=-3))
+
+
+def _gratuidade_fim_data(empresa):
+    fim = empresa.acesso_gratuito_ate
+    if fim is None:
+        return None
+    if fim.tzinfo is None:
+        fim = fim.replace(tzinfo=timezone.utc)
+    return (fim.astimezone(_FUSO_BR_GRATUIDADE) - timedelta(microseconds=1)).date()
 
 
 def _gratuidade_data_input(empresa):
