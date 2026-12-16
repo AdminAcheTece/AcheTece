@@ -216,6 +216,43 @@ class TestCPGratRelease01(unittest.TestCase):
         ):
             self.assertIn(requirement, schema)
 
+    def test_migration_sql_uses_valid_dollar_quoted_do_blocks(self):
+        names = (
+            "009_cp_gratuidade_90d.sql",
+            "010_cp_gratuidade_notificacoes.sql",
+            "011_cp_gratuidade_inicio_pago.sql",
+        )
+        for name in names:
+            sql = (ROOT / "sql730" / name).read_text(encoding="utf-8")
+            self.assertIn("DO $", sql)
+            self.assertIn("END $;", sql)
+            self.assertNotIn("DO $\n", sql)
+        bundle = (ROOT / "sql730/CP-GRAT-HML-APLICAR.sql").read_text(encoding="utf-8")
+        self.assertEqual(bundle.count("DO $"), 3)
+        self.assertEqual(bundle.count("END $;"), 3)
+
+    def test_hml_migration_runner_is_explicitly_gated_and_idempotent(self):
+        node = function("_apply_cp_grat_hml_migrations")
+        code = ast.get_source_segment(SOURCE, node)
+        for guard in (
+            "ACHETECE_CP_GRAT_HML_MIGRATIONS_APPLY",
+            "achetece_release_v1_test",
+            "ACHETECE_BILLING_ENV",
+            "sandbox",
+            "ACHETECE_HML_EXPECTED_DB_NAME",
+            "ACHETECE_BILLING_CALLBACK_BASE_URL",
+            "ACHETECE_MP_TEST_TOKEN_CONFIRMED",
+            "SELECT current_database()",
+            "pg_advisory_lock",
+            "009_cp_gratuidade_90d",
+            "010_cp_gratuidade_notificacoes",
+            "011_cp_gratuidade_inicio_pago",
+            "prepare=False",
+        ):
+            self.assertIn(guard, code)
+        self.assertIn("if version in applied", code)
+        self.assertIn("final_versions != expected_versions", code)
+
     def test_no_provider_calls_or_payment_changes_in_trial_grant(self):
         code = ast.get_source_segment(SOURCE, function("_conceder_gratuidade_automatica"))
         self.assertNotIn("MercadoPago", code)

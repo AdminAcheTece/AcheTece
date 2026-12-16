@@ -17,14 +17,16 @@ O arquivo aplica, nesta ordem:
 
 As três migrações são aditivas e idempotentes. Cada uma possui transação própria; se uma etapa falhar, as anteriores permanecem registradas e podem ser reexecutadas com segurança.
 
-## Como executar
-No painel Render, abra o banco de homologação cujo nome é `achetece_release_v1_test`, acesse a conexão PSQL e execute o conteúdo do arquivo consolidado. Alternativamente, em um terminal com `psql` e a URL de conexão interna obtida no próprio Render:
+## Execução controlada no HML
+O serviço `achetece-assinaturas-hml` possui um executor temporário protegido no bootstrap. Ele somente executa quando `ACHETECE_CP_GRAT_HML_MIGRATIONS_APPLY=1` e todas as condições abaixo coincidem:
+- `ACHETECE_BILLING_ENV=sandbox`;
+- `ACHETECE_HML_EXPECTED_DB_NAME=achetece_release_v1_test`;
+- `ACHETECE_BILLING_CALLBACK_BASE_URL=https://achetece-assinaturas-hml.onrender.com`;
+- `ACHETECE_BILLING_V1_ENABLED` habilitado;
+- `ACHETECE_MP_TEST_TOKEN_CONFIRMED=1`;
+- o banco efetivamente conectado é `achetece_release_v1_test`.
 
-```bash
-psql "$INTERNAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f sql730/CP-GRAT-HML-APLICAR.sql
-```
-
-Não envie a URL de conexão ou senha para o chat.
+O executor usa advisory lock, verifica a migração-base 008, aplica somente versões ausentes e valida o resultado. Os arquivos SQL individuais e o pacote consolidado permanecem disponíveis para execução manual de contingência. O executor não habilita a gratuidade; a flag `ACHETECE_GRATUIDADE_90D_ENABLED` permanece desligada até a homologação funcional.
 
 ## Verificação após a execução
 Execute no mesmo banco:

@@ -8,6 +8,8 @@ on:
       - "sql730/009_cp_gratuidade_90d.sql"
       - "sql730/010_cp_gratuidade_notificacoes.sql"
       - "sql730/011_cp_gratuidade_inicio_pago.sql"
+      - "sql730/CP-GRAT-HML-APLICAR.sql"
+      - "docs/CP-GRAT-HML-EXECUCAO-MIGRACOES.md"
       - "docs/CP-GRAT-01-GRATUIDADE-90-DIAS.md"
       - "docs/CP-GRAT-02-PAINEL-ADMINISTRATIVO.md"
       - "docs/CP-GRAT-04-CONVERSAO-PLANOS.md"
