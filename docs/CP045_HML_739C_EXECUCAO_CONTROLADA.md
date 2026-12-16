@@ -28,7 +28,7 @@ A pré-aprovação de teste, se criada e validada, permanecerá `pending` para i
 O script valida novamente antes do POST:
 - Vendedor: `2569815840`, apelido `TESTUSER573161591`, site `MLB` e marcador `test_user`.
 - Comprador CP045: `3938808800`, confirmado pelo operador no painel Mercado Pago Developers > AcheTece Staging > Contas de teste > Comprador.
-- Aplicação esperada na pré-aprovação: `4186189273589231`.
+- Aplicação esperada na pré-aprovação (N.º da aplicação exibido em Dados das credenciais de teste da AcheTece Staging): `3925551359470237`.
 - Existe uma segunda conta compradora HML, `2564853871`, utilizada historicamente pelo serviço de homologação e pelo pagamento anual de origem `187868512909`. Essa conta não é o comprador CP045 e não deve ser reutilizada nesta execução.
 - O serviço Render HML mantém variáveis históricas `ACHETECE_HML_TEST_BUYER_USER_ID`, `ACHETECE_HML_MP_TEST_PAYER_EMAIL` e `ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID`. Seus valores não são alterados nem utilizados pelo script CP045.
 
