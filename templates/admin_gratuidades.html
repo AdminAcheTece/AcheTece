@@ -1,0 +1,95 @@
+{% extends "admin_base.html" %}
+{% block title %}Gratuidades{% endblock %}
+{% block content %}
+<h1>Acompanhamento de gratuidades</h1>
+<p class="admin-muted">Visão administrativa somente para consulta. O prazo é calculado pela data final já registrada para cada malharia.</p>
+
+<dl class="admin-indicators" aria-label="Indicadores de gratuidade">
+  <div class="admin-card"><dt>Gratuidades registradas</dt><dd>{{ indicadores.total }}</dd></div>
+  <div class="admin-card"><dt>Vigentes</dt><dd>{{ indicadores.vigentes }}</dd></div>
+  <div class="admin-card"><dt>Vencem nos próximos 7 dias</dt><dd>{{ indicadores.vence_7_dias }}</dd></div>
+  <div class="admin-card"><dt>Encerradas</dt><dd>{{ indicadores.encerradas }}</dd></div>
+</dl>
+
+<section class="admin-card" aria-labelledby="filtros-gratuidade">
+  <h2 id="filtros-gratuidade">Localizar gratuidades</h2>
+  <form method="get" action="{{ url_for('admin_gratuidades') }}">
+    <div class="admin-filter-grid">
+      <label class="admin-search">Código M-, nome, apelido ou e-mail
+        <input name="q" type="search" maxlength="120" value="{{ filtros.q }}">
+      </label>
+      <label>Situação
+        <select name="status">
+          <option value="todas" {% if filtros.status == 'todas' %}selected{% endif %}>Todas</option>
+          <option value="vigente" {% if filtros.status == 'vigente' %}selected{% endif %}>Vigentes</option>
+          <option value="vence_7_dias" {% if filtros.status == 'vence_7_dias' %}selected{% endif %}>Vencem nos próximos 7 dias</option>
+          <option value="encerrada" {% if filtros.status == 'encerrada' %}selected{% endif %}>Encerradas</option>
+        </select>
+      </label>
+    </div>
+    <div class="admin-actions">
+      <button class="admin-button admin-primary" type="submit">Aplicar filtros</button>
+      <a class="admin-button" href="{{ url_for('admin_gratuidades') }}">Limpar</a>
+    </div>
+  </form>
+</section>
+
+<section class="admin-results" aria-labelledby="lista-gratuidades">
+  <div class="admin-section-head">
+    <div>
+      <h2 id="lista-gratuidades">Malharias com gratuidade</h2>
+      <p>{{ total }} {{ 'registro encontrado' if total == 1 else 'registros encontrados' }}</p>
+    </div>
+  </div>
+  {% if empresas %}
+  <table class="admin-table" role="table" aria-labelledby="lista-gratuidades">
+    <thead role="rowgroup"><tr role="row">
+      <th scope="col" role="columnheader">Malharia</th>
+      <th scope="col" role="columnheader">Localização</th>
+      <th scope="col" role="columnheader">Origem</th>
+      <th scope="col" role="columnheader">Concedida em</th>
+      <th scope="col" role="columnheader">Válida até</th>
+      <th scope="col" role="columnheader">Situação</th>
+      <th scope="col" role="columnheader">Ficha</th>
+    </tr></thead>
+    <tbody role="rowgroup">
+      {% for empresa, ativa, vence_7 in linhas %}
+      <tr role="row">
+        <th scope="row" role="rowheader">
+          <small>{{ empresa.codigo_achetece }}</small><br>
+          <strong>{{ empresa.apelido or empresa.nome }}</strong>
+          <small>{{ empresa.email }}</small>
+        </th>
+        <td role="cell">{{ [empresa.cidade, empresa.estado]|select|join(' / ') or '—' }}</td>
+        <td role="cell">{{ empresa.acesso_gratuito_origem or 'Registro anterior à campanha automática' }}</td>
+        <td role="cell">{{ empresa.acesso_gratuito_concedido_em.strftime('%d/%m/%Y') if empresa.acesso_gratuito_concedido_em else '—' }}</td>
+        <td role="cell">{{ vigencia_data_label(empresa) or '—' }}</td>
+        <td role="cell">
+          {% if not ativa %}
+          <span class="admin-badge admin-status-vencida">Encerrada</span>
+          {% elif vence_7 %}
+          <span class="admin-badge admin-status-pendente">Vence em até 7 dias</span>
+          {% else %}
+          <span class="admin-badge admin-status-gratuidade_ativa">Vigente</span>
+          {% endif %}
+        </td>
+        <td class="admin-row-action" role="cell">
+          <a class="admin-button" href="{{ url_for('admin_empresa_ficha', empresa_id=empresa.id) }}"
+             aria-label="Abrir ficha de {{ empresa.apelido or empresa.nome }}">Abrir</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="admin-card">Nenhuma gratuidade corresponde aos filtros selecionados.</p>
+  {% endif %}
+  {% if total_paginas > 1 %}
+  <nav class="admin-pagination" aria-label="Paginação das gratuidades">
+    {% if pagina > 1 %}<a class="admin-button" href="{{ url_for('admin_gratuidades', pagina=pagina-1, **filtros) }}" rel="prev">Anterior</a>{% endif %}
+    <span>Página {{ pagina }} de {{ total_paginas }}</span>
+    {% if pagina < total_paginas %}<a class="admin-button" href="{{ url_for('admin_gratuidades', pagina=pagina+1, **filtros) }}" rel="next">Próxima</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

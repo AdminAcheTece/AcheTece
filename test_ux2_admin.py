@@ -73,6 +73,68 @@ class AdminUX2Tests(unittest.TestCase):
             sessao['admin_email'] = self.app_module.ADMIN_EMAIL
             sessao['admin_auth_version'] = 'v2'
 
+    def test_painel_gratuidades_exige_admin_e_filtra_vigentes_vencimentos_e_historico(self):
+        m = self.app_module
+        agora = datetime.now(UTC)
+        with m.app.app_context():
+            vigentes = m.db.session.get(m.Empresa, self.gratuidade_empresa_id)
+            vigentes.acesso_gratuito_ate = agora + timedelta(days=30)
+            vigentes.acesso_gratuito_concedido_em = agora - timedelta(days=60)
+            vigentes.acesso_gratuito_concedido_por = 'sistema:LANCAMENTO90'
+            vigentes.acesso_gratuito_origem = 'LANCAMENTO90'
+
+            proxima = m.db.session.get(m.Empresa, self.empresa_id)
+            proxima.acesso_gratuito_ate = agora + timedelta(days=3)
+            proxima.acesso_gratuito_concedido_em = agora - timedelta(days=87)
+            proxima.acesso_gratuito_concedido_por = 'sistema:LANCAMENTO90'
+            proxima.acesso_gratuito_origem = 'LANCAMENTO90'
+
+            encerrada = m.Empresa(
+                nome='Malharia Gratuidade Encerrada',
+                apelido='Malharia Encerrada',
+                email='encerrada@example.invalid',
+                senha='hash de teste',
+                acesso_gratuito_ate=agora - timedelta(days=1),
+                acesso_gratuito_concedido_em=agora - timedelta(days=91),
+                acesso_gratuito_concedido_por='sistema:LANCAMENTO90',
+                acesso_gratuito_origem='LANCAMENTO90',
+            )
+            m.db.session.add(encerrada)
+            m.db.session.commit()
+            encerrada_id = encerrada.id
+
+        self.assertEqual(self.client.get('/admin/gratuidades').status_code, 302)
+        self.autenticar()
+        geral = self.client.get('/admin/gratuidades')
+        self.assertEqual(geral.status_code, 200)
+        html = geral.get_data(as_text=True)
+        self.assertIn('Gratuidades registradas', html)
+        self.assertIn('Vencem nos próximos 7 dias', html)
+        self.assertIn('Malharia Encerrada', html)
+        self.assertIn('LANCAMENTO90', html)
+
+        apenas_vigentes = self.client.get('/admin/gratuidades?status=vigente')
+        self.assertEqual(apenas_vigentes.status_code, 200)
+        self.assertIn('Z Malharia Remota', apenas_vigentes.get_data(as_text=True))
+        self.assertNotIn('Malharia Encerrada', apenas_vigentes.get_data(as_text=True))
+
+        vencendo = self.client.get('/admin/gratuidades?status=vence_7_dias')
+        self.assertEqual(vencendo.status_code, 200)
+        self.assertIn('Fábrica Especial', vencendo.get_data(as_text=True))
+        self.assertNotIn('Z Malharia Remota', vencendo.get_data(as_text=True))
+
+        historico = self.client.get('/admin/gratuidades?status=encerrada')
+        self.assertEqual(historico.status_code, 200)
+        self.assertIn('Malharia Encerrada', historico.get_data(as_text=True))
+        self.assertNotIn('Z Malharia Remota', historico.get_data(as_text=True))
+
+        busca = self.client.get('/admin/gratuidades?q=encerrada')
+        self.assertEqual(busca.status_code, 200)
+        self.assertIn('Malharia Encerrada', busca.get_data(as_text=True))
+        self.assertNotIn('Z Malharia Remota', busca.get_data(as_text=True))
+        pagina_invalida = self.client.get('/admin/gratuidades?pagina=inválida')
+        self.assertEqual(pagina_invalida.status_code, 200)
+
     def test_busca_e_exportacao_usam_o_universo_filtrado(self):
         self.assertEqual(self.client.get('/admin/empresas').status_code, 302)
         self.assertEqual(self.client.get('/admin/empresas/exportar').status_code, 302)
