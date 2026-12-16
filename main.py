@@ -4936,9 +4936,31 @@ def _processar_pagamento(payment_id: str, *, invoice_id: str | None = None):
         try:
             link = _make_magic_link(empresa.id)
             if not _env_bool('MAIL_SUPPRESS_SEND', False):
-                _send_email(empresa.email, 'Pagamento aprovado - AcheTece',
-                            'Sua assinatura AcheTece foi ativada. Entre em '+link,
-                            _email_ativacao_html(empresa, link))
+                if origem > agora:
+                    inicio_local = origem.replace(tzinfo=timezone.utc).astimezone(
+                        ZoneInfo('America/Sao_Paulo')
+                    ).strftime('%d/%m/%Y às %H:%M')
+                    texto_inicio = (
+                        f'Seu plano {intent.plano} foi contratado. '
+                        f'A vigência paga começará em {inicio_local} (horário de Brasília). '
+                        f'Até lá, permanece válido o acesso atualmente concedido. '
+                        f'Acesse sua conta: {link}'
+                    )
+                    html_inicio = render_template_string(
+                        '<p>Olá, <strong>{{ nome }}</strong>.</p>'
+                        '<p>Seu plano <strong>{{ plano }}</strong> foi contratado.</p>'
+                        '<p>A vigência paga começará em <strong>{{ inicio }}</strong> (horário de Brasília). '
+                        'Até lá, permanece válido o acesso atualmente concedido.</p>'
+                        '<p><a href="{{ link }}">Acessar o AcheTece</a></p>',
+                        nome=(empresa.apelido or empresa.nome), plano=intent.plano,
+                        inicio=inicio_local, link=link,
+                    )
+                    _send_email(empresa.email, 'Plano contratado - vigência programada',
+                                texto_inicio, html_inicio)
+                else:
+                    _send_email(empresa.email, 'Pagamento aprovado - AcheTece',
+                                'Sua assinatura AcheTece foi ativada. Entre em '+link,
+                                _email_ativacao_html(empresa, link))
         except Exception:
             app.logger.warning('[BILLING] Notificacao por e-mail nao concluida')
     return {'ok': True, 'aplicado': True, 'duplicado': False}
