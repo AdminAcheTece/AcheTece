@@ -154,7 +154,7 @@ function Invoke-MP {
 }
 
 function Get-PreapprovalsByReference {
-    param([string]$PayerId, [string]$Reference)
+    param([string]$PayerEmail, [string]$Reference)
 
     $all = @()
     $offset = 0
@@ -163,7 +163,7 @@ function Get-PreapprovalsByReference {
 
     do {
         $page = Invoke-MP -Method GET -Path "preapproval/search" -Query @{
-            payer_id = $PayerId
+            payer_email = $PayerEmail
             transaction_amount = "37"
             limit = $limit
             offset = $offset
@@ -192,85 +192,59 @@ function Get-PreapprovalsByReference {
     })
 }
 
-function Test-SourceTestPayment {
-    # Usa a fonte de identidade configurada no HML V1.9 e consulta primeiro
-    # o pagamento por GET. Assim o diagnostico separa e-mail real do pagador
-    # de eventual valor divergente configurado no Render.
-    $panelBuyerId = Read-Host "Confirme o User ID da conta Comprador exibido no painel Mercado Pago > Contas de teste"
-    Assert-CP045 ($panelBuyerId -ceq $ExpectedBuyerId) "O User ID informado no painel nao corresponde ao comprador configurado. Nenhum POST sera executado."
+function Read-CP045HiddenValue {
+    param([string]$Prompt)
 
-    $sourcePaymentId = (Read-Host "ID de ACHETECE_HML_MP_TEST_PAYER_SOURCE_PAYMENT_ID no Render HML").Trim()
-    Assert-CP045 ($sourcePaymentId -match '^[0-9]{6,32}$') "ID do pagamento de origem invalido."
-
-    # Somente GET; nenhum dado de pagamento e alterado.
-    $payment = Invoke-MP -Method GET -Path ("v1/payments/" + $sourcePaymentId)
-
-    Assert-CP045 ([string]$payment.id -eq $sourcePaymentId) "Pagamento de origem: ID divergente."
-
-    # Diagnostico local nao sensivel antes das assercoes de identidade.
-    # O operador compara o payer_id retornado com o User ID do painel e
-    # com ACHETECE_HML_TEST_BUYER_USER_ID no Render; nenhum email e exibido.
-    $actualPayerId = [string]$payment.payer.id
-    Write-Host ""
-    Write-Host "Diagnostico somente leitura do pagamento de origem:"
-    Write-Host ("Pagamento final: " + $sourcePaymentId.Substring([Math]::Max(0,$sourcePaymentId.Length-6)))
-    Write-Host ("Status aprovado: " + ([string]$payment.status -eq "approved"))
-    Write-Host ("Vendedor esperado confere: " + ([string]$payment.collector_id -eq $ExpectedSellerId))
-    Write-Host ("User ID do comprador retornado: " + $actualPayerId)
-    Write-Host ("Comprador esperado confere: " + ($actualPayerId -eq $ExpectedBuyerId))
-    Write-Host ("Moeda BRL: " + ([string]$payment.currency_id -eq "BRL"))
-    Write-Host ""
-
-    Assert-CP045 ([string]$payment.status -eq "approved") "Pagamento de origem nao esta aprovado."
-    Assert-CP045 ([string]$payment.collector_id -eq $ExpectedSellerId) "Pagamento de origem: vendedor divergente."
-    Assert-CP045 ($actualPayerId -eq $ExpectedBuyerId) "Pagamento de origem: comprador divergente. Compare o User ID retornado acima com ACHETECE_HML_TEST_BUYER_USER_ID no Render e com o User ID da conta Comprador no painel Mercado Pago."
-    Assert-CP045 ([string]$payment.currency_id -eq "BRL") "Pagamento de origem: moeda divergente."
-
-    $email = ([string]$payment.payer.email).Trim().ToLowerInvariant()
-    Assert-CP045 ($email -match $TestPayerPattern) "O e-mail retornado pelo Mercado Pago nao corresponde aos formatos TESTUSER previstos no projeto. Nenhum POST sera executado."
-
-    $configuredEmailSecure = Read-Host "Valor de ACHETECE_HML_MP_TEST_PAYER_EMAIL no Render HML (entrada oculta)" -AsSecureString
-    $emailBstr = [IntPtr]::Zero
-    $configuredEmail = $null
+    $secureValue = Read-Host $Prompt -AsSecureString
+    $valueBstr = [IntPtr]::Zero
     try {
-        $emailBstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($configuredEmailSecure)
-        $configuredEmail = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($emailBstr)
+        $valueBstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureValue)
+        return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($valueBstr)
     }
     finally {
-        if ($emailBstr -ne [IntPtr]::Zero) {
-            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($emailBstr)
+        if ($valueBstr -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($valueBstr)
         }
-        if ($configuredEmailSecure) { $configuredEmailSecure.Dispose() }
+        if ($secureValue) { $secureValue.Dispose() }
     }
+}
 
-    $configuredEmail = ([string]$configuredEmail).Trim().ToLowerInvariant()
-    Assert-CP045 ($email -ceq $configuredEmail) "O valor de ACHETECE_HML_MP_TEST_PAYER_EMAIL no Render diverge do e-mail retornado pelo pagamento de origem."
+function Get-ConfirmedBuyerEmail {
+    # A conta CP045 foi autenticada pelo operador no portal oficial.
+    # O e-mail e copiado do perfil dessa conta, digitado duas vezes em entrada
+    # oculta e usado no POST pending. Nao depende do pagamento antigo de outro buyer.
+    $panelBuyerId = Read-Host "Confirme o User ID da conta AcheTece CP045 Comprador no painel Mercado Pago"
+    Assert-CP045 ($panelBuyerId -ceq $ExpectedBuyerId) "O User ID informado nao corresponde a conta CP045 Comprador. Nenhum POST sera executado."
 
-    $reference = [string]$payment.external_reference
-    Assert-CP045 ($reference -match '^achetece-v1-[0-9a-f]{32}$') "Referencia do pagamento nao corresponde ao formato de contratacao anual AcheTece."
+    $attestation = Read-Host "Confirme que o e-mail foi copiado do perfil apos entrar na conta $ExpectedBuyerId (digite CONFIRMO)"
+    Assert-CP045 ($attestation -ceq "CONFIRMO") "A origem do e-mail nao foi confirmada. Nenhum POST sera executado."
 
-    # Em alguns pagamentos legados de Checkout Pro, live_mode pode vir true
-    # mesmo quando o comprador e TESTUSER. O codigo HML V1.9 valida a identidade
-    # por payment ID + collector + buyer ID + e-mail + referencia/valor no DB.
-    # Aqui registramos live_mode, mas nao o usamos isoladamente como identidade.
-    $liveMode = "campo ausente"
-    if ($payment.PSObject.Properties.Name -contains "live_mode") {
-        $liveMode = [string]$payment.live_mode
+    $email = $null
+    $emailConfirmation = $null
+    try {
+        $email = Read-CP045HiddenValue "E-mail do perfil da conta CP045 Comprador (entrada oculta)"
+        $emailConfirmation = Read-CP045HiddenValue "Digite novamente o mesmo e-mail (entrada oculta)"
+
+        $email = ([string]$email).Trim().ToLowerInvariant()
+        $emailConfirmation = ([string]$emailConfirmation).Trim().ToLowerInvariant()
+
+        Assert-CP045 (-not [string]::IsNullOrWhiteSpace($email)) "E-mail vazio. Nenhum POST sera executado."
+        Assert-CP045 ($email -ceq $emailConfirmation) "Os dois e-mails informados nao coincidem. Nenhum POST sera executado."
+        Assert-CP045 ($email -match $TestPayerPattern) "O e-mail nao corresponde aos formatos TESTUSER aceitos pelo projeto. Nenhum POST sera executado."
+
+        Write-Host ""
+        Write-Host "Identidade de entrada do comprador CP045 preparada:"
+        Write-Host ("User ID confirmado no painel: " + $ExpectedBuyerId)
+        Write-Host "E-mail copiado do perfil e digitado duas vezes: OK (valor oculto)"
+        Write-Host "Formato de e-mail TESTUSER: OK"
+        Write-Host "A confirmacao final do payer_id sera feita no GET da pre-aprovacao, apos o unico POST."
+        Write-Host ""
+
+        return $email
     }
-
-    Write-Host ""
-    Write-Host "Identidade do comprador confirmada por fonte configurada no HML:"
-    Write-Host ("Pagamento de origem: final " + $sourcePaymentId.Substring([Math]::Max(0,$sourcePaymentId.Length-6)))
-    Write-Host ("Status: " + [string]$payment.status)
-    Write-Host ("Vendedor: " + [string]$payment.collector_id)
-    Write-Host ("Comprador: " + [string]$payment.payer.id)
-    Write-Host ("Moeda: " + [string]$payment.currency_id)
-    Write-Host ("live_mode retornado: " + $liveMode)
-    Write-Host "E-mail: pagamento e Render conferem; valor oculto"
-    Write-Host "Referencia: formato AcheTece validado; valor nao exibido"
-    Write-Host ""
-
-    return $email
+    finally {
+        $emailConfirmation = $null
+    }
 }
 function Test-CreatedPreapproval {
     param(
@@ -283,7 +257,10 @@ function Test-CreatedPreapproval {
     Assert-CP045 ([string]$Subscription.id -eq $SubscriptionId) "GET da assinatura: ID divergente."
     Assert-CP045 ([string]$Subscription.status -eq "pending") "A pre-aprovacao nao permaneceu pending."
     Assert-CP045 ([string]$Subscription.collector_id -eq $ExpectedSellerId) "GET da assinatura: vendedor divergente."
-    Assert-CP045 ([string]$Subscription.payer_id -eq $ExpectedBuyerId) "GET da assinatura: comprador divergente."
+    Assert-CP045 ([string]$Subscription.payer_id -eq $ExpectedBuyerId) "GET da assinatura: comprador divergente. O e-mail informado pode nao pertencer ao User ID CP045 confirmado."
+    if ($Subscription.PSObject.Properties.Name -contains "payer_email") {
+        Assert-CP045 (([string]$Subscription.payer_email).Trim().ToLowerInvariant() -ceq $PayerEmail) "GET da assinatura: e-mail do comprador divergente."
+    }
     Assert-CP045 ([string]$Subscription.application_id -eq $ExpectedApplicationId) "GET da assinatura: aplicacao divergente."
     Assert-CP045 ($null -eq $Subscription.preapproval_plan_id) "Foi associado um plano compartilhado."
     Assert-CP045 ([string]$Subscription.external_reference -ceq $ExternalReference) "GET da assinatura: referencia divergente."
@@ -383,11 +360,12 @@ try {
     Assert-CP045 $isTestSeller "Conta autenticada nao foi identificada como test_user."
     Assert-CP045 ([string]$seller.nickname -eq $ExpectedSellerNickname) "Apelido da conta vendedora divergente."
 
-    # 2. Confirma o comprador TESTUSER a partir de pagamento aprovado anterior.
-    $payerEmail = Test-SourceTestPayment
+    # 2. Confirma o comprador TESTUSER pelo perfil da conta CP045 autenticada pelo operador.
+    # O GET pos-criacao validara o payer_id retornado pela API.
+    $payerEmail = Get-ConfirmedBuyerEmail
 
     # 3. Pesquisa completa antes do POST: evita criar duas vezes a mesma referencia.
-    $existing = @(Get-PreapprovalsByReference -PayerId $ExpectedBuyerId -Reference $ExternalReference)
+    $existing = @(Get-PreapprovalsByReference -PayerEmail $payerEmail -Reference $ExternalReference)
     Assert-CP045 ($existing.Count -eq 0) "Ja existe pre-aprovacao com a referencia desta homologacao. Nenhum POST sera executado."
 
     # 4. Abre a janela de reserva imediatamente antes da unica chamada POST.
@@ -438,7 +416,7 @@ try {
         # pela referencia; jamais repetir automaticamente o POST.
         $postError = $_.Exception.Message
         try {
-            $recovered = @(Get-PreapprovalsByReference -PayerId $ExpectedBuyerId -Reference $ExternalReference)
+            $recovered = @(Get-PreapprovalsByReference -PayerEmail $payerEmail -Reference $ExternalReference)
             if ($recovered.Count -eq 1) {
                 $createdSubscriptionId = [string]$recovered[0].id
                 Write-Warning "POST sem resposta conclusiva; pre-aprovacao localizada por GET. O POST nao sera repetido."
