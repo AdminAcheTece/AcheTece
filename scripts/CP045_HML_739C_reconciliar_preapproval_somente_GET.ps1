@@ -15,6 +15,9 @@ $PreapprovalId = "87b7b780687047b0b4c38fcd6f62b351"
 $ExternalReference = "CP045-HML-7.39C-CALENDARIO-20261216-01"
 $ExpectedAmount = [decimal]37.00
 $ExpectedTrialDays = 183
+$ReservationStart = [DateTimeOffset]::Parse("2026-12-16T11:13:40.1043925-03:00")
+$ReservationExpires = [DateTimeOffset]::Parse("2026-12-16T11:43:40.1043925-03:00")
+$MinimumCalendarDate = [DateTimeOffset]::Parse("2027-06-16T11:43:40.1043925-03:00")
 
 function Assert-CP045ReadOnly {
     param([bool]$Condition, [string]$Message)
@@ -156,6 +159,22 @@ try {
     $trialMatches = ($null -ne $trial -and [int]$trial.frequency -eq $ExpectedTrialDays -and [string]$trial.frequency_type -eq "days")
     $offsetMatches = ([int]$subscription.first_invoice_offset -eq $ExpectedTrialDays)
 
+    $dateCreatedValid = $false
+    $nextPaymentValid = $false
+    $offsetDateValid = $false
+    try {
+        $dateCreated = [DateTimeOffset]::Parse([string]$subscription.date_created)
+        $nextPayment = [DateTimeOffset]::Parse([string]$subscription.next_payment_date)
+        $dateCreatedValid = ($dateCreated -ge $ReservationStart -and $dateCreated -le $ReservationExpires)
+        $nextPaymentValid = ($nextPayment -ge $MinimumCalendarDate)
+        $expectedNextPayment = $dateCreated.AddDays($ExpectedTrialDays)
+        $offsetDateValid = ([Math]::Abs(($nextPayment.UtcDateTime - $expectedNextPayment.UtcDateTime).TotalSeconds) -le 1)
+    } catch {
+        $dateCreatedValid = $false
+        $nextPaymentValid = $false
+        $offsetDateValid = $false
+    }
+
     $invoices = Get-MPAllPages -Path "authorized_payments/search" -Query @{ preapproval_id = $PreapprovalId } -Limit 15
     $payments = Get-MPAllPages -Path "v1/payments/search" -Query @{
         external_reference = $ExternalReference
@@ -181,6 +200,9 @@ try {
     Write-Host ("Valor R$ 37,00 BRL: " + $amountMatches)
     Write-Host ("Free trial de 183 dias: " + $trialMatches)
     Write-Host ("first_invoice_offset de 183 dias: " + $offsetMatches)
+    Write-Host ("Criacao dentro da janela de reserva de 30 minutos: " + $dateCreatedValid)
+    Write-Host ("Proxima cobranca nao antecipa seis meses de calendario: " + $nextPaymentValid)
+    Write-Host ("Proxima cobranca confere com date_created + 183 dias: " + $offsetDateValid)
     Write-Host ("Live mode: " + $liveMode)
     Write-Host ("Data de criacao: " + [string]$subscription.date_created)
     Write-Host ("Proxima cobranca: " + [string]$subscription.next_payment_date)
@@ -191,7 +213,8 @@ try {
     $coreOk = $idMatches -and $statusPending -and $payerIdMatches -and $sellerIdMatches -and
               $appIdMatches -and $referenceMatches -and $noSharedPlan -and $noCard -and
               $noPaymentMethod -and $frequencyMatches -and $amountMatches -and
-              $trialMatches -and $offsetMatches -and $invoices.Complete -and
+              $trialMatches -and $offsetMatches -and $dateCreatedValid -and $nextPaymentValid -and
+              $offsetDateValid -and $invoices.Complete -and
               $payments.Complete -and ($invoices.Total -eq 0) -and ($payments.Total -eq 0) -and
               ($liveMode -ne "True")
 
