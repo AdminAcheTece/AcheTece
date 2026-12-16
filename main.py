@@ -4987,8 +4987,9 @@ def checkout():
         else None
     )
     intent = BillingIntent(empresa_id=empresa.id, external_reference=reference,
-                           plano=plano, amount_cents=cents, currency='BRL', status='created',
-                           scheduled_start_at=scheduled_start_at)
+                           plano=plano, amount_cents=cents, currency='BRL', status='created')
+    if _cp_gratuidade_habilitada():
+        intent.scheduled_start_at = scheduled_start_at
     db.session.add(intent)
     db.session.commit()
     try:
@@ -5036,7 +5037,7 @@ def checkout():
                 email=payer_email, reference=reference, cents=cents,
                 return_url=_release_base_url() + '/pagamento_pendente',
                 start_date=_mp_start_date_iso(intent.scheduled_start_at)
-                    if intent.scheduled_start_at else None)
+                    if (_cp_gratuidade_habilitada() and intent.scheduled_start_at) else None)
         else:
             sdk_local = _mp_sdk()
             preference_response = sdk_local.preference().create({
