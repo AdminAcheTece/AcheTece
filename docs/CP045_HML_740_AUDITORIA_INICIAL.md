@@ -111,4 +111,16 @@ A implementação está no branch isolado. A aprovação depende do workflow atu
 - novos testes PostgreSQL integrados 740;
 - ausência de contrato, autorização, checkout, cobrança e concessão de acesso.
 
-**Estado: implementação preparada; homologação CI pendente.** Nenhum merge, deploy, Render ou Mercado Pago foi acionado.
+**Estado: CP045-HML.7.40 aprovada no escopo integrado pré-provedor.**
+
+Execução final do GitHub Actions: [49861269543](https://github.com/AdminAcheTece/AcheTece/actions/runs/49861269543) — conclusão `success`.
+
+Evidências reais do runner descartável:
+- regressões unitárias e contratos estáticos aprovados;
+- migrações 001–008 aplicadas no PostgreSQL efêmero;
+- regressão 737D: 6 testes aprovados;
+- migração 009 aplicada e regressão 737E: 7 testes aprovados;
+- migração 010 aplicada e regressão concorrente 738: 10 testes aprovados;
+- integração individual 740: 7 testes aprovados, incluindo reserva + termos em transação atômica, bloqueio do caminho compartilhado para individual, projeção do calendário, imutabilidade, rollback por histórico inválido, preservação do caminho compartilhado e ausência de efeitos financeiros.
+
+Os arquivos das migrações 001–010 não foram alterados nesta etapa. A branch permanece independente, sem merge ou deploy. Render, banco de produção e Mercado Pago não foram acessados pelo workflow.
