@@ -217,7 +217,8 @@ class AdminUX2Tests(unittest.TestCase):
         }
         with self.client.session_transaction() as sessao:
             sessao["empresa_id"] = empresa_id
-        with patch.object(m.mercadopago, "SDK", return_value=sdk):
+        with patch.dict("os.environ", {"ACHETECE_MP_ACCESS_TOKEN": "TEST_ACHETECE_TOKEN"}), \
+             patch.object(m.mercadopago, "SDK", return_value=sdk):
             response = self.client.get(f"/checkout?plano={plano}")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], f"https://checkout.example.invalid/{plano}")
@@ -302,6 +303,22 @@ class AdminUX2Tests(unittest.TestCase):
                 ).count(),
                 1,
             )
+
+    def test_checkout_nao_usa_token_generico_ou_de_terceiro(self):
+        m = self.app_module
+        with self.client.session_transaction() as sessao:
+            sessao["empresa_id"] = self.gratuidade_empresa_id
+        with patch.dict("os.environ", {"MP_ACCESS_TOKEN": "TOKEN_LEGADO_NAO_UTILIZAR"}, clear=True):
+            with patch.object(m.mercadopago, "SDK") as sdk:
+                response = self.client.get("/checkout?plano=mensal")
+        self.assertEqual(response.status_code, 503)
+        sdk.assert_not_called()
+        with m.app.app_context():
+            contrato = m.CheckoutContrato.query.filter_by(
+                empresa_id=self.gratuidade_empresa_id,
+                status="configuracao_pendente",
+            ).first()
+            self.assertIsNotNone(contrato)
 
     def test_checkout_mensal_e_anual_criam_contrato_com_valor_e_plano_corretos(self):
         m = self.app_module

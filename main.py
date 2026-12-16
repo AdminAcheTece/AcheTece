@@ -539,9 +539,7 @@ def _otp_validate(email: str, codigo: str):
 
     return False, "Código não encontrado para este e-mail. Reenvie o código."
 
-# Mercado Pago (mantido para compat)
-MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN") or os.getenv("MERCADO_PAGO_TOKEN", "")
-sdk = mercadopago.SDK(MP_ACCESS_TOKEN)
+# Mercado Pago: token exclusivo do AcheTece (sem fallback para credenciais genéricas/terceiras).
 PLAN_MONTHLY = float(os.getenv("PLAN_MONTHLY", "37.00"))
 PLAN_YEARLY  = float(os.getenv("PLAN_YEARLY", "377.40"))
 
@@ -4699,9 +4697,9 @@ def pagar():
 
 # --- Checkout Mercado Pago ---------------------------------------------------
 def _mp_sdk():
-    token = os.environ.get("MP_ACCESS_TOKEN", "")
+    token = os.environ.get("ACHETECE_MP_ACCESS_TOKEN", "").strip()
     if not token:
-        raise RuntimeError("MP_ACCESS_TOKEN não definido.")
+        raise RuntimeError("ACHETECE_MP_ACCESS_TOKEN não definido para a conta própria do AcheTece.")
     return mercadopago.SDK(token)
 
 def _extract_payment_id(req):
@@ -5108,7 +5106,13 @@ def checkout():
     }
 
     try:
-        sdk = mercadopago.SDK(os.environ.get("MP_ACCESS_TOKEN", ""))
+        token_achetece = os.environ.get("ACHETECE_MP_ACCESS_TOKEN", "").strip()
+        if not token_achetece:
+            contrato.status = "configuracao_pendente"
+            db.session.commit()
+            app.logger.error("[CHECKOUT CONTRATO] token próprio do AcheTece não configurado.")
+            return "<h2>Checkout temporariamente indisponível. Tente novamente mais tarde.</h2>", 503
+        sdk = mercadopago.SDK(token_achetece)
         preference_response = sdk.preference().create(preference_data)
         preference = preference_response.get("response", {}) if isinstance(preference_response, dict) else {}
         init_point = preference.get("init_point") or preference.get("sandbox_init_point")

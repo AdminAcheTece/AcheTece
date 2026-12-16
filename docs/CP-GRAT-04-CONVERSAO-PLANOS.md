@@ -7,6 +7,8 @@ Permitir que uma malharia com gratuidade vigente ou encerrada contrate os planos
 - Mensal: R$ 37,00 (configurável por `PLAN_MONTHLY`).
 - Anual: R$ 377,40 (configurável por `PLAN_YEARLY`).
 - Os valores padrão do código correspondem à tabela comercial aprovada; variáveis de ambiente podem sobrescrevê-los.
+- O checkout e a consulta de pagamentos exigem `ACHETECE_MP_ACCESS_TOKEN`, exclusivo da conta Mercado Pago do AcheTece.
+- Não existe fallback para `MP_ACCESS_TOKEN` ou `MERCADO_PAGO_TOKEN`; sem o token próprio, o checkout falha fechado.
 
 ## Contrato local de checkout
 Cada checkout gera um registro `checkout_contrato` com referência externa exclusiva, empresa, plano, valor, moeda, preferência e situação.
@@ -48,6 +50,7 @@ Testes SQLite descartáveis e mocks locais cobrem:
 
 ## Limites
 - Não usar credenciais reais nem contas TESTUSER.
+- A variável `ACHETECE_MP_ACCESS_TOKEN` deverá ser configurada futuramente com credencial pertencente exclusivamente ao AcheTece; não reutilizar token da GL Têxtil.
 - Não usar conta, dado, contrato, serviço ou infraestrutura da GL Têxtil.
 - Não alterar o Mercado Pago real, Render, banco de produção, checkout em produção ou webhooks de produção.
 - Não fazer merge nem deploy nesta etapa.
