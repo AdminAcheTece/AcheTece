@@ -1,0 +1,29 @@
+name: CP045 HML 7.39C controlled preapproval script checks
+on:
+  push:
+    branches:
+      - feature/cp045-hml-739c-calendario-dinamico-externo
+    paths:
+      - 'scripts/CP045_HML_739C_homologar_calendario_dinamico.ps1'
+      - 'tests/test_cp045_739c_script_contract.ps1'
+      - '.github/workflows/cp045-hml-739c.yml'
+permissions:
+  contents: read
+jobs:
+  powershell-safety:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: PowerShell 5.1 calendar self-test (offline)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          .\scripts\CP045_HML_739C_homologar_calendario_dinamico.ps1 -SelfTest
+      - name: One-POST, no-card, no-checkout safety contract
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          .\tests\test_cp045_739c_script_contract.ps1
