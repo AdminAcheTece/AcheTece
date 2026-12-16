@@ -117,7 +117,7 @@ class TestCPGratRelease01(unittest.TestCase):
         self.assertIn("_cp_gratuidade_habilitada()", code)
         self.assertIn("GratuidadeLembrete.query.filter_by", code)
         self.assertIn("email_status='pendente'", code)
-        self.assertIn("email_status='enviado'", code)
+        self.assertIn("email_status = 'enviado'", code)
         self.assertIn("send_email(", code)
         portal = ast.get_source_segment(SOURCE, function("_get_notificacoes"))
         self.assertIn("GratuidadeLembrete.query", portal)
