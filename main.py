@@ -2068,17 +2068,12 @@ def enviar_lembretes_gratuidade():
     emails = 0
 
     for empresa in empresas:
-        dias = (empresa.acesso_gratuito_ate.date() - agora.date()).days
-        eventos = []
-        if dias == 7:
-            eventos.append(('7d', 'Sua gratuidade termina em 7 dias',
-                            'Seu período gratuito do AcheTece termina em 7 dias. Consulte os planos mensal e anual no seu painel.'))
-        if dias == 1:
-            eventos.append(('1d', 'Sua gratuidade termina amanhã',
-                            'Seu período gratuito do AcheTece termina amanhã. Escolha seu plano mensal ou anual para manter seus teares publicados.'))
-        if dias <= 0:
-            eventos.append(('expirada', 'Seu período gratuito foi encerrado',
-                            'Seu período gratuito terminou. A publicação dos teares está suspensa até a contratação de um plano mensal ou anual.'))
+        from gratuidade_lembretes import eventos_gratuidade
+        eventos = eventos_gratuidade(
+            agora, empresa.acesso_gratuito_ate,
+            empresa.assinatura_ativa, empresa.status_pagamento,
+            empresa.assinatura_inicio_em, empresa.assinatura_expira_em,
+        )
 
         for chave, titulo, mensagem in eventos:
             item = GratuidadeLembrete.query.filter_by(
