@@ -901,6 +901,25 @@ h1{font-size:24px;margin:0 0 8px}p{line-height:1.55;margin:10px 0}small{color:#8
         headers["Retry-After"] = "10"
     return resp, status, headers
 
+@app.get("/guia")
+def guia_publico():
+    """Serve o PDF oficial sem autenticação ou dependência do banco."""
+    return send_file(
+        os.path.join(STATIC_DIR, "guias", "AcheTece_Guia_Pratico_de_Malharia_Circular.pdf"),
+        mimetype="application/pdf",
+        as_attachment=False,
+        download_name="AcheTece_Guia_Pratico_de_Malharia_Circular.pdf",
+        conditional=True,
+        max_age=0,
+    )
+
+
+@app.before_request
+def _guia_publico_independente():
+    if request.endpoint == "guia_publico" and request.method in {"GET", "HEAD"}:
+        return guia_publico()
+
+
 @app.before_request
 def _mark_db_status():
     g.db_up = _db_is_up()

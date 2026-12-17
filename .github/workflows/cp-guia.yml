@@ -1,0 +1,22 @@
+name: CP-GUIA
+on:
+  push:
+    branches: [feature/cp-guia-publico]
+  pull_request:
+    paths:
+      - 'static/guias/**'
+      - 'tests/test_cp_guia_publico.py'
+      - 'main.py'
+      - '.github/workflows/cp-guia.yml'
+permissions:
+  contents: read
+jobs:
+  guia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install Flask
+      - run: python tests/test_cp_guia_publico.py
