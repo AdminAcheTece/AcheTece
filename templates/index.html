@@ -32,7 +32,7 @@
     <div class="home-v2-container home-v2-hero-inner">
       <div class="home-v2-hero-copy">
         <h1 id="page-title">Encontre a <strong>malharia certa</strong> para sua produção.</h1>
-        <p>Busque teares pelas suas características técnicas e conecte-se diretamente com malharias em todo o Brasil.</p>
+        <p>Busque teares por tipo de malha ou pelas características técnicas e conecte-se diretamente com malharias em todo o Brasil.</p>
         <div class="home-v2-hero-actions">
           <a class="home-v2-button home-v2-primary" href="#filtros"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar teares</a>
           <a class="home-v2-button home-v2-outline" href="{{ url_for('malharia_info') }}">Cadastrar minha malharia</a>
@@ -53,9 +53,24 @@
   <input type="hidden" name="buscar" value="1">
   <input type="hidden" name="pp" value="{{ por_pagina }}">
   <div class="ca05-filter-title home-v2-form-heading">
-    <div><h2>Encontre seu tear</h2><p class="search-note">Selecione as características do equipamento que você procura.</p></div>
+    <div><h2>Encontre seu tear</h2><p class="search-note">Selecione o tipo de malha que precisa produzir ou as características do equipamento.</p></div>
     <span class="home-v2-form-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span>
   </div>
+  {% if tipos_malhas is defined and tipos_malhas is not none %}
+  <div class="search-fields search-fabric-field">
+    <label for="tipo_malha">Tipo de malha
+      <select id="tipo_malha" name="tipo_malha">
+        <option value=""{% if not filtros.get('tipo_malha') %} selected{% endif %}>Todas as malhas</option>
+        {% if filtros.get('tipo_malha') and filtros.tipo_malha not in nomes_malhas %}
+          <option value="{{ filtros.tipo_malha }}" selected>Tipo de malha indisponível</option>
+        {% endif %}
+        {% for malha in tipos_malhas %}
+          <option value="{{ malha.id }}"{% if filtros.get('tipo_malha') == malha.id %} selected{% endif %}>{{ malha.nome }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  {% endif %}
   <div class="search-fields search-main-fields">
     <label for="tipo">Tipo de tear
       <select id="tipo" name="tipo">
@@ -119,19 +134,19 @@
     <p>{{ total }} {{ 'tear' if total == 1 else 'teares' }} em {{ malharias }} {{ 'malharia' if malharias == 1 else 'malharias' }}</p>
   </header>
   {% if filtrada %}
-    {% set rotulos = {'tipo': 'Tipo', 'galga': 'Galga', 'diametro': 'Diâmetro',
+    {% set rotulos = {'tipo_malha': 'Tipo de malha', 'tipo': 'Tipo', 'galga': 'Galga', 'diametro': 'Diâmetro',
       'estado': 'Estado', 'cidade': 'Cidade', 'alimentadores': 'Alimentadores',
       'pistas_cilindro': 'Pistas do cilindro', 'pistas_disco': 'Pistas do disco', 'elastano': 'Elastano', 'codigo_malharia': 'Malharia', 'codigo_tear': 'Tear'} %}
     <ul class="filter-chips" aria-label="Filtros aplicados">
-      {% for chave, rotulo in rotulos.items() if filtros[chave] %}
-        {% set valor = ('E' if chave == 'galga' else '') ~ filtros[chave] ~ ('″' if chave == 'diametro' else '') %}
+      {% for chave, rotulo in rotulos.items() if filtros.get(chave) %}
+        {% set valor = (nomes_malhas|default({})).get(filtros[chave], 'indisponível') if chave == 'tipo_malha' else ('E' if chave == 'galga' else '') ~ filtros[chave] ~ ('″' if chave == 'diametro' else '') %}
         <li><a href="{{ url_for('index', pp=por_pagina, **dict(filtros, **{chave: ''})) }}#resultados"
               aria-label="Remover filtro {{ rotulo }} {{ valor }}">{{ rotulo }} {{ valor }} <span aria-hidden="true">×</span></a></li>
       {% endfor %}
     </ul>
   {% endif %}
   {% if not resultados %}
-    <div class="ca05-empty"><h3>{{ 'Nenhum tear encontrado' if filtrada else 'Ainda não há teares publicados' }}</h3><p>{{ 'Experimente alterar a galga, ampliar a localização ou remover algum filtro.' if filtrada else 'Sua malharia pode fazer parte desta rede de fornecedores.' }}</p><a class="ca05-outline" href="{{ url_for('index') if filtrada else url_for('malharia_info') }}">{{ 'Limpar filtros' if filtrada else 'Conhecer os planos' }}</a></div>
+    <div class="ca05-empty"><h3>{{ 'Nenhum tear encontrado' if filtrada else 'Ainda não há teares publicados' }}</h3><p>{{ 'Experimente escolher outro tipo de malha, ampliar a localização ou remover algum filtro.' if filtrada else 'Sua malharia pode fazer parte desta rede de fornecedores.' }}</p><a class="ca05-outline" href="{{ url_for('index') if filtrada else url_for('malharia_info') }}">{{ 'Limpar filtros' if filtrada else 'Conhecer os planos' }}</a></div>
   {% else %}
     <p class="search-note">Exibindo {{ inicio + 1 }}–{{ inicio + resultados|length }} de {{ total }} {{ 'tear' if total == 1 else 'teares' }}.</p>
     <div class="ca05-list" aria-label="Resultados da busca">
@@ -191,7 +206,7 @@
         <p>Da especificação técnica ao contato comercial.</p>
       </div>
       <div class="home-v2-steps">
-        <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span><h3>Defina</h3><p>Selecione as características técnicas do tear que você procura.</p></article>
+        <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span><h3>Defina</h3><p>Selecione o tipo de malha ou as características técnicas do tear que você procura.</p></article>
         <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V5h6v16zM7 17h1m4 0h1m4 0h1"/></svg></span><h3>Encontre</h3><p>Localize malharias com equipamentos compatíveis com sua necessidade.</p></article>
         <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H6l-4 3 2-6a8 8 0 1 1 17-5Z"/><path d="M8 10h8M8 14h5"/></svg></span><h3>Conecte-se</h3><p>Entre em contato diretamente e negocie suas necessidades produtivas.</p></article>
       </div>
