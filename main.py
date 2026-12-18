@@ -1946,11 +1946,15 @@ def _ga_codigo_id(valor, prefixo):
     return identificador if 0 < identificador <= 2147483647 else None
 
 
+from cp_malhas_busca import ler_tipo_malha, opcoes_publicas, filtrar_tipo_malha
+
+
 def _filtros_teares():
     filtros = {
         campo: request.args.get(campo, "").strip()[:100]
         for campo in (*_FILTROS_TEXTO, *_FILTROS_NUMERICOS)
     }
+    filtros["tipo_malha"] = ler_tipo_malha(request.args)
     filtros["diametro"] = filtros["diametro"] or request.args.get("diâmetro", "").strip()[:100]
     filtros["codigo_malharia"] = request.args.get("codigo_malharia", "").strip()[:32]
     filtros["codigo_tear"] = request.args.get("codigo_tear", "").strip()[:32]
@@ -1980,7 +1984,7 @@ def _aplicar_filtros_teares(query, filtros):
             if not re.fullmatch(r"[0-9]{1,9}", valor):
                 return query.filter(db.false())
             query = query.filter(coluna == int(valor))
-    return query
+    return filtrar_tipo_malha(query, db, Tear, filtros.get("tipo_malha", ""))
 
 
 def _numero_comercial(empresa):
@@ -1999,6 +2003,8 @@ def index():
     filtrada = any(filtros.values())
     try:
         base = _teares_publicados()
+        tipos_malhas = opcoes_publicas(db)
+        nomes_malhas = {m["id"]: m["nome"] for m in tipos_malhas or []}
         tipos = [
             tipo for tipo, in base.with_entities(Tear.tipo).distinct().order_by(Tear.tipo)
             if tipo
@@ -2020,6 +2026,7 @@ def index():
         ) if total else []
         return render_template(
             "index.html", titulo_pagina="Buscar teares", filtros=filtros, tipos=tipos,
+            tipos_malhas=tipos_malhas, nomes_malhas=nomes_malhas,
             galgas=galgas, diametros=diametros, filtrada=filtrada, malharias=malharias,
             cidades=_CIDADES_ESTATICO, resultados=resultados, total=total, pagina=pagina, paginas=paginas,
             inicio=inicio, por_pagina=pp, tem_whatsapp=_numero_comercial,
@@ -4685,10 +4692,19 @@ def utils_empresas_json():
     q = Empresa.query.filter(empresa_publicavel())
     if uf:
         q = q.filter(func.upper(Empresa.estado) == uf.upper())
-    empresas = q.order_by(Empresa.id.desc()).all()
+    tipo_malha = ler_tipo_malha(request.args)
+    if tipo_malha:
+        # O JSON mantém o escopo existente; com tipo de malha, conta somente teares compatíveis.
+        contagens = filtrar_tipo_malha(_teares_publicados(), db, Tear, tipo_malha).with_entities(
+            Tear.empresa_id.label("empresa_id"), func.count(Tear.id).label("total")
+        ).group_by(Tear.empresa_id).subquery()
+        empresas = q.join(contagens, contagens.c.empresa_id == Empresa.id).add_columns(
+            contagens.c.total).order_by(Empresa.id.desc()).all()
+    else:
+        empresas = [(e, Tear.query.filter_by(empresa_id=e.id, ativo=True).count())
+                    for e in q.order_by(Empresa.id.desc()).all()]
     data = []
-    for e in empresas:
-        cnt = Tear.query.filter_by(empresa_id=e.id, ativo=True).count()
+    for e, cnt in empresas:
         data.append({
             "id": e.id,
             "apelido": e.apelido or e.nome or getattr(e, "nome_fantasia", "") or "",
