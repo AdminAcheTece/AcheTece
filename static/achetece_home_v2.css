@@ -51,6 +51,9 @@ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{w
 .achetece-home-v2 .home-v2-form-heading p.search-note{font-size:15px;margin-top:7px}
 .achetece-home-v2 .home-v2-form-icon{width:42px;height:42px;border-radius:10px;background:#edf4fa;color:var(--home-blue);display:grid;place-items:center}
 .achetece-home-v2 .home-v2 .search-fields{gap:14px}
+/* CP-MALHAS.05: filtro de produto antes dos filtros técnicos. */
+.achetece-home-v2 .home-v2 .search-fabric-field{grid-template-columns:minmax(0,1fr);max-width:460px;width:100%;margin-bottom:15px}
+.achetece-home-v2 .home-v2 .search-fabric-field select{width:100%;border-color:var(--home-blue)}
 .achetece-home-v2 .home-v2 .search-main-fields{grid-template-columns:1.15fr .9fr .9fr 1fr 1.3fr;margin-bottom:15px}
 .achetece-home-v2 .home-v2 .search-extra-fields{grid-template-columns:repeat(4,minmax(0,1fr));padding:0 0 17px}
 .achetece-home-v2 .home-v2 .search-form details:last-of-type .search-extra-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
