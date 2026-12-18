@@ -184,7 +184,10 @@ class CatalogoMalhasTests(unittest.TestCase):
             self.assertEqual(self.scalar("SELECT count(*) FROM public.teares_tipos_malhas WHERE tipo_malha_id=%s", (malha,)), 2)
             self.assertEqual(self.scalar("""SELECT count(*) FROM public.teares_tipos_malhas v
                 JOIN public.tipos_malhas t ON t.id=v.tipo_malha_id WHERE t.ativo AND t.id=%s""", (malha,)), 0)
-            self.falha(psycopg.errors.ForeignKeyViolation, "DELETE FROM public.tipos_malhas WHERE id=%s", (malha,))
+            # PostgreSQL 18 reports ON DELETE RESTRICT as SQLSTATE 23001;
+            # PostgreSQL 16 reports 23503. Both must reject the same deletion.
+            self.falha((psycopg.errors.ForeignKeyViolation, psycopg.errors.RestrictViolation),
+                       "DELETE FROM public.tipos_malhas WHERE id=%s", (malha,))
             self.conn.execute("DELETE FROM public.tear WHERE id=%s", (a,))
             self.assertEqual(self.scalar("SELECT count(*) FROM public.teares_tipos_malhas WHERE tear_id=%s", (a,)), 0)
             self.assertEqual(self.scalar("SELECT count(*) FROM public.teares_tipos_malhas WHERE tear_id=%s", (b,)), 1)
