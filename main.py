@@ -3334,6 +3334,8 @@ def inject_avatar_url():
     return {'avatar_url': url}
 
 # --- CADASTRAR / LISTAR / SALVAR TEARES (SEM GATE DE ASSINATURA) ---
+from cp_malhas_teares import contexto_malhas, preparar_selecao, aplicar_selecao, SelecaoMalhasInvalida
+
 def _ga_normalizar_codigo_interno(valor):
     """Identificacao opcional, privada, canonica por empresa."""
     valor = (valor or "").strip()
@@ -3438,14 +3440,24 @@ def cadastrar_teares():
         if not erro_codigo and _ga_codigo_interno_duplicado(emp.id, codigo):
             erro_codigo = "Este código interno já está em uso em outro tear desta malharia."
         t.codigo_interno = codigo
-        def formulario_erro(mensagem, status):
+        def formulario_erro(mensagem, status, campo_malhas=False):
             return render_template("cadastrar_teares.html", empresa=emp, tear=t,
-                                   erro_codigo_interno=mensagem,
-                                   assinatura_ativa=emp.assinatura_ativa), status
+                                   erro_codigo_interno=None if campo_malhas else mensagem,
+                                   erro_malhas=mensagem if campo_malhas else None,
+                                   assinatura_ativa=emp.assinatura_ativa,
+                                   **contexto_malhas(db, request.form)), status
         if erro_codigo:
             return formulario_erro(erro_codigo, 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400)
+        try:
+            selecao = preparar_selecao(db, request.form, emp.id)
+        except SelecaoMalhasInvalida as exc:
+            db.session.rollback()
+            return formulario_erro(str(exc), exc.status, campo_malhas=True)
         db.session.add(t)
         try:
+            if selecao is not None:
+                db.session.flush()
+                aplicar_selecao(db, t.id, selecao)
             db.session.commit()
         except IntegrityError as exc:
             db.session.rollback()
@@ -3464,6 +3476,7 @@ def cadastrar_teares():
         teares=teares,
         tear=None,
         assinatura_ativa=emp.assinatura_ativa,
+        **contexto_malhas(db, request.form),
     )
 
 # Alias amigável do painel: /painel/teares
@@ -3614,14 +3627,24 @@ def editar_tear(id):
         abort(403)
 
     session.setdefault("tear_csrf", secrets.token_urlsafe(32))
+    def formulario_erro(mensagem, status, campo_malhas=False):
+        return render_template("editar_tear.html", empresa=emp, tear=tear,
+                               erro_codigo_interno=None if campo_malhas else mensagem,
+                               erro_malhas=mensagem if campo_malhas else None,
+                               **contexto_malhas(db, request.form, tear.id)), status
+
     if request.method == "POST":
         _validar_form_tear()
         codigo, erro_codigo = _ga_normalizar_codigo_interno(request.form.get("codigo_interno", tear.codigo_interno or ""))
         if not erro_codigo and _ga_codigo_interno_duplicado(emp.id, codigo, tear.id):
             erro_codigo = "Este código interno já está em uso em outro tear desta malharia."
         if erro_codigo:
-            return render_template("editar_tear.html", empresa=emp, tear=tear,
-                                   erro_codigo_interno=erro_codigo), 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400
+            return formulario_erro(erro_codigo, 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400)
+        try:
+            selecao = preparar_selecao(db, request.form, emp.id, tear.id)
+        except SelecaoMalhasInvalida as exc:
+            db.session.rollback()
+            return formulario_erro(str(exc), exc.status, campo_malhas=True)
         def _to_int(val):
             try:
                 if val is None:
@@ -3668,18 +3691,21 @@ def editar_tear(id):
         tear.codigo_interno = codigo
         db.session.add(tear)
         try:
+            if selecao is not None:
+                db.session.flush()
+                aplicar_selecao(db, tear.id, selecao)
             db.session.commit()
         except IntegrityError as exc:
             db.session.rollback()
             if not _ga_conflito_codigo_interno(exc):
                 raise
-            return render_template("editar_tear.html", empresa=emp, tear=tear,
-                                   erro_codigo_interno="Este código interno já está em uso em outro tear desta malharia."), 409
+            return formulario_erro("Este código interno já está em uso em outro tear desta malharia.", 409)
         flash("Tear atualizado com sucesso!", "success")
         return redirect(url_for("painel_malharia"))
 
     # GET
-    return render_template("editar_tear.html", empresa=emp, tear=tear)
+    return render_template("editar_tear.html", empresa=emp, tear=tear,
+                           **contexto_malhas(db, request.form, tear.id))
 
 @app.post("/tear/<int:id>/situacao")
 def situacao_tear(id):
