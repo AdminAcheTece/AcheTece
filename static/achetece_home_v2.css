@@ -113,6 +113,8 @@ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{w
 .achetece-home-v2 .home-v2-footer nav a:hover{color:#fff;text-decoration:underline}
 .achetece-home-v2 .home-v2-footer-bottom{border-top:1px solid #343d45;margin-top:28px;padding-top:18px}
 .achetece-home-v2 .home-v2-footer-bottom .achetece-copyright{background:transparent;padding:0;font:13px/1.5 system-ui,sans-serif;color:#a6b3be}
+/* Leave clearance for the fixed Home header in short viewports. */
+.achetece-home-v2 #achetece-atendimento .atendimento-painel{max-height:calc(100dvh - 155px - env(safe-area-inset-bottom,0px))}
 .achetece-home-v2 #achetece-atendimento.home-v2-atendimento-recuado:not([open]){visibility:hidden;pointer-events:none}
 @media(max-width:1000px){
  .achetece-home-v2 .home-v2-container{width:calc(100% - 48px)}
@@ -124,7 +126,8 @@ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{w
  .achetece-home-v2 .home-v2-supply-copy{padding:30px}
  .achetece-home-v2 .home-v2-footer-grid{gap:19px}
 }
-@media(max-width:760px){
+/* CP-HOME.04: keep the navigation comfortable at narrow tablet widths. */
+@media(max-width:800px){
  html:has(body.achetece-home-v2){scroll-padding-top:76px}
  body.achetece-home-v2{padding-top:62px}
  .achetece-home-v2 .home-v2-container{width:calc(100% - 32px)}
@@ -135,7 +138,7 @@ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{w
  .achetece-home-v2 .home-v2-mobile-menu{display:block}
  .achetece-home-v2 .home-v2-mobile-menu summary{list-style:none;display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}
  .achetece-home-v2 .home-v2-mobile-menu summary::-webkit-details-marker{display:none}
- .achetece-home-v2 .home-v2-mobile-menu nav{position:absolute;left:-16px;right:-16px;top:100%;background:var(--home-ink);padding:9px 16px 15px;border-top:1px solid #fff2;box-shadow:0 12px 18px #10192430}
+ .achetece-home-v2 .home-v2-mobile-menu nav{position:absolute;left:-16px;right:-16px;top:100%;background:var(--home-ink);padding:9px 16px 15px;border-top:1px solid #fff2;box-shadow:0 12px 18px #10192430;max-height:calc(100dvh - 62px - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
  .achetece-home-v2 .home-v2-mobile-menu nav a{display:flex;align-items:center;padding:12px 8px;min-height:44px;border-bottom:1px solid #fff2;text-decoration:none;font-size:14px;color:#fff}
  .achetece-home-v2 .home-v2-area-link{font-size:12px;padding-inline:10px;min-height:44px}
  .achetece-home-v2 .home-v2-area-link svg{display:none}

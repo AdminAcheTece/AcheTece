@@ -7,6 +7,11 @@
     menu.querySelectorAll('nav a').forEach(link => {
       link.addEventListener('click', () => { menu.open = false; });
     });
+    // Do not retain an open mobile disclosure when switching to desktop.
+    const mobileViewport = window.matchMedia('(max-width: 800px)');
+    const closeOnDesktop = event => { if (!event.matches) menu.open = false; };
+    if (mobileViewport.addEventListener) mobileViewport.addEventListener('change', closeOnDesktop);
+    else if (mobileViewport.addListener) mobileViewport.addListener(closeOnDesktop);
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && menu.open) {
         menu.open = false;

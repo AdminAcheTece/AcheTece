@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FILTERS = ("tipo", "galga", "diametro", "estado", "cidade", "alimentadores",
            "elastano", "pistas_cilindro", "pistas_disco", "codigo_malharia", "codigo_tear")
 ENDPOINTS = {
-    "index": "/", "buscar_teares": "/buscar-teares", "malharia_info": "/malharia",
-    "guia_publico": "/guia", "contato": "/contato", "quem_somos": "/quem-somos",
-    "termos": "/termos", "login": "/login", "painel_malharia": "/painel",
+    "index": "/", "buscar_teares": "/buscar-teares", "malharia_info": "/malharia_info",
+    "guia_publico": "/guia", "contato": "/contato", "quem_somos": "/quem_somos",
+    "termos": "/termos", "login": "/login", "painel_malharia": "/painel_malharia",
     "portal_identificar_visitante": "/identificar", "tear_whatsapp": "/whatsapp",
     "exportar": "/exportar",
 }
@@ -78,6 +78,21 @@ class FormParser(HTMLParser):
             self.inside = False
 
 
+class NavigationParser(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.ids = set()
+        self.links = []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "id" in attrs:
+            self.ids.add(attrs["id"])
+        if tag == "a" and "href" in attrs:
+            self.links.append(attrs)
+
+
 class TestHomeVisual(unittest.TestCase):
     def render(self, **kwargs):
         return environment().get_template("index.html").render(**context(**kwargs))
@@ -95,9 +110,30 @@ class TestHomeVisual(unittest.TestCase):
         self.assertIn('href="/guia"', html)
         self.assertIn("Área da Malharia", html)
         self.assertIn('href="/login"', html)
-        self.assertIn('href="/malharia"', html)
+        self.assertIn('href="/malharia_info"', html)
         self.assertLess(html.index('id="filtros"'), html.index('id="resultados"'))
         self.assertLess(html.index('id="resultados"'), html.index('id="como-funciona"'))
+
+    def test_navigation_destinations(self):
+        # New links use existing Flask endpoints; fixture paths for those
+        # endpoints match main.py at the audited production revision.
+        for auth in (False, True):
+            with self.subTest(auth=auth):
+                page = NavigationParser(self.render(auth=auth))
+                hrefs = [link["href"] for link in page.links]
+                for href in hrefs:
+                    if href.startswith("#"):
+                        self.assertIn(href[1:], page.ids)
+                for href in ("#inicio", "#filtros", "#como-funciona", "#guia",
+                             "/malharia_info", "/guia", "/contato", "/quem_somos",
+                             "/termos", "https://achetece.tawk.help",
+                             "https://www.instagram.com/ache.tece/"):
+                    self.assertIn(href, hrefs)
+                self.assertEqual(hrefs.count("/painel_malharia" if auth else "/login"), 2)
+                self.assertNotIn("/login" if auth else "/painel_malharia", hrefs)
+                guide = next(link for link in page.links if link["href"] == "/guia")
+                self.assertEqual(guide["target"], "_blank")
+                self.assertIn("noopener", guide.get("rel", "").split())
 
     def test_filter_contract_and_values(self):
         html = self.render()
@@ -141,7 +177,7 @@ class TestHomeVisual(unittest.TestCase):
 
     def test_authenticated_panel_link(self):
         html = self.render(auth=True)
-        self.assertIn('href="/painel"', html)
+        self.assertIn('href="/painel_malharia"', html)
         self.assertIn("Meu painel", html)
         self.assertNotIn('href="/login"', html)
 
