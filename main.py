@@ -4073,6 +4073,13 @@ def _validar_csrf_admin():
         abort(400, 'Sessão expirada. Abra novamente a ficha da empresa.')
 
 
+# CP-MALHAS.03: catálogo administrativo isolado, com as proteções existentes.
+from cp_malhas_admin import criar_blueprint_malhas
+app.register_blueprint(criar_blueprint_malhas(
+    db, login_admin_requerido, _csrf_admin, _validar_csrf_admin
+))
+
+
 def _csv_safe_cell(valor):
     """Protege os campos textuais interpretados por planilhas como fórmulas."""
     if isinstance(valor, str) and (
