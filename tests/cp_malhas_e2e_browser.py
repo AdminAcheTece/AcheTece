@@ -130,7 +130,7 @@ def run():
     try:
         with sync_playwright() as p:
             args=["--no-sandbox","--disable-dev-shm-usage","--disable-background-networking",
-                  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"]
+                  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"]
             kwargs={"headless":True,"args":args}
             if os.getenv("CP_MALHAS_CHROMIUM_EXECUTABLE"):
                 kwargs["executable_path"]=os.environ["CP_MALHAS_CHROMIUM_EXECUTABLE"]
