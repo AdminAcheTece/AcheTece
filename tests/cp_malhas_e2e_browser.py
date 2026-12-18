@@ -77,8 +77,13 @@ def busca(page, base, tipo_id, galga=None):
     page.goto(base + "/#filtros", wait_until="domcontentloaded")
     page.locator("#tipo_malha").select_option(str(tipo_id))
     page.locator("#galga").fill("" if galga is None else str(galga))
-    page.locator("#filtros button[type=submit]").click()
-    page.wait_for_url("**#resultados")
+    assert page.locator("#filtros").evaluate("(f)=>f.checkValidity()"), page.locator("#filtros :invalid").count()
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        page.locator("#filtros button[type=submit]").click()
+    u = urlsplit(page.url)
+    print("Busca GET:", u.path, "tipo:", parse_qs(u.query).get("tipo_malha"), "fragmento:",u.fragment, flush=True)
+    assert parse_qs(u.query).get("tipo_malha") == [str(tipo_id)], page.url
+    assert u.fragment == "resultados", page.url
     expect(page.locator("#resultados")).to_be_visible()
     return {x.strip() for x in page.locator(".ca05-code").all_text_contents()}
 
