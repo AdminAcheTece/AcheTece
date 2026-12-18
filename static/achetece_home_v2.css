@@ -1,0 +1,207 @@
+/* CP-HOME.03: loaded only by templates/index.html and scoped to that page.
+   Search, contact, auth and all other stylesheets remain unchanged. */
+html:has(body.achetece-home-v2){scroll-behavior:smooth;scroll-padding-top:85px;background:#fff}
+body.achetece-home-v2{--home-ink:#0b0d0e;--home-blue:#2368a8;--home-accent:#66a9e4;--home-muted:#4c5966;--home-bg:#f6f7f8;--home-line:#dce2e7;--home-width:1190px;padding-top:72px;background:#fff;color:var(--home-ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.achetece-home-v2 main.site-width{width:100%;max-width:none;padding:0}
+.achetece-home-v2 .home-v2.ca05-search{max-width:none;padding:0;margin:0;font:inherit}
+.achetece-home-v2 .home-v2-container{width:min(calc(100% - 64px),var(--home-width));margin-inline:auto}
+.achetece-home-v2 .home-v2 :is(section,aside){margin-block:0}
+.achetece-home-v2 :is(.home-v2-header,.home-v2-footer,.home-v2) svg:not(.ca05-whatsapp svg){width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.achetece-home-v2 .home-v2 :is(h1,h2,h3){letter-spacing:-.033em;line-height:1.15}
+.achetece-home-v2 .home-v2 h2{font-size:clamp(26px,2.6vw,32px);font-weight:720}
+.achetece-home-v2 .home-v2 p{font-size:16px;color:var(--home-muted);line-height:1.55}
+.achetece-home-v2 .home-v2-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:45px;padding:11px 20px;border-radius:7px;font-size:15px;line-height:1.2;font-weight:650;border:1px solid transparent;text-align:center;text-decoration:none;transition:background .16s,border-color .16s,color .16s}
+.achetece-home-v2 .home-v2-primary{background:var(--home-blue);color:#fff;border-color:var(--home-blue)}
+.achetece-home-v2 .home-v2-primary:hover{background:#195385;border-color:#195385;text-decoration:none}
+.achetece-home-v2 .home-v2-outline{background:#ffffff08;border-color:#c8d8e066;color:#fff}
+.achetece-home-v2 .home-v2-outline:hover{background:#ffffff19;border-color:#b5d2e8}
+.achetece-home-v2 .home-v2-secondary{background:#fff;border-color:#b9ccd9;color:var(--home-blue)}
+.achetece-home-v2 .home-v2-secondary:hover{background:#eaf3fa;border-color:#2368a8}
+.achetece-home-v2 .home-v2-header{position:fixed;inset:0 0 auto;z-index:2010;background:var(--home-ink);color:#fff;border-bottom:1px solid #fff2}
+.achetece-home-v2 .home-v2-nav{height:71px;display:flex;align-items:center;justify-content:space-between;gap:28px;position:relative}
+.achetece-home-v2 .home-v2-brand{flex:none;display:flex;align-items:center;min-height:44px;margin-right:auto}
+.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand{width:166px;height:51px;border-radius:0}
+body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{width:166px!important;height:83px!important}
+.achetece-home-v2 .home-v2-desktop-nav{display:flex;gap:30px;align-items:center}
+.achetece-home-v2 .home-v2-desktop-nav>a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:#e2e6e9;text-decoration:none;white-space:nowrap}
+.achetece-home-v2 .home-v2-desktop-nav>a:hover{color:#92c7f5}
+.achetece-home-v2 .home-v2-area-link{font-size:14px;white-space:nowrap;min-height:44px;padding-inline:15px}
+.achetece-home-v2 .home-v2-area-link svg{width:18px;height:18px}
+.achetece-home-v2 .home-v2-nav-actions{display:flex;align-items:center;gap:8px}
+.achetece-home-v2 .home-v2-mobile-menu{display:none}
+.achetece-home-v2 .home-v2-header :focus-visible,.achetece-home-v2 .home-v2-footer :focus-visible,.achetece-home-v2 .home-v2-hero :focus-visible,.achetece-home-v2 .home-v2-supply :focus-visible{outline-color:#fff;outline-offset:3px}
+.achetece-home-v2 .skip-link{z-index:2020;left:1rem;top:0}
+.achetece-home-v2 .home-v2-hero{position:relative;color:#fff;background:linear-gradient(90deg,#081117 0%,#0a151def 27%,#0a1725b9 48%,#0a172539 71%,#0710181f 100%),url("home_v2/hero.webp") right center/cover no-repeat,#111b23}
+.achetece-home-v2 .home-v2-hero-inner{min-height:390px;display:flex;align-items:center;padding-block:48px 52px}
+.achetece-home-v2 .home-v2-hero-copy{max-width:670px}
+.achetece-home-v2 .home-v2-hero h1{font-size:clamp(40px,4.25vw,61px);line-height:1.08;letter-spacing:-.045em;font-weight:730;max-width:650px;margin:0;color:#fff}
+.achetece-home-v2 .home-v2-hero h1 strong{color:var(--home-accent);font-weight:inherit}
+.achetece-home-v2 .home-v2-hero p{max-width:540px;font-size:18px;line-height:1.58;margin:18px 0 0;color:#d9e2e9}
+.achetece-home-v2 .home-v2-hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.achetece-home-v2 .home-v2-hero-actions .home-v2-button{min-height:50px;padding:12px 23px}
+.achetece-home-v2 .home-v2-benefits{background:#fff;border-bottom:1px solid #e1e6ea}
+.achetece-home-v2 .home-v2-benefits-inner{display:flex;align-items:center;justify-content:center;min-height:65px}
+.achetece-home-v2 .home-v2-benefits-inner>div{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;font-weight:600;color:#24303a;padding:12px 8px;text-align:center}
+.achetece-home-v2 .home-v2-benefits-inner>div+div{border-left:1px solid #e0e5e9}
+.achetece-home-v2 .home-v2-benefits svg{color:var(--home-blue)}
+.achetece-home-v2 .home-v2-search-panel{padding:30px 0 36px;background:var(--home-bg)}
+.achetece-home-v2 .home-v2 .search-form{background:#fff;border:1px solid var(--home-line);border-radius:12px;padding:26px 28px 24px;box-shadow:0 5px 20px #16293b08;gap:0}
+.achetece-home-v2 .home-v2-form-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:23px}
+.achetece-home-v2 .home-v2-form-heading h2{font-size:30px}
+.achetece-home-v2 .home-v2-form-heading p.search-note{font-size:15px;margin-top:7px}
+.achetece-home-v2 .home-v2-form-icon{width:42px;height:42px;border-radius:10px;background:#edf4fa;color:var(--home-blue);display:grid;place-items:center}
+.achetece-home-v2 .home-v2 .search-fields{gap:14px}
+.achetece-home-v2 .home-v2 .search-main-fields{grid-template-columns:1.15fr .9fr .9fr 1fr 1.3fr;margin-bottom:15px}
+.achetece-home-v2 .home-v2 .search-extra-fields{grid-template-columns:repeat(4,minmax(0,1fr));padding:0 0 17px}
+.achetece-home-v2 .home-v2 .search-form details:last-of-type .search-extra-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.achetece-home-v2 .home-v2 .search-fields label{font-size:14px;font-weight:650;color:#202b35;gap:7px}
+.achetece-home-v2 .home-v2 .search-fields :is(input,select){min-height:47px;border:1px solid #c7d2dc;border-radius:7px;padding:10px 12px;font-size:15px;background:#fff;color:var(--home-ink)}
+.achetece-home-v2 .home-v2 .search-fields select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23636f7c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:16px;padding-right:32px}
+.achetece-home-v2 .home-v2 .search-fields select:disabled{background-color:#f6f7f8;color:#77828c}
+.achetece-home-v2 .home-v2 .search-fields input::placeholder{color:#77828c}
+.achetece-home-v2 .home-v2 .search-form details{border-top:1px solid #e2e7eb}
+.achetece-home-v2 .home-v2 .search-form details:last-of-type{border-bottom:1px solid #e2e7eb}
+.achetece-home-v2 .home-v2 .search-form summary{display:flex;align-items:center;gap:9px;list-style:none;min-height:50px;font-size:14px;color:var(--home-blue);font-weight:650}
+.achetece-home-v2 .home-v2 .search-form summary::-webkit-details-marker{display:none}
+.achetece-home-v2 .home-v2 .search-form summary::before{content:"";display:block;width:17px;height:17px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='8' cy='6' r='2' fill='black'/%3E%3Ccircle cx='16' cy='12' r='2' fill='black'/%3E%3Ccircle cx='10' cy='18' r='2' fill='black'/%3E%3C/svg%3E") center/contain no-repeat}
+.achetece-home-v2 .home-v2 .search-form details:last-of-type summary::before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M20 13 11 22 2 13V3h10l8 8a1.5 1.5 0 0 1 0 2Z'/%3E%3Ccircle cx='7' cy='8' r='1'/%3E%3C/svg%3E")}
+.achetece-home-v2 .home-v2 .search-form summary::after{content:"";width:8px;height:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-left:auto;margin-right:7px;margin-top:-4px;color:#75899b}
+.achetece-home-v2 .home-v2 .search-form details[open] summary::after{transform:rotate(225deg);margin-top:4px}
+.achetece-home-v2 .home-v2 .search-form .search-actions{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:20px}
+.achetece-home-v2 .home-v2 .search-form .search-actions button{order:2;min-width:230px;min-height:48px;font-size:15px}
+.achetece-home-v2 .home-v2 .search-form .search-actions button::before{content:"";display:block;width:18px;height:18px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E") center/contain no-repeat}
+.achetece-home-v2 .home-v2 .search-form .search-actions a{order:1;color:#526372;font-weight:650;text-decoration:none;padding:10px 12px}
+.achetece-home-v2 .home-v2 .search-form .search-actions a:hover{color:var(--home-blue);text-decoration:underline}
+.achetece-home-v2 .home-v2 #busca-status{order:3;flex-basis:100%;text-align:right}
+.achetece-home-v2 .home-v2 #busca-status:empty{display:none}
+.achetece-home-v2 .home-v2 .search-results{background:#fff;margin-top:23px;padding:22px 26px;border:1px solid var(--home-line);border-radius:12px;scroll-margin-top:0}
+.achetece-home-v2 .home-v2 .search-results h2{font-size:25px}
+.achetece-home-v2 .home-v2 .search-results .search-note{font-size:14px}
+.achetece-home-v2 .home-v2 .ca05-list{margin-top:12px}
+.achetece-home-v2 .home-v2 .ca05-empty{margin-top:15px}
+.achetece-home-v2 .home-v2-how{padding:58px 0 60px;background:#fff}
+.achetece-home-v2 .home-v2-section-heading{text-align:center}
+.achetece-home-v2 .home-v2-section-heading p{margin:7px 0 0;font-size:15px}
+.achetece-home-v2 .home-v2-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:45px;margin:34px auto 0;max-width:980px}
+.achetece-home-v2 .home-v2-steps article{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.achetece-home-v2 .home-v2-step-icon{width:58px;height:58px;border:1px solid #cde0ef;background:#edf4fa;border-radius:11px;display:grid;place-items:center;color:var(--home-blue)}
+.achetece-home-v2 .home-v2-step-icon svg{width:27px;height:27px}
+.achetece-home-v2 .home-v2-steps h3{font-size:21px;margin:0}
+.achetece-home-v2 .home-v2-steps p{font-size:15px;max-width:280px;margin:0}
+.achetece-home-v2 .home-v2-supply{padding-bottom:64px}
+.achetece-home-v2 .home-v2-supply-card{display:grid;grid-template-columns:1.15fr 1fr;overflow:hidden;background:var(--home-ink);border-radius:12px;color:#fff}
+.achetece-home-v2 .home-v2-supply-copy{padding:40px}
+.achetece-home-v2 .home-v2-supply h2{font-size:clamp(28px,3vw,40px);color:#fff;max-width:460px}
+.achetece-home-v2 .home-v2-supply p{color:#c7d2dc;margin:14px 0 0;max-width:490px}
+.achetece-home-v2 .home-v2-supply ul{list-style:none;padding:0;margin:21px 0 25px;display:grid;gap:10px}
+.achetece-home-v2 .home-v2-supply li{display:flex;align-items:center;gap:10px;color:#e2e8ed;font-size:14px}
+.achetece-home-v2 .home-v2-supply li::before{content:"";width:10px;height:6px;border-left:2px solid #67abe4;border-bottom:2px solid #67abe4;transform:rotate(-45deg);flex:none}
+.achetece-home-v2 .home-v2-supply-image{min-height:330px;position:relative}
+.achetece-home-v2 .home-v2-supply-image::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0b0d0e66,transparent 55%);pointer-events:none}
+.achetece-home-v2 .home-v2-supply-image img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;object-position:center;display:block}
+.achetece-home-v2 .home-v2-guide{background:var(--home-bg);padding:42px 0}
+.achetece-home-v2 .home-v2-guide-inner{max-width:950px;display:flex;align-items:center;gap:70px}
+.achetece-home-v2 .home-v2-guide-art{flex:0 0 175px}
+.achetece-home-v2 .home-v2-guide-art img{display:block;width:100%;height:auto;border-radius:4px;box-shadow:8px 10px 0 #a8bbca,12px 16px 25px #102b4930}
+.achetece-home-v2 .home-v2-guide-copy h2{font-size:34px}
+.achetece-home-v2 .home-v2-guide-copy p{margin:14px 0 23px;max-width:650px;line-height:1.65}
+.achetece-home-v2 .home-v2-footer{background:var(--home-ink);color:#ced8e0;padding:45px 0 20px}
+.achetece-home-v2 .home-v2-footer-grid{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:30px}
+.achetece-home-v2 .home-v2-footer-brand p{max-width:230px;color:#c1cbd3;margin:13px 0;font-size:14px}
+.achetece-home-v2 .home-v2-footer nav h3{font-size:15px;font-weight:700;color:#fff;margin:0 0 13px;letter-spacing:0}
+.achetece-home-v2 .home-v2-footer nav a{display:flex;align-items:center;min-height:36px;color:#c1cbd3;font-size:14px;text-decoration:none}
+.achetece-home-v2 .home-v2-footer nav a:hover{color:#fff;text-decoration:underline}
+.achetece-home-v2 .home-v2-footer-bottom{border-top:1px solid #343d45;margin-top:28px;padding-top:18px}
+.achetece-home-v2 .home-v2-footer-bottom .achetece-copyright{background:transparent;padding:0;font:13px/1.5 system-ui,sans-serif;color:#a6b3be}
+.achetece-home-v2 #achetece-atendimento.home-v2-atendimento-recuado:not([open]){visibility:hidden;pointer-events:none}
+@media(max-width:1000px){
+ .achetece-home-v2 .home-v2-container{width:calc(100% - 48px)}
+ .achetece-home-v2 .home-v2-nav{gap:18px}
+ .achetece-home-v2 .home-v2-desktop-nav{gap:20px}
+ .achetece-home-v2 .home-v2-hero h1{font-size:50px}
+ .achetece-home-v2 .home-v2 .search-main-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .achetece-home-v2 .home-v2 .search-main-fields label:last-child{grid-column:span 2}
+ .achetece-home-v2 .home-v2-supply-copy{padding:30px}
+ .achetece-home-v2 .home-v2-footer-grid{gap:19px}
+}
+@media(max-width:760px){
+ html:has(body.achetece-home-v2){scroll-padding-top:76px}
+ body.achetece-home-v2{padding-top:62px}
+ .achetece-home-v2 .home-v2-container{width:calc(100% - 32px)}
+ .achetece-home-v2 .home-v2-nav{height:61px;gap:9px}
+ .achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand{width:131px;height:41px}
+ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{width:131px!important;height:65.5px!important}
+ .achetece-home-v2 .home-v2-desktop-nav{display:none}
+ .achetece-home-v2 .home-v2-mobile-menu{display:block}
+ .achetece-home-v2 .home-v2-mobile-menu summary{list-style:none;display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}
+ .achetece-home-v2 .home-v2-mobile-menu summary::-webkit-details-marker{display:none}
+ .achetece-home-v2 .home-v2-mobile-menu nav{position:absolute;left:-16px;right:-16px;top:100%;background:var(--home-ink);padding:9px 16px 15px;border-top:1px solid #fff2;box-shadow:0 12px 18px #10192430}
+ .achetece-home-v2 .home-v2-mobile-menu nav a{display:flex;align-items:center;padding:12px 8px;min-height:44px;border-bottom:1px solid #fff2;text-decoration:none;font-size:14px;color:#fff}
+ .achetece-home-v2 .home-v2-area-link{font-size:12px;padding-inline:10px;min-height:44px}
+ .achetece-home-v2 .home-v2-area-link svg{display:none}
+ .achetece-home-v2 .home-v2-hero{background:linear-gradient(90deg,#08121bee,#07121bc7 48%,#07121b7f 100%),url("home_v2/hero.webp") 70% center/cover no-repeat,#111b23}
+ .achetece-home-v2 .home-v2-hero-inner{min-height:292px;padding:26px 0 24px}
+ .achetece-home-v2 .home-v2-hero h1{font-size:clamp(29px,7.6vw,43px);line-height:1.1;max-width:480px}
+ .achetece-home-v2 .home-v2-hero p{font-size:15px;margin-top:12px;line-height:1.5;max-width:410px}
+ .achetece-home-v2 .home-v2-hero-actions{gap:9px;margin-top:22px}
+ .achetece-home-v2 .home-v2-hero-actions .home-v2-button{font-size:13px;padding:10px 13px;min-height:44px}
+ .achetece-home-v2 .home-v2-benefits-inner{min-height:65px;align-items:stretch}
+ .achetece-home-v2 .home-v2-benefits-inner>div{font-size:12px;line-height:1.25;padding:9px 5px;flex-direction:column;gap:5px}
+ .achetece-home-v2 .home-v2-benefits svg{width:18px;height:18px}
+ .achetece-home-v2 .home-v2-search-panel{padding:18px 0 25px}
+ .achetece-home-v2 .home-v2 .search-form{padding:20px 17px 17px;border-radius:10px}
+ .achetece-home-v2 .home-v2-form-heading{margin-bottom:18px}
+ .achetece-home-v2 .home-v2-form-heading h2{font-size:25px}
+ .achetece-home-v2 .home-v2-form-heading p.search-note{font-size:14px}
+ .achetece-home-v2 .home-v2-form-icon{display:none}
+ .achetece-home-v2 .home-v2 .search-main-fields,.achetece-home-v2 .home-v2 .search-extra-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .achetece-home-v2 .home-v2 .search-main-fields label:last-child{grid-column:1/-1}
+ .achetece-home-v2 .home-v2 .search-fields label{font-size:14px}
+ .achetece-home-v2 .home-v2 .search-fields :is(input,select){font-size:16px;padding:10px 9px}
+ .achetece-home-v2 .home-v2 .search-fields select{padding-right:25px;background-position:right 8px center}
+ .achetece-home-v2 .home-v2 .search-form summary{font-size:14px;min-height:47px}
+ .achetece-home-v2 .home-v2 .search-form .search-actions{gap:8px;margin-top:16px;flex-wrap:wrap}
+ .achetece-home-v2 .home-v2 .search-form .search-actions a{padding:8px 2px;font-size:13px}
+ .achetece-home-v2 .home-v2 .search-form .search-actions button{min-width:0;flex:1;font-size:14px;padding-inline:10px}
+ .achetece-home-v2 .home-v2 .search-results{margin-top:18px;padding:17px 13px}
+ .achetece-home-v2 .home-v2 .search-results h2{font-size:23px}
+ .achetece-home-v2 .home-v2-how{padding:39px 0}
+ .achetece-home-v2 .home-v2-steps{gap:24px;grid-template-columns:1fr;margin-top:26px}
+ .achetece-home-v2 .home-v2-steps article{text-align:left;display:grid;grid-template-columns:48px 1fr;gap:4px 13px;align-items:center}
+ .achetece-home-v2 .home-v2-step-icon{width:46px;height:46px;grid-row:1/3}
+ .achetece-home-v2 .home-v2-steps h3{font-size:19px}
+ .achetece-home-v2 .home-v2-steps p{font-size:14px;max-width:none}
+ .achetece-home-v2 .home-v2-supply{padding-bottom:36px}
+ .achetece-home-v2 .home-v2-supply-card{grid-template-columns:1fr}
+ .achetece-home-v2 .home-v2-supply-copy{padding:25px 22px}
+ .achetece-home-v2 .home-v2-supply h2{font-size:29px}
+ .achetece-home-v2 .home-v2-supply p{font-size:15px}
+ .achetece-home-v2 .home-v2-supply-image{min-height:200px}
+ .achetece-home-v2 .home-v2-supply-image::after{background:linear-gradient(180deg,#0b0d0e30,transparent)}
+ .achetece-home-v2 .home-v2-guide{padding:31px 0}
+ .achetece-home-v2 .home-v2-guide-inner{gap:24px}
+ .achetece-home-v2 .home-v2-guide-art{flex-basis:109px}
+ .achetece-home-v2 .home-v2-guide-copy h2{font-size:24px}
+ .achetece-home-v2 .home-v2-guide-copy p{font-size:14px;line-height:1.52;margin:10px 0 16px}
+ .achetece-home-v2 .home-v2-guide-copy .home-v2-button{font-size:13px;padding:10px 11px}
+ .achetece-home-v2 .home-v2-footer{padding:32px 0 65px}
+ .achetece-home-v2 .home-v2-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 15px}
+ .achetece-home-v2 .home-v2-footer-brand{grid-column:1/-1}
+ .achetece-home-v2 #achetece-atendimento summary{font-size:0;padding:0;min-width:44px;min-height:44px;justify-content:center}
+}
+@media(max-width:360px){
+ .achetece-home-v2 .home-v2-container{width:calc(100% - 24px)}
+ .achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand{width:112px;height:38px}
+ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{width:112px!important;height:56px!important}
+ .achetece-home-v2 .home-v2-nav{gap:4px}
+ .achetece-home-v2 .home-v2-area-link{font-size:11px;padding-inline:8px}
+ .achetece-home-v2 .home-v2-hero-actions .home-v2-button{font-size:12px;padding:10px}
+ .achetece-home-v2 .home-v2-guide-inner{gap:17px}
+ .achetece-home-v2 .home-v2-guide-art{flex-basis:87px}
+ .achetece-home-v2 .home-v2-guide-copy h2{font-size:21px}
+ .achetece-home-v2 .home-v2 .search-form{padding:16px 13px}
+}
+@media(prefers-reduced-motion:reduce){
+ html:has(body.achetece-home-v2){scroll-behavior:auto}
+ .achetece-home-v2 .home-v2-button{transition:none}
+}
