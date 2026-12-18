@@ -2,6 +2,17 @@
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='achetece_busca.css') }}">
   <script src="{{ url_for('static', filename='achetece_busca.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='achetece_home_v2.js') }}" defer></script>
+{% endblock %}
+{% block classe_pagina %} achetece-home-v2{% endblock %}
+{% block estilos_finais %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='achetece_home_v2.css') }}">
+{% endblock %}
+{% block cabecalho %}
+{% include '_home_v2_cabecalho.html' %}
+{% endblock %}
+{% block rodape %}
+{% include '_home_v2_rodape.html' %}
 {% endblock %}
 {%- macro opcoes(campo, valores, prefixo='', sufixo='') %}
   {% set selecionado = filtros[campo] %}
@@ -16,16 +27,35 @@
   </select>
 {% endmacro %}
 {% block conteudo %}
-<div class="ca05-search" data-release="CA-05">
-<section class="search-intro" aria-labelledby="page-title">
-  <h1 id="page-title">Encontre a <strong>malharia certa</strong> para sua produção.</h1>
-  <p>Busque teares por suas características técnicas e fale diretamente com as malharias.</p>
-</section>
-
+<div class="ca05-search home-v2" data-release="CA-05">
+  <section class="home-v2-hero" id="inicio" aria-labelledby="page-title">
+    <div class="home-v2-container home-v2-hero-inner">
+      <div class="home-v2-hero-copy">
+        <h1 id="page-title">Encontre a <strong>malharia certa</strong> para sua produção.</h1>
+        <p>Busque teares pelas suas características técnicas e conecte-se diretamente com malharias em todo o Brasil.</p>
+        <div class="home-v2-hero-actions">
+          <a class="home-v2-button home-v2-primary" href="#filtros"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar teares</a>
+          <a class="home-v2-button home-v2-outline" href="{{ url_for('malharia_info') }}">Cadastrar minha malharia</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="home-v2-benefits" aria-label="Benefícios da busca">
+    <div class="home-v2-container home-v2-benefits-inner">
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Busca gratuita</span></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11"/><path d="m9 12 2 2 4-4"/></svg><span>Sem cadastro para pesquisar</span></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H6l-4 3 2-6a8 8 0 1 1 17-5Z"/><path d="M8 10h8M8 14h5"/></svg><span>Contato direto com malharias</span></div>
+    </div>
+  </section>
+  <div class="home-v2-search-panel">
+    <div class="home-v2-container">
 <form method="get" action="{{ url_for('index') }}#resultados" class="card search-form" id="filtros">
   <input type="hidden" name="buscar" value="1">
   <input type="hidden" name="pp" value="{{ por_pagina }}">
-  <div class="ca05-filter-title"><h2>Buscar teares</h2><p class="search-note">Busca gratuita, sem necessidade de cadastro.</p></div>
+  <div class="ca05-filter-title home-v2-form-heading">
+    <div><h2>Encontre seu tear</h2><p class="search-note">Selecione as características do equipamento que você procura.</p></div>
+    <span class="home-v2-form-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span>
+  </div>
   <div class="search-fields search-main-fields">
     <label for="tipo">Tipo de tear
       <select id="tipo" name="tipo">
@@ -83,10 +113,6 @@
   <script type="application/json" id="cidades-por-uf">{{ cidades|tojson }}</script>
 </form>
 
-<aside class="ca05-promo" aria-labelledby="divulgar">
-  <div><h2 id="divulgar">Possui uma malharia?</h2><p>Seus teares também podem ser encontrados aqui.</p></div>
-  <a class="ca05-outline" href="{{ url_for('malharia_info') }}">Divulgar minha malharia</a>
-</aside>
 <section class="search-results" id="resultados" aria-labelledby="results-title">
   <header class="results-heading">
     <h2 id="results-title">Teares encontrados</h2>
@@ -144,8 +170,8 @@
     </nav>
   {% endif %}
 </section>
-
-
+    </div>
+  </div>
 {% if resultados %}
 <dialog class="visitante-dialog" id="cadastro-visitante" aria-labelledby="cadastro-titulo">
   <header><h2 id="cadastro-titulo">Seus dados de contato</h2><button type="button" data-fechar aria-label="Fechar">×</button></header>
@@ -158,7 +184,46 @@
 <script defer src="{{ url_for('static', filename='consulta_cep.js') }}"></script>
 {% endif %}
 
-<aside class="ca05-support" aria-label="Atendimento"><div><h2>Precisa de ajuda?</h2><p>Conte com nossa Central de Atendimento.</p></div><a class="ca05-outline" href="{{ url_for('contato') }}">Central de Atendimento</a></aside>
+  <section class="home-v2-how" id="como-funciona" aria-labelledby="home-v2-como-titulo">
+    <div class="home-v2-container">
+      <div class="home-v2-section-heading">
+        <h2 id="home-v2-como-titulo">Como funciona</h2>
+        <p>Da especificação técnica ao contato comercial.</p>
+      </div>
+      <div class="home-v2-steps">
+        <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span><h3>Defina</h3><p>Selecione as características técnicas do tear que você procura.</p></article>
+        <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V5h6v16zM7 17h1m4 0h1m4 0h1"/></svg></span><h3>Encontre</h3><p>Localize malharias com equipamentos compatíveis com sua necessidade.</p></article>
+        <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H6l-4 3 2-6a8 8 0 1 1 17-5Z"/><path d="M8 10h8M8 14h5"/></svg></span><h3>Conecte-se</h3><p>Entre em contato diretamente e negocie suas necessidades produtivas.</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="home-v2-supply" id="malharias" aria-labelledby="home-v2-malharias-titulo">
+    <div class="home-v2-container">
+      <div class="home-v2-supply-card">
+        <div class="home-v2-supply-copy">
+          <h2 id="home-v2-malharias-titulo">Seus teares precisam ser encontrados.</h2>
+          <p>Apresente sua estrutura produtiva ao mercado e amplie suas oportunidades de negócios em todo o Brasil.</p>
+          <ul>
+            <li>Maior visibilidade para sua malharia</li>
+            <li>Divulgação técnica dos seus teares</li>
+            <li>Contato direto com potenciais clientes</li>
+          </ul>
+          <a class="home-v2-button home-v2-primary" href="{{ url_for('malharia_info') }}">Cadastrar minha malharia</a>
+        </div>
+        <div class="home-v2-supply-image"><img src="{{ url_for('static', filename='home_v2/malharia.webp') }}" alt="Tear circular industrial em malharia, com bobinas de fio." loading="lazy" width="731" height="438"></div>
+      </div>
+    </div>
+  </section>
+  <section class="home-v2-guide" id="guia" aria-labelledby="home-v2-guia-titulo">
+    <div class="home-v2-container home-v2-guide-inner">
+      <div class="home-v2-guide-art"><img src="{{ url_for('static', filename='home_v2/guia-capa.webp') }}" alt="Capa do Guia Prático de Malharia Circular do AcheTece" loading="lazy" width="485" height="700"></div>
+      <div class="home-v2-guide-copy">
+        <h2 id="home-v2-guia-titulo">Conhecimento que conecta.</h2>
+        <p>Acesse gratuitamente o <strong>Guia Prático de Malharia Circular</strong> e amplie seu conhecimento para tomar melhores decisões na contratação de serviços de malharia.</p>
+        <a class="home-v2-button home-v2-secondary" href="{{ url_for('guia_publico') }}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C8 3 4 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-2-1-6-1-10 2Zm0 0v15"/></svg>Acessar guia gratuito</a>
+      </div>
+    </div>
+  </section>
 </div>
 {% include '_atendimento_achetece.html' %}
 {% endblock %}

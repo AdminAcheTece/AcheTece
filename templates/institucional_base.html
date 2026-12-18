@@ -8,9 +8,10 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='institucional.css') }}">
   {% block head %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='achetece_identidade.css') }}">
+  {% block estilos_finais %}{% endblock %}
 </head>
-<body class="achetece-site">
-  {% include '_cabecalho_site.html' %}
+<body class="achetece-site{% block classe_pagina %}{% endblock %}">
+  {% block cabecalho %}{% include '_cabecalho_site.html' %}{% endblock %}
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
 
 
@@ -18,6 +19,6 @@
     {% block conteudo %}{% endblock %}
   </main>
 
-  {% include '_rodape_site.html' %}
+  {% block rodape %}{% include '_rodape_site.html' %}{% endblock %}
 </body>
 </html>

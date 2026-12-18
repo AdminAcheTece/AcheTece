@@ -1,0 +1,27 @@
+<footer class="home-v2-footer">
+  <div class="home-v2-container home-v2-footer-grid">
+    <div class="home-v2-footer-brand">
+      <a href="#inicio" aria-label="AcheTece, início">{% include '_marca_cabecalho.html' %}</a>
+      <p>Encontre a malharia certa para sua produção.</p>
+    </div>
+    <nav aria-label="Navegação">
+      <h3>Navegação</h3>
+      <a href="#filtros">Buscar teares</a>
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#guia">Guia gratuito</a>
+      <a href="{{ url_for('painel_malharia' if session.get('empresa_id') else 'login') }}">{{ 'Meu painel' if session.get('empresa_id') else 'Área da Malharia' }}</a>
+    </nav>
+    <nav aria-label="Suporte">
+      <h3>Suporte</h3>
+      <a href="{{ url_for('contato') }}">Central de Atendimento</a>
+      <a href="https://achetece.tawk.help" target="_blank" rel="noopener noreferrer">Central de Ajuda</a>
+    </nav>
+    <nav aria-label="Institucional">
+      <h3>Institucional</h3>
+      <a href="{{ url_for('quem_somos') }}">O AcheTece</a>
+      <a href="{{ url_for('termos') }}">Termos e políticas</a>
+      <a href="https://www.instagram.com/ache.tece/" target="_blank" rel="noopener noreferrer">@ache.tece</a>
+    </nav>
+  </div>
+  <div class="home-v2-container home-v2-footer-bottom">{% include '_direitos_reservados.html' %}</div>
+</footer>

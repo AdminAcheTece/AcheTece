@@ -144,5 +144,6 @@ class PublicoUX2Tests(unittest.TestCase):
                 pagina = self.client.get(rota).get_data(as_text=True)
                 self.assertIn(f"R$ {mensal:.2f}".replace(".", ","), pagina)
                 self.assertIn(f"R$ {anual:.2f}".replace(".", ","), pagina)
-                self.assertEqual("Economia de 15%" in pagina, mostra)
+                # The production banner uses uppercase; compare the advertised wording.
+                self.assertEqual("economia de 15%" in pagina.casefold(), mostra)
                 self.assertNotIn("12x", pagina)
