@@ -1,0 +1,98 @@
+{% extends "admin_base.html" %}
+{% block title %}Tipos de Malhas{% endblock %}
+{% block content %}
+<h1>Tipos de Malhas</h1>
+{% if indisponivel %}
+<p class="admin-card admin-warning" role="alert">O catálogo está temporariamente indisponível. Os cadastros de malharias e teares continuam preservados.</p>
+<a class="admin-button" href="{{ url_for('admin_empresas') }}">Voltar ao administrativo</a>
+{% else %}
+<dl class="admin-indicators" aria-label="Indicadores do catálogo">
+  <div class="admin-card"><dt>Tipos cadastrados</dt><dd>{{ total }}</dd></div>
+  <div class="admin-card"><dt>Ativos</dt><dd>{{ ativos }}</dd></div>
+  <div class="admin-card"><dt>Inativos</dt><dd>{{ inativos }}</dd></div>
+</dl>
+
+<section class="admin-card" id="cadastro-malha" aria-labelledby="titulo-cadastro-malha">
+  <h2 id="titulo-cadastro-malha">{{ 'Editar tipo de malha' if editando else 'Cadastrar tipo de malha' }}</h2>
+  <form method="post" action="{{ url_for('cp_malhas_admin.editar', tipo_id=editando.id) if editando else url_for('cp_malhas_admin.criar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if editando %}<input type="hidden" name="nome_anterior" value="{{ editando.nome }}">{% endif %}
+    <div class="admin-filter-grid">
+      <label class="admin-search">Nome do tipo de malha
+        <input name="nome" type="text" maxlength="100" value="{{ editando.nome if editando else '' }}" placeholder="Ex.: Meia malha" required>
+      </label>
+    </div>
+    <div class="admin-actions">
+      <button type="submit" class="admin-button admin-primary">{{ 'Salvar alterações' if editando else 'Adicionar tipo de malha' }}</button>
+      {% if editando %}<a class="admin-button" href="{{ url_for('cp_malhas_admin.index') }}">Cancelar</a>{% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="admin-card admin-section" aria-labelledby="filtros-malhas">
+  <h2 id="filtros-malhas">Localizar tipos de malhas</h2>
+  <form method="get" action="{{ url_for('cp_malhas_admin.index') }}">
+    <div class="admin-filter-grid">
+      <label class="admin-search">Pesquisar pelo nome
+        <input name="q" type="search" maxlength="100" value="{{ q }}" placeholder="Ex.: Moletom">
+      </label>
+      <label>Status
+        <select name="status">
+          <option value="todos" {% if status == 'todos' %}selected{% endif %}>Todos</option>
+          <option value="ativos" {% if status == 'ativos' %}selected{% endif %}>Ativos</option>
+          <option value="inativos" {% if status == 'inativos' %}selected{% endif %}>Inativos</option>
+        </select>
+      </label>
+    </div>
+    <div class="admin-actions">
+      <button type="submit" class="admin-button admin-primary">Aplicar filtros</button>
+      <a class="admin-button" href="{{ url_for('cp_malhas_admin.index') }}">Limpar</a>
+    </div>
+  </form>
+</section>
+
+<section class="admin-results" aria-labelledby="lista-malhas">
+  <div class="admin-section-head">
+    <div><h2 id="lista-malhas">Catálogo de malhas</h2><p>{{ linhas|length }} {{ 'tipo encontrado' if linhas|length == 1 else 'tipos encontrados' }}</p></div>
+  </div>
+  <p class="admin-muted">Desativar um tipo preserva os teares já vinculados a ele.</p>
+  {% if linhas %}
+  <table class="admin-table" role="table" aria-labelledby="lista-malhas">
+    <thead role="rowgroup"><tr role="row">
+      <th scope="col" role="columnheader">Tipo de malha</th>
+      <th scope="col" role="columnheader">Status</th>
+      <th scope="col" role="columnheader">Teares vinculados</th>
+      <th scope="col" role="columnheader">Ações</th>
+    </tr></thead>
+    <tbody role="rowgroup">
+      {% for malha in linhas %}
+      <tr role="row" data-tipo-malha-id="{{ malha.id }}">
+        <th scope="row" role="rowheader">{{ malha.nome }}</th>
+        <td role="cell">
+          <span class="admin-cell-label">Status</span>
+          <span class="admin-badge{% if malha.ativo %} admin-status-ativa{% endif %}">{{ 'Ativo' if malha.ativo else 'Inativo' }}</span>
+        </td>
+        <td role="cell">
+          <span class="admin-cell-label">Teares vinculados</span>
+          {{ malha.teares }}
+        </td>
+        <td class="admin-row-action" role="cell">
+          <div class="admin-actions">
+            <a class="admin-button" href="{{ url_for('cp_malhas_admin.index', editar=malha.id) }}#cadastro-malha" aria-label="Editar {{ malha.nome }}">Editar</a>
+            <form method="post" action="{{ url_for('cp_malhas_admin.status', tipo_id=malha.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="acao" value="{{ 'desativar' if malha.ativo else 'ativar' }}">
+              <button type="submit" class="admin-button" aria-label="{{ 'Desativar' if malha.ativo else 'Ativar' }} {{ malha.nome }}">{{ 'Desativar' if malha.ativo else 'Ativar' }}</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="admin-card">Nenhum tipo de malha corresponde aos filtros selecionados.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

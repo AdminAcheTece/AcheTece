@@ -25,6 +25,7 @@
         <nav aria-label="Painel Administrativo">
           <a href="{{ url_for('admin_empresas') }}"{% if request.endpoint == 'admin_empresas' %} aria-current="page"{% endif %}>{{ icone('empresa') }} Empresas cadastradas</a>
           <a href="{{ url_for('admin_gratuidades') }}"{% if request.endpoint == 'admin_gratuidades' %} aria-current="page"{% endif %}>{{ icone('grafico') }} Gratuidades</a>
+          <a href="{{ url_for('cp_malhas_admin.index') }}"{% if request.endpoint and request.endpoint.startswith('cp_malhas_admin.') %} aria-current="page"{% endif %}>{{ icone('tear') }} Tipos de Malhas</a>
           <a href="{% if request.endpoint != 'admin_empresas' %}{{ url_for('admin_empresas') }}{% endif %}#filtros">{{ icone('config') }} Filtrar empresas</a>
           <a href="{% if request.endpoint != 'admin_empresas' %}{{ url_for('admin_empresas') }}{% endif %}#resultados">{{ icone('grafico') }} Resultados</a>
           {% if config.get('CP_CAMPAIGNS_ADMIN_ENABLED') and 'cp045_pages' in config.get('CP045_REGISTERED_BLUEPRINTS', ()) %}

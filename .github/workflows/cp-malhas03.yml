@@ -1,0 +1,49 @@
+name: AcheTece CP-MALHAS.03 — PostgreSQL 18 descartável
+on:
+  push:
+    branches:
+      - feature/cp-malhas-02-catalogo
+    paths:
+      - 'cp_malhas_admin.py'
+      - 'templates/admin_tipos_malhas.html'
+      - 'templates/admin_base.html'
+      - 'main.py'
+      - 'tests/test_cp_malhas_admin.py'
+      - '.github/workflows/cp-malhas03.yml'
+  pull_request:
+    paths:
+      - 'cp_malhas_admin.py'
+      - 'templates/admin_tipos_malhas.html'
+      - 'templates/admin_base.html'
+      - 'main.py'
+      - 'tests/test_cp_malhas_admin.py'
+      - '.github/workflows/cp-malhas03.yml'
+permissions:
+  contents: read
+jobs:
+  catalogo-administrativo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: achetece_cp_malhas_admin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d achetece_cp_malhas_admin_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ACHETECE_CP_MALHAS_ADMIN_TEST_DSN: postgresql://postgres:postgres@127.0.0.1:5432/achetece_cp_malhas_admin_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_cp_malhas_admin.py' -v

@@ -1946,11 +1946,15 @@ def _ga_codigo_id(valor, prefixo):
     return identificador if 0 < identificador <= 2147483647 else None
 
 
+from cp_malhas_busca import ler_tipo_malha, opcoes_publicas, filtrar_tipo_malha
+
+
 def _filtros_teares():
     filtros = {
         campo: request.args.get(campo, "").strip()[:100]
         for campo in (*_FILTROS_TEXTO, *_FILTROS_NUMERICOS)
     }
+    filtros["tipo_malha"] = ler_tipo_malha(request.args)
     filtros["diametro"] = filtros["diametro"] or request.args.get("diâmetro", "").strip()[:100]
     filtros["codigo_malharia"] = request.args.get("codigo_malharia", "").strip()[:32]
     filtros["codigo_tear"] = request.args.get("codigo_tear", "").strip()[:32]
@@ -1980,7 +1984,7 @@ def _aplicar_filtros_teares(query, filtros):
             if not re.fullmatch(r"[0-9]{1,9}", valor):
                 return query.filter(db.false())
             query = query.filter(coluna == int(valor))
-    return query
+    return filtrar_tipo_malha(query, db, Tear, filtros.get("tipo_malha", ""))
 
 
 def _numero_comercial(empresa):
@@ -1999,6 +2003,8 @@ def index():
     filtrada = any(filtros.values())
     try:
         base = _teares_publicados()
+        tipos_malhas = opcoes_publicas(db)
+        nomes_malhas = {m["id"]: m["nome"] for m in tipos_malhas or []}
         tipos = [
             tipo for tipo, in base.with_entities(Tear.tipo).distinct().order_by(Tear.tipo)
             if tipo
@@ -2020,6 +2026,7 @@ def index():
         ) if total else []
         return render_template(
             "index.html", titulo_pagina="Buscar teares", filtros=filtros, tipos=tipos,
+            tipos_malhas=tipos_malhas, nomes_malhas=nomes_malhas,
             galgas=galgas, diametros=diametros, filtrada=filtrada, malharias=malharias,
             cidades=_CIDADES_ESTATICO, resultados=resultados, total=total, pagina=pagina, paginas=paginas,
             inicio=inicio, por_pagina=pp, tem_whatsapp=_numero_comercial,
@@ -3334,6 +3341,8 @@ def inject_avatar_url():
     return {'avatar_url': url}
 
 # --- CADASTRAR / LISTAR / SALVAR TEARES (SEM GATE DE ASSINATURA) ---
+from cp_malhas_teares import contexto_malhas, preparar_selecao, aplicar_selecao, SelecaoMalhasInvalida
+
 def _ga_normalizar_codigo_interno(valor):
     """Identificacao opcional, privada, canonica por empresa."""
     valor = (valor or "").strip()
@@ -3438,14 +3447,24 @@ def cadastrar_teares():
         if not erro_codigo and _ga_codigo_interno_duplicado(emp.id, codigo):
             erro_codigo = "Este código interno já está em uso em outro tear desta malharia."
         t.codigo_interno = codigo
-        def formulario_erro(mensagem, status):
+        def formulario_erro(mensagem, status, campo_malhas=False):
             return render_template("cadastrar_teares.html", empresa=emp, tear=t,
-                                   erro_codigo_interno=mensagem,
-                                   assinatura_ativa=emp.assinatura_ativa), status
+                                   erro_codigo_interno=None if campo_malhas else mensagem,
+                                   erro_malhas=mensagem if campo_malhas else None,
+                                   assinatura_ativa=emp.assinatura_ativa,
+                                   **contexto_malhas(db, request.form)), status
         if erro_codigo:
             return formulario_erro(erro_codigo, 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400)
+        try:
+            selecao = preparar_selecao(db, request.form, emp.id)
+        except SelecaoMalhasInvalida as exc:
+            db.session.rollback()
+            return formulario_erro(str(exc), exc.status, campo_malhas=True)
         db.session.add(t)
         try:
+            if selecao is not None:
+                db.session.flush()
+                aplicar_selecao(db, t.id, selecao)
             db.session.commit()
         except IntegrityError as exc:
             db.session.rollback()
@@ -3464,6 +3483,7 @@ def cadastrar_teares():
         teares=teares,
         tear=None,
         assinatura_ativa=emp.assinatura_ativa,
+        **contexto_malhas(db, request.form),
     )
 
 # Alias amigável do painel: /painel/teares
@@ -3614,14 +3634,24 @@ def editar_tear(id):
         abort(403)
 
     session.setdefault("tear_csrf", secrets.token_urlsafe(32))
+    def formulario_erro(mensagem, status, campo_malhas=False):
+        return render_template("editar_tear.html", empresa=emp, tear=tear,
+                               erro_codigo_interno=None if campo_malhas else mensagem,
+                               erro_malhas=mensagem if campo_malhas else None,
+                               **contexto_malhas(db, request.form, tear.id)), status
+
     if request.method == "POST":
         _validar_form_tear()
         codigo, erro_codigo = _ga_normalizar_codigo_interno(request.form.get("codigo_interno", tear.codigo_interno or ""))
         if not erro_codigo and _ga_codigo_interno_duplicado(emp.id, codigo, tear.id):
             erro_codigo = "Este código interno já está em uso em outro tear desta malharia."
         if erro_codigo:
-            return render_template("editar_tear.html", empresa=emp, tear=tear,
-                                   erro_codigo_interno=erro_codigo), 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400
+            return formulario_erro(erro_codigo, 409 if erro_codigo == "Este código interno já está em uso em outro tear desta malharia." else 400)
+        try:
+            selecao = preparar_selecao(db, request.form, emp.id, tear.id)
+        except SelecaoMalhasInvalida as exc:
+            db.session.rollback()
+            return formulario_erro(str(exc), exc.status, campo_malhas=True)
         def _to_int(val):
             try:
                 if val is None:
@@ -3668,18 +3698,21 @@ def editar_tear(id):
         tear.codigo_interno = codigo
         db.session.add(tear)
         try:
+            if selecao is not None:
+                db.session.flush()
+                aplicar_selecao(db, tear.id, selecao)
             db.session.commit()
         except IntegrityError as exc:
             db.session.rollback()
             if not _ga_conflito_codigo_interno(exc):
                 raise
-            return render_template("editar_tear.html", empresa=emp, tear=tear,
-                                   erro_codigo_interno="Este código interno já está em uso em outro tear desta malharia."), 409
+            return formulario_erro("Este código interno já está em uso em outro tear desta malharia.", 409)
         flash("Tear atualizado com sucesso!", "success")
         return redirect(url_for("painel_malharia"))
 
     # GET
-    return render_template("editar_tear.html", empresa=emp, tear=tear)
+    return render_template("editar_tear.html", empresa=emp, tear=tear,
+                           **contexto_malhas(db, request.form, tear.id))
 
 @app.post("/tear/<int:id>/situacao")
 def situacao_tear(id):
@@ -4071,6 +4104,13 @@ def _validar_csrf_admin():
     enviado = request.form.get('csrf_token', '')
     if not token or not secrets.compare_digest(enviado.encode(), token.encode()):
         abort(400, 'Sessão expirada. Abra novamente a ficha da empresa.')
+
+
+# CP-MALHAS.03: catálogo administrativo isolado, com as proteções existentes.
+from cp_malhas_admin import criar_blueprint_malhas
+app.register_blueprint(criar_blueprint_malhas(
+    db, login_admin_requerido, _csrf_admin, _validar_csrf_admin
+))
 
 
 def _csv_safe_cell(valor):
@@ -4652,10 +4692,19 @@ def utils_empresas_json():
     q = Empresa.query.filter(empresa_publicavel())
     if uf:
         q = q.filter(func.upper(Empresa.estado) == uf.upper())
-    empresas = q.order_by(Empresa.id.desc()).all()
+    tipo_malha = ler_tipo_malha(request.args)
+    if tipo_malha:
+        # O JSON mantém o escopo existente; com tipo de malha, conta somente teares compatíveis.
+        contagens = filtrar_tipo_malha(_teares_publicados(), db, Tear, tipo_malha).with_entities(
+            Tear.empresa_id.label("empresa_id"), func.count(Tear.id).label("total")
+        ).group_by(Tear.empresa_id).subquery()
+        empresas = q.join(contagens, contagens.c.empresa_id == Empresa.id).add_columns(
+            contagens.c.total).order_by(Empresa.id.desc()).all()
+    else:
+        empresas = [(e, Tear.query.filter_by(empresa_id=e.id, ativo=True).count())
+                    for e in q.order_by(Empresa.id.desc()).all()]
     data = []
-    for e in empresas:
-        cnt = Tear.query.filter_by(empresa_id=e.id, ativo=True).count()
+    for e, cnt in empresas:
         data.append({
             "id": e.id,
             "apelido": e.apelido or e.nome or getattr(e, "nome_fantasia", "") or "",
