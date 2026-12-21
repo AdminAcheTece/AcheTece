@@ -211,6 +211,28 @@ def run():
             check("08 busca combinada retorna exatamente o tear",busca(publico,base,novo,28)=={codigo})
             expect(publico.locator(".filter-chips")).to_contain_text(NOME)
             visual(publico,"#filtros","busca")
+
+            # CP-VERMALHAS: o filtro não limita a lista de capacidades do equipamento.
+            resultado = publico.locator(".ca05-tear").filter(has=publico.get_by_text(codigo, exact=True))
+            detalhes = resultado.locator(".ca05-tear-malhas")
+            expect(detalhes.locator("summary")).to_have_text("Ver malhas (2)", use_inner_text=True)
+            painel = detalhes.locator(".ca05-malhas-painel")
+            expect(painel).not_to_be_visible()
+            url_antes = publico.url
+            detalhes.locator("summary").click()
+            expect(painel).to_be_visible()
+            expect(detalhes.locator("summary")).to_have_text("Ocultar malhas", use_inner_text=True)
+            expect(painel.locator("li")).to_have_text(["Dry", NOME])
+            visual(publico, ".ca05-malhas-painel", "ver-malhas")
+            check("CP-VERMALHAS: expansão individual sem navegação ou identificação",
+                  publico.url == url_antes and not publico.locator("#cadastro-visitante").evaluate("(el)=>el.open"))
+            detalhes.locator("summary").click()
+            expect(painel).not_to_be_visible()
+            resultado.locator(".ca05-tear-details summary").click()
+            expect(resultado.locator(".ca05-tear-details dl")).to_be_visible()
+            resultado.locator(".ca05-tear-details summary").click()
+            check("CP-VERMALHAS: recolhimento e detalhes originais preservados")
+
             # CSV e JSON reais, sem dados de produção.
             csv_response=publico.request.get(base+f"/exportar?tipo_malha={novo}&galga=28")
             csv_rows=list(csv.DictReader(io.StringIO(csv_response.text())))

@@ -168,7 +168,23 @@
               <a class="ca05-profile" data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">Ver malharia</a>
             </div>
           </div>
+          <div class="ca05-tear-disclosures">
           <details class="ca05-tear-details"><summary>Detalhes do tear</summary><dl><div><dt>Código da malharia</dt><dd>{{ empresa.codigo_achetece }}</dd></div><div><dt>Pistas do cilindro</dt><dd>{{ tear.pistas_cilindro if tear.pistas_cilindro is not none else 'Não informado' }}</dd></div><div><dt>Pistas do disco</dt><dd>{{ tear.pistas_disco if tear.pistas_disco is not none else 'Não informado' }}</dd></div></dl></details>
+          {% set malhas_tear = (malhas_por_tear|default({})).get(tear.id, []) %}
+          {% if malhas_tear %}
+            <details class="ca05-tear-malhas">
+              <summary><span class="ca05-malhas-ver">Ver malhas ({{ malhas_tear|length }})</span><span class="ca05-malhas-ocultar">Ocultar malhas</span></summary>
+              <div class="ca05-malhas-painel">
+                <p>Malhas que este tear pode produzir</p>
+                <ul class="ca05-malhas-lista" aria-label="Malhas do tear {{ tear.codigo_achetece }}">
+                  {% for nome in malhas_tear %}<li>{{ nome }}</li>{% endfor %}
+                </ul>
+              </div>
+            </details>
+          {% else %}
+            <span class="ca05-malhas-vazio">{{ "Malhas temporariamente indisponíveis" if tipos_malhas is none else "Malhas não informadas" }}</span>
+          {% endif %}
+          </div>
         </li>
       {% endfor %}
       </ul>
