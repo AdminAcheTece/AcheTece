@@ -369,3 +369,13 @@ body.portal-malharia {
 @media (max-width: 600px) {
   .portal-formulario .portal-malhas-opcoes label { min-height: 44px; }
 }
+
+/* CP-GALGA.01: orientação permanente nos formulários de tear. */
+.portal-formulario .portal-finura-aviso {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 6px 0 0; padding: 8px 10px;
+  background: #eaf3fc; color: #152c45; border-radius: 7px;
+  font-size: .875em; line-height: 1.45; overflow-wrap: anywhere;
+}
+.portal-finura-aviso strong { color: #2368a8; }
+.portal-finura-icone { flex: none; color: #2368a8; font-size: 1.15em; line-height: 1.3; }
