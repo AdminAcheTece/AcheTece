@@ -212,26 +212,61 @@ def run():
             expect(publico.locator(".filter-chips")).to_contain_text(NOME)
             visual(publico,"#filtros","busca")
 
-            # CP-VERMALHAS: o filtro não limita a lista de capacidades do equipamento.
-            resultado = publico.locator(".ca05-tear").filter(has=publico.get_by_text(codigo, exact=True))
+            # CP-BUSCA-COMPACTA: controles na linha e painéis independentes abaixo.
+            resultado = publico.locator(".ca05-tear").filter(has=publico.locator(".ca05-code").filter(has_text=codigo))
             detalhes = resultado.locator(".ca05-tear-malhas")
-            expect(detalhes.locator("summary")).to_have_text("Ver malhas (2)", use_inner_text=True)
+            botao_malhas = resultado.locator(".ca05-fabrics-button")
+            mais = resultado.locator(".ca05-more-button")
             painel = detalhes.locator(".ca05-malhas-painel")
+            painel_mais = resultado.locator(".ca05-tear-details dl")
+            expect(botao_malhas).to_have_text("Ver malhas (2)", use_inner_text=True)
             expect(painel).not_to_be_visible()
+            expect(resultado.locator(".ca05-code")).not_to_be_visible()
+            expect(painel_mais).not_to_be_visible()
             url_antes = publico.url
-            detalhes.locator("summary").click()
+            for w,h in SCREEN_SIZES:
+                no_overflow(publico, ".ca05-tear-row", w,h)
+                check(f"CP-BUSCA-COMPACTA: posição dos controles {w}px", resultado.evaluate("""el => {
+                    const box = s => el.querySelector(s).getBoundingClientRect();
+                    const name = box('.ca05-company-name'), profile = box('.ca05-profile'),
+                          more = box('.ca05-more-button'), elastano = box('.ca05-spec:nth-of-type(5)'),
+                          fabrics = box('.ca05-fabrics-button');
+                    const wa = el.querySelector('.ca05-whatsapp');
+                    const aligned = (a,b) => Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
+                    return profile.left>=name.right-1 && aligned(name,profile)
+                        && (!wa || (box('.ca05-whatsapp').left>=profile.right-1 && aligned(profile,box('.ca05-whatsapp'))))
+                        && more.left>=elastano.right-1 && aligned(more,elastano)
+                        && (innerWidth<=960 ? fabrics.top>=more.bottom-1 : aligned(fabrics,more));
+                }"""))
+                snap(publico, ".ca05-tear-row", "compacta", w)
+            botao_malhas.click()
             expect(painel).to_be_visible()
-            expect(detalhes.locator("summary")).to_have_text("Ocultar malhas", use_inner_text=True)
+            expect(botao_malhas).to_have_attribute("aria-expanded","true")
+            expect(botao_malhas).to_have_text("Ocultar malhas", use_inner_text=True)
             expect(painel.locator("li")).to_have_text(["Dry", NOME])
             visual(publico, ".ca05-malhas-painel", "ver-malhas")
-            check("CP-VERMALHAS: expansão individual sem navegação ou identificação",
+            mais.click()
+            expect(painel_mais).to_be_visible()
+            expect(painel_mais).to_contain_text(codigo)
+            expect(painel_mais).to_contain_text("90")
+            expect(mais).to_have_attribute("aria-expanded","true")
+            expect(painel).to_be_visible()
+            visual(publico, ".ca05-tear-details dl", "compacta-mais")
+            check("CP-BUSCA-COMPACTA: painéis independentes, sem navegação ou identificação",
                   publico.url == url_antes and not publico.locator("#cadastro-visitante").evaluate("(el)=>el.open"))
-            detalhes.locator("summary").click()
+            mais.click()
+            expect(painel_mais).not_to_be_visible()
+            expect(painel).to_be_visible()
+            botao_malhas.click()
             expect(painel).not_to_be_visible()
-            resultado.locator(".ca05-tear-details summary").click()
-            expect(resultado.locator(".ca05-tear-details dl")).to_be_visible()
-            resultado.locator(".ca05-tear-details summary").click()
-            check("CP-VERMALHAS: recolhimento e detalhes originais preservados")
+            check("CP-BUSCA-COMPACTA: recolhimento independente")
+            perfil = resultado.locator(".ca05-profile")
+            expect(perfil).to_have_text("Ver")
+            expect(perfil).to_have_attribute("href", resultado.locator(".ca05-company-name").get_attribute("href"))
+            perfil.click()
+            expect(publico.locator("#cadastro-visitante")).to_be_visible()
+            publico.locator("#cadastro-visitante [data-fechar]").click()
+            check("CP-BUSCA-COMPACTA: identificação de visitante preservada")
 
             # CSV e JSON reais, sem dados de produção.
             csv_response=publico.request.get(base+f"/exportar?tipo_malha={novo}&galga=28")
@@ -298,3 +333,4 @@ def run():
 
 if __name__ == "__main__":
     run()
+

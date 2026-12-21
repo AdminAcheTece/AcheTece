@@ -357,10 +357,34 @@ class BuscaMalhasTests(unittest.TestCase):
             self.teares["C2-Legado"]: [],
         })
         self.assertEqual(h.count("Malhas não informadas"), 1)
-        self.assertEqual(h.count("Detalhes do tear"), 5)
+        self.assertEqual(h.count("Código do tear</dt>"), 5)
+        self.assertEqual(h.count("Alimentadores</dt>"), 5)
         self.assertEqual(h.count("Ver malharia"), 5)
         filtrada = self.html({"tipo_malha":self.dry,"codigo_tear":f"T-{self.teares['A1']:06d}"})
         self.assertEqual(self.malhas_exibidas(filtrada), {self.teares["A1"]: ["Dry", "Ribana"]})
+
+    def test_19_busca_layout_compacto_preserva_links_e_dados(self):
+        h = self.html()
+        header = h.split('class="ca05-list-head"')[1].split('</div>')[0]
+        self.assertIn('>Malharia<', header)
+        self.assertNotIn('Alim.', header)
+        self.assertNotIn('Contato', header)
+        for bloco in h.split('<li class="ca05-tear">')[1:]:
+            row = bloco.split('class="ca05-tear-disclosures"')[0]
+            self.assertNotIn('class="ca05-code"', row)
+            self.assertNotIn('Alim.', row)
+            self.assertLess(row.index('class="ca05-company-name"'), row.index('class="ca05-profile"'))
+            links = Links(row).links
+            nome, perfil = [a for a in links if a.get("data-identificar")]
+            self.assertEqual(nome["href"], perfil["href"])
+            wa = [a for a in links if a.get("class") == "ca05-whatsapp"]
+            if wa:
+                self.assertLess(row.index('class="ca05-profile"'), row.index('class="ca05-whatsapp"'))
+                self.assertIn('WhatsApp do tear T-', wa[0]["aria-label"])
+                self.assertIn('/whatsapp', wa[0]["href"])
+            self.assertIn('>Mais</button>', row)
+            self.assertIn('Código do tear</dt>', bloco)
+            self.assertIn('Alimentadores</dt><dd>90</dd>', bloco)
 
     def test_18_ver_malhas_paginacao_renomeacao_e_inativacao(self):
         self.conn.execute("UPDATE public.tipos_malhas SET nome='Água teste' WHERE id=%s", (self.ribana,))
@@ -378,3 +402,4 @@ class BuscaMalhasTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
