@@ -69,6 +69,20 @@ def visual(page, alvo, label):
         snap(page, alvo,label,w)
 
 
+def aviso_finura(page, label):
+    aviso = page.locator("#finura-ajuda")
+    expect(aviso).to_have_count(1)
+    expect(aviso).to_contain_text("Se o tear possuir mais de uma opção de finura/galga, cadastre o mesmo equipamento separadamente para cada finura disponível.")
+    expect(page.locator("#finura")).to_have_attribute("aria-describedby", "finura-ajuda")
+    check(f"{label}: aviso imediatamente abaixo do campo Finura",
+          page.locator("#finura").evaluate("(el)=>el.nextElementSibling.id") == "finura-ajuda")
+    for w,h in SCREEN_SIZES:
+        no_overflow(page,"#finura-ajuda",w,h)
+        check(f"{label}: aviso legível e sem corte em {w}px", aviso.evaluate(
+            "(el)=>el.scrollWidth <= el.clientWidth+1 && el.scrollHeight <= el.clientHeight+1 && getComputedStyle(el).backgroundColor === 'rgb(234, 243, 252)'"))
+        snap(page,"#finura-ajuda",label,w)
+
+
 def checkbox(page, nome):
     return page.get_by_role("checkbox", name=nome, exact=True)
 
@@ -184,6 +198,7 @@ def run():
             malharia.locator("#elastano").select_option("Sim")
             checkbox(malharia,NOME).check()
             checkbox(malharia,"Dry").check()
+            aviso_finura(malharia,"aviso-cadastro")
             visual(malharia,".portal-malhas","cadastro")
             malharia.get_by_role("button",name="Salvar tear").click()
             malharia.wait_for_url("**/painel/teares")
@@ -208,6 +223,7 @@ def run():
             expect(checkbox(malharia,"Dry")).to_be_checked()
             checkbox(malharia,"Dry").uncheck()
             checkbox(malharia,"Ribana").check()
+            aviso_finura(malharia,"aviso-edicao")
             visual(malharia,".portal-malhas","edicao")
             malharia.locator(".portal-formulario button[type=submit]").click()
             malharia.wait_for_url("**/painel_malharia**")
