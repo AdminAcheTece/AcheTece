@@ -2,14 +2,14 @@
 import re
 import unicodedata
 
-from sqlalchemy import Boolean, Integer, column, exists, false, select, table, text
+from sqlalchemy import Boolean, Integer, String, column, exists, false, select, table, text
 
 from cp_malhas_teares import catalogo_disponivel
 
 CAMPO = "tipo_malha"
 INVALIDO = "invalido"
 
-_catalogo = table("tipos_malhas", column("id", Integer), column("ativo", Boolean),
+_catalogo = table("tipos_malhas", column("id", Integer), column("ativo", Boolean), column("nome", String),
                  schema="public")
 _vinculos = table("teares_tipos_malhas", column("tear_id", Integer),
                   column("tipo_malha_id", Integer), schema="public")
@@ -34,11 +34,7 @@ def opcoes_publicas(db):
     registros = db.session.execute(text("""
         SELECT id, nome FROM public.tipos_malhas WHERE ativo
     """)).mappings().all()
-    def chave(r):
-        nome = "".join(c for c in unicodedata.normalize("NFKD", r["nome"].casefold())
-                       if not unicodedata.combining(c))
-        return nome, r["id"]
-    return [{"id": str(r["id"]), "nome": r["nome"]} for r in sorted(registros, key=chave)]
+    return [{"id": str(r["id"]), "nome": r["nome"]} for r in sorted(registros, key=_chave_nome)]
 
 
 def filtrar_tipo_malha(query, db, Tear, valor):
@@ -56,3 +52,25 @@ def filtrar_tipo_malha(query, db, Tear, valor):
         _catalogo.c.ativo.is_(True),
     ))
     return query.filter(vinculo_ativo)
+
+
+def _chave_nome(registro):
+    nome = "".join(c for c in unicodedata.normalize("NFKD", registro["nome"].casefold())
+                   if not unicodedata.combining(c))
+    return nome, registro["id"]
+
+
+def malhas_dos_resultados(db, resultados, tipos_malhas):
+    """Uma consulta, limitada aos teares já elegíveis e paginados; apenas artigos ativos."""
+    ids = [tear.id for tear in resultados]
+    if not ids or not tipos_malhas:
+        return {}
+    registros = db.session.execute(
+        select(_vinculos.c.tear_id, _catalogo.c.id, _catalogo.c.nome)
+        .select_from(_vinculos.join(_catalogo, _vinculos.c.tipo_malha_id == _catalogo.c.id))
+        .where(_vinculos.c.tear_id.in_(ids), _catalogo.c.ativo.is_(True))
+    ).mappings().all()
+    por_tear = {}
+    for registro in sorted(registros, key=_chave_nome):
+        por_tear.setdefault(registro["tear_id"], []).append(registro["nome"])
+    return por_tear

@@ -131,3 +131,22 @@ body:has(.ca05-search) main.site-width{padding:0;}
  .ca05-tear-details dl{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(max-width:360px){.ca05-tear-row{grid-template-columns:repeat(3,minmax(0,1fr));}}
+
+
+/* CP-VERMALHAS: expansão individual, exclusivamente nos resultados públicos. */
+.ca05-tear-disclosures{display:flex;align-items:flex-start;flex-wrap:wrap;gap:0 20px;padding:0 14px 6px;}
+.ca05-tear-disclosures .ca05-tear-details{padding:0;min-width:0;}
+.ca05-tear-disclosures .ca05-tear-details[open]{flex:1 1 100%;}
+.ca05-tear-malhas{min-width:0;max-width:100%;}
+.ca05-tear-malhas[open]{flex:1 1 min(100%, 280px);}
+.ca05-tear-malhas summary{font-size:12px;color:#2368a8;min-height:44px;align-content:center;cursor:pointer;font-weight:600;}
+.ca05-tear-malhas:not([open]) .ca05-malhas-ocultar,.ca05-tear-malhas[open] .ca05-malhas-ver{display:none;}
+.ca05-malhas-painel{background:#eaf3fc;border-radius:6px;padding:12px;margin:0 0 8px;min-width:0;}
+.ca05-search .ca05-malhas-painel p{margin:0 0 8px;color:#195385;font-size:13px;font-weight:650;}
+.ca05-malhas-lista{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none;}
+.ca05-malhas-lista li{background:#fff;border:1px solid #ccdceb;border-radius:6px;padding:5px 9px;font-size:13px;color:#152c45;max-width:100%;overflow-wrap:anywhere;min-width:0;}
+.ca05-malhas-vazio{display:inline-flex;align-items:center;min-height:44px;font-size:12px;color:#505963;overflow-wrap:anywhere;}
+@media(max-width:760px){
+ .ca05-tear-disclosures{padding:0 0 4px;column-gap:14px;}
+ .ca05-tear-malhas[open]{flex-basis:100%;}
+}

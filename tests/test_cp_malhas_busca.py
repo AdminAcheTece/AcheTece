@@ -318,6 +318,7 @@ class BuscaMalhasTests(unittest.TestCase):
         try:
             h = self.html()
             self.assertNotIn('name="tipo_malha"',h)
+            self.assertEqual(h.count("Malhas temporariamente indisponíveis"), 5)
             self.assertEqual(self.achados(h),self.esperados("A1","A2","B1","C1","C2-Legado"))
             self.assertEqual(self.achados(self.html({"tipo_malha":self.dry})),set())
             self.assertEqual(self.csv({"tipo_malha":self.dry}),[])
@@ -331,6 +332,48 @@ class BuscaMalhasTests(unittest.TestCase):
         self.assertEqual(self.achados(h),self.esperados("A1","A2","B1","C1","C2-Legado"))
         trecho = h.split('id="tipo_malha"')[1].split("</select>")[0]
         self.assertEqual(trecho.count("<option "),1)
+
+
+    def malhas_exibidas(self, html):
+        por_tear = {}
+        for bloco in html.split('<li class="ca05-tear">')[1:]:
+            codigo = int(re.search(r'class="ca05-code">T-(\d+)</strong>', bloco).group(1))
+            lista = re.search(r'<ul class="ca05-malhas-lista"[^>]*>(.*?)</ul>', bloco, re.S)
+            nomes = re.findall(r'<li>(.*?)</li>', lista.group(1), re.S) if lista else []
+            if nomes:
+                self.assertIn(f"Ver malhas ({len(nomes)})", bloco)
+            else:
+                self.assertNotIn("class=\"ca05-tear-malhas\"", bloco)
+            por_tear[codigo] = nomes
+        return por_tear
+
+    def test_17_ver_malhas_por_tear_ordem_e_visibilidade(self):
+        h = self.html()
+        self.assertEqual(self.malhas_exibidas(h), {
+            self.teares["A1"]: ["Dry", "Ribana"],
+            self.teares["A2"]: ["Dry"],
+            self.teares["B1"]: ["Dry", "Piquet"],
+            self.teares["C1"]: ["Ribana"],
+            self.teares["C2-Legado"]: [],
+        })
+        self.assertEqual(h.count("Malhas não informadas"), 1)
+        self.assertEqual(h.count("Detalhes do tear"), 5)
+        self.assertEqual(h.count("Ver malharia"), 5)
+        filtrada = self.html({"tipo_malha":self.dry,"codigo_tear":f"T-{self.teares['A1']:06d}"})
+        self.assertEqual(self.malhas_exibidas(filtrada), {self.teares["A1"]: ["Dry", "Ribana"]})
+
+    def test_18_ver_malhas_paginacao_renomeacao_e_inativacao(self):
+        self.conn.execute("UPDATE public.tipos_malhas SET nome='Água teste' WHERE id=%s", (self.ribana,))
+        a = self.html({"codigo_malharia":f"M-{self.empresas['A']:06d}","pp":1,"pagina":1})
+        b = self.html({"codigo_malharia":f"M-{self.empresas['A']:06d}","pp":1,"pagina":2})
+        self.assertEqual(self.malhas_exibidas(a)|self.malhas_exibidas(b), {
+            self.teares["A1"]: ["Água teste", "Dry"], self.teares["A2"]: ["Dry"]})
+        self.conn.execute("UPDATE public.tipos_malhas SET ativo=false WHERE id=%s", (self.ribana,))
+        h = self.html()
+        self.assertEqual(self.malhas_exibidas(h)[self.teares["A1"]], ["Dry"])
+        self.assertEqual(self.malhas_exibidas(h)[self.teares["C1"]], [])
+        self.assertEqual(h.count("Malhas não informadas"), 2)
+        self.assertNotIn("Água teste", h)
 
 
 if __name__ == "__main__":

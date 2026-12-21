@@ -1946,7 +1946,7 @@ def _ga_codigo_id(valor, prefixo):
     return identificador if 0 < identificador <= 2147483647 else None
 
 
-from cp_malhas_busca import ler_tipo_malha, opcoes_publicas, filtrar_tipo_malha
+from cp_malhas_busca import ler_tipo_malha, opcoes_publicas, filtrar_tipo_malha, malhas_dos_resultados
 
 
 def _filtros_teares():
@@ -2024,9 +2024,10 @@ def index():
             .order_by(Tear.tipo, Tear.finura, Tear.diametro, Tear.id)
             .offset(inicio).limit(pp).all()
         ) if total else []
+        malhas_por_tear = malhas_dos_resultados(db, resultados, tipos_malhas)
         return render_template(
             "index.html", titulo_pagina="Buscar teares", filtros=filtros, tipos=tipos,
-            tipos_malhas=tipos_malhas, nomes_malhas=nomes_malhas,
+            tipos_malhas=tipos_malhas, nomes_malhas=nomes_malhas, malhas_por_tear=malhas_por_tear,
             galgas=galgas, diametros=diametros, filtrada=filtrada, malharias=malharias,
             cidades=_CIDADES_ESTATICO, resultados=resultados, total=total, pagina=pagina, paginas=paginas,
             inicio=inicio, por_pagina=pp, tem_whatsapp=_numero_comercial,
