@@ -291,7 +291,7 @@ class PublicParceirosTests(unittest.TestCase):
         base=f"http://127.0.0.1:{server.server_port}"
         try:
             with sync_playwright() as p:
-                browser=p.chromium.launch(headless=True)
+                browser=p.chromium.launch(headless=True,executable_path=os.getenv("CP_PARCEIROS_CHROMIUM") or None)
                 for width,height in [(320,760),(390,844),(768,1024),(801,900),(1024,900),(1440,1000)]:
                     context=browser.new_context(viewport={"width":width,"height":height})
                     page=context.new_page()
