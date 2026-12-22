@@ -97,7 +97,8 @@ class ParceirosTests(unittest.TestCase):
         r=self.client.post("/admin/login",data={"email":EMAIL,"senha":PASSWORD,"csrf_token":token})
         self.assertEqual(r.status_code,302)
         self.assertIn("/admin/empresas",r.location)
-        with self.client.session_transaction() as s: self.csrf=s.setdefault("admin_csrf",token)
+        self.assertEqual(self.client.get(URL).status_code,200)
+        with self.client.session_transaction() as s: self.csrf=s["admin_csrf"]
 
     def post(self,path,**d):
         return self.client.post(URL+path,data={"csrf_token":self.csrf,**d},follow_redirects=True)
@@ -289,3 +290,46 @@ class ParceirosTests(unittest.TestCase):
         finally:
             self.conn.execute("ALTER TABLE public.parceiros_teste_indisponivel RENAME TO parceiros")
         self.assertEqual(self.client.get(URL).status_code,200)
+
+    def test_16_migracao_colisao_incompleta_interrompe(self):
+        self.conn.execute("ALTER TABLE public.parceiros RENAME TO parceiros_teste_colisao")
+        try:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                self.conn.execute(self.migration)
+            self.conn.execute("ROLLBACK")
+            self.assertIsNone(self.scalar("SELECT to_regclass('public.parceiros')"))
+            self.assertEqual(self.scalar("SELECT count(*) FROM public.parceiros_categorias"),7)
+        finally:
+            self.conn.execute("ALTER TABLE public.parceiros_teste_colisao RENAME TO parceiros")
+        self.conn.execute(self.migration)
+
+    def test_17_edicao_ativa_preserva_logo_e_obriga_descricao(self):
+        self.login()
+        self.criar(logo=True)
+        pid,active,v,name,desc,site,logo=self.parceiro()[0]
+        self.post(f"/{pid}/status",acao="ativar",versao=str(v))
+        v=self.parceiro()[0][2]
+        self.post(f"/{pid}/editar",nome=name,categoria_id=str(self.cat),descricao="",site=site,versao=str(v))
+        self.assertEqual(self.parceiro()[0][4],desc)
+        self.assertTrue(self.parceiro()[0][1])
+        self.post(f"/{pid}/editar",nome=name,categoria_id=str(self.cat),descricao="Descrição revisada",site=site,versao=str(v))
+        self.assertEqual(self.parceiro()[0][4],"Descrição revisada")
+        self.assertEqual(self.parceiro()[0][6],logo)
+
+    def test_18_solicitacao_longa_exige_resumo_manual(self):
+        sid=self.solicitacao(desc="x"*300)
+        self.login()
+        self.post(f"/solicitacoes/{sid}/decidir",acao="aprovar",nota="")
+        p=self.parceiro()[0]
+        self.assertFalse(p[1])
+        self.assertEqual(p[4],"")
+        self.assertEqual(self.scalar("SELECT descricao FROM public.parceiros_solicitacoes WHERE id=%s",(sid,)),"x"*300)
+
+    def test_19_logout_revoga_sessao(self):
+        self.login()
+        self.criar(logo=True)
+        pid=self.parceiro()[0][0]
+        response=self.client.post("/admin/logout",data={"csrf_token":self.csrf})
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(self.client.get(URL).status_code,302)
+        self.assertEqual(self.client.get(f"{URL}/{pid}/logo").status_code,302)
