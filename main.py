@@ -4119,6 +4119,11 @@ app.register_blueprint(criar_blueprint_parceiros(
     db, login_admin_requerido, _csrf_admin, _validar_csrf_admin
 ))
 app.config["CP_PARCEIROS_ADMIN_REGISTERED"] = True
+# CP-PARCEIROS.03: diretório institucional e manifestação de interesse.
+from cp_parceiros_public import criar_blueprint_parceiros_publico
+app.register_blueprint(criar_blueprint_parceiros_publico(db))
+app.config["CP_PARCEIROS_PUBLIC_REGISTERED"] = True
+
 
 
 def _csv_safe_cell(valor):
