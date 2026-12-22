@@ -1,0 +1,54 @@
+name: AcheTece CP-PARCEIROS.02 — PostgreSQL descartável
+on:
+  push:
+    branches:
+      - feature/cp-parceiros-02-admin
+    paths:
+      - 'cp_parceiros_admin.py'
+      - 'main.py'
+      - 'templates/admin_parceiros.html'
+      - 'templates/admin_base.html'
+      - 'static/achetece_admin_parceiros.css'
+      - 'migrations/cp_parceiros_001.sql'
+      - 'tests/test_cp_parceiros_admin.py'
+      - '.github/workflows/cp-parceiros02.yml'
+  pull_request:
+    paths:
+      - 'cp_parceiros_admin.py'
+      - 'main.py'
+      - 'templates/admin_parceiros.html'
+      - 'templates/admin_base.html'
+      - 'static/achetece_admin_parceiros.css'
+      - 'migrations/cp_parceiros_001.sql'
+      - 'tests/test_cp_parceiros_admin.py'
+      - '.github/workflows/cp-parceiros02.yml'
+permissions:
+  contents: read
+jobs:
+  parceiros-integracao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: achetece_cp_parceiros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d achetece_cp_parceiros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ACHETECE_CP_PARCEIROS_TEST_DSN: postgresql://postgres:postgres@127.0.0.1:5432/achetece_cp_parceiros_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_cp_parceiros_admin.py' -v
+      - run: python -m unittest test_ux2_admin -v

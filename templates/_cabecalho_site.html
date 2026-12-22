@@ -2,6 +2,7 @@
 {% macro ca05_nav(mobile=false) %}
   <a href="{{ url_for('index') }}"{% if request.endpoint in ('index','buscar_teares') %} aria-current="page"{% endif %}>Buscar teares</a>
   <a href="{{ url_for('malharia_info') }}"{% if request.endpoint == 'malharia_info' %} aria-current="page"{% endif %}>Para malharias</a>
+  {% if config.get('CP_PARCEIROS_PUBLIC_REGISTERED') %}<a href="{{ url_for('cp_parceiros_public.index') }}">Parceiros</a>{% endif %}
   {% if mobile %}<a href="{{ url_for('quem_somos') }}"{% if request.endpoint in ('quem_somos','view_quem_somos') %} aria-current="page"{% endif %}>O AcheTece</a><a href="{{ url_for('contato') }}"{% if request.endpoint in ('contato','fale_conosco') %} aria-current="page"{% endif %}>Central de Atendimento</a>{% endif %}
 {% endmacro %}
 <header class="achetece-site-header ca05-header">
@@ -16,6 +17,7 @@
 {% macro links() %}
   <a href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} aria-current="page"{% endif %}>Buscar teares</a>
   <a href="{{ url_for('malharia_info') }}"{% if request.endpoint == 'malharia_info' %} aria-current="page"{% endif %}>Como funciona</a>
+  {% if config.get('CP_PARCEIROS_PUBLIC_REGISTERED') %}<a href="{{ url_for('cp_parceiros_public.index') }}">Parceiros</a>{% endif %}
 {% endmacro %}
 <header class="achetece-site-header">
   <div class="achetece-site-row">

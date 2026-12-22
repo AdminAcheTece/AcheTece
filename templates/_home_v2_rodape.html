@@ -1,14 +1,15 @@
 <footer class="home-v2-footer">
   <div class="home-v2-container home-v2-footer-grid">
     <div class="home-v2-footer-brand">
-      <a href="#inicio" aria-label="AcheTece, início">{% include '_marca_cabecalho.html' %}</a>
+      <a href="{% if request.endpoint != 'index' %}{{ url_for('index') }}{% endif %}#inicio" aria-label="AcheTece, início">{% include '_marca_cabecalho.html' %}</a>
       <p>Encontre a malharia certa para sua produção.</p>
     </div>
     <nav aria-label="Navegação">
       <h3>Navegação</h3>
-      <a href="#filtros">Buscar teares</a>
-      <a href="#como-funciona">Como funciona</a>
-      <a href="#guia">Guia gratuito</a>
+      <a href="{% if request.endpoint != 'index' %}{{ url_for('index') }}{% endif %}#filtros">Buscar teares</a>
+      <a href="{% if request.endpoint != 'index' %}{{ url_for('index') }}{% endif %}#como-funciona">Como funciona</a>
+      <a href="{% if request.endpoint != 'index' %}{{ url_for('index') }}{% endif %}#guia">Guia gratuito</a>
+      {% if config.get('CP_PARCEIROS_PUBLIC_REGISTERED') %}<a href="{{ url_for('cp_parceiros_public.index') }}">Parceiros</a>{% endif %}
       <a href="{{ url_for('painel_malharia' if session.get('empresa_id') else 'login') }}">{{ 'Meu painel' if session.get('empresa_id') else 'Área da Malharia' }}</a>
     </nav>
     <nav aria-label="Suporte">

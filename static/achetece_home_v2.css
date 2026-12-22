@@ -211,3 +211,8 @@ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{w
  html:has(body.achetece-home-v2){scroll-behavior:auto}
  .achetece-home-v2 .home-v2-button{transition:none}
 }
+/* CP-PARCEIROS.03: acomoda o novo link de navegação sem alterar o layout da busca. */
+@media(min-width:801px) and (max-width:950px) {
+ .achetece-home-v2 .home-v2-nav { gap:12px; }
+ .achetece-home-v2 .home-v2-desktop-nav { gap:12px; }
+}

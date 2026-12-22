@@ -2,6 +2,7 @@
   <nav aria-label="Informações institucionais">
     <a href="{{ url_for('quem_somos') }}">O AcheTece</a>
     <a href="{{ url_for('contato') }}">Fale conosco</a>
+    {% if config.get('CP_PARCEIROS_PUBLIC_REGISTERED') %}<a href="{{ url_for('cp_parceiros_public.index') }}">Parceiros</a>{% endif %}
     <a href="{{ url_for('termos') }}">Termos e políticas</a>
   </nav>
   {% include '_direitos_reservados.html' %}

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='achetece_identidade.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='portal_malharia.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='achetece_admin_layout.css') }}">
+  {% if request.endpoint and request.endpoint.startswith('cp_parceiros_admin.') %}<link rel="stylesheet" href="{{ url_for('static', filename='achetece_admin_parceiros.css') }}">{% endif %}
 </head>
 <body class="portal-malharia admin-workspace">
   <a class="portal-skip" href="#conteudo">Ir para o conteúdo</a>
@@ -26,6 +27,9 @@
           <a href="{{ url_for('admin_empresas') }}"{% if request.endpoint == 'admin_empresas' %} aria-current="page"{% endif %}>{{ icone('empresa') }} Empresas cadastradas</a>
           <a href="{{ url_for('admin_gratuidades') }}"{% if request.endpoint == 'admin_gratuidades' %} aria-current="page"{% endif %}>{{ icone('grafico') }} Gratuidades</a>
           <a href="{{ url_for('cp_malhas_admin.index') }}"{% if request.endpoint and request.endpoint.startswith('cp_malhas_admin.') %} aria-current="page"{% endif %}>{{ icone('tear') }} Tipos de Malhas</a>
+          {% if config.get('CP_PARCEIROS_ADMIN_REGISTERED') %}
+          <a href="{{ url_for('cp_parceiros_admin.index') }}"{% if request.endpoint and request.endpoint.startswith('cp_parceiros_admin.') %} aria-current="page"{% endif %}>{{ icone('equipe') }} Parceiros</a>
+          {% endif %}
           <a href="{% if request.endpoint != 'admin_empresas' %}{{ url_for('admin_empresas') }}{% endif %}#filtros">{{ icone('config') }} Filtrar empresas</a>
           <a href="{% if request.endpoint != 'admin_empresas' %}{{ url_for('admin_empresas') }}{% endif %}#resultados">{{ icone('grafico') }} Resultados</a>
           {% if config.get('CP_CAMPAIGNS_ADMIN_ENABLED') and 'cp045_pages' in config.get('CP045_REGISTERED_BLUEPRINTS', ()) %}

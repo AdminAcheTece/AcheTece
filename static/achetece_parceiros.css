@@ -1,0 +1,68 @@
+/* CP-PARCEIROS.03 — identidade institucional, escopo exclusivo às novas páginas. */
+.achetece-parceiros-page .home-v2-desktop-nav > a[aria-current="page"] {
+  color: #fff; background: #2368a8; border-radius: 7px; padding-inline: 12px;
+}
+.achetece-parceiros-page .home-v2-mobile-menu nav a[aria-current="page"] { border-left: 3px solid #66a9e4; padding-left: 12px; }
+.achetece-parceiros-page .parceiros-content {
+  width: min(calc(100% - 64px),1100px); margin-inline:auto; padding: 52px 0 56px;
+  color:#0b0d0e; overflow-wrap:anywhere;
+}
+.achetece-parceiros-page .parceiros-hero { text-align:center; margin:0 0 34px; }
+.achetece-parceiros-page .parceiros-hero h1 {
+  font: 740 clamp(30px,4.1vw,46px)/1.12 Inter,system-ui,sans-serif; letter-spacing:-.035em; margin:0 0 14px;
+}
+.achetece-parceiros-page .parceiros-hero p { color:#4c5966; font-size:17px; line-height:1.55; max-width:690px; margin:0 auto; }
+.achetece-parceiros-page .parceiros-filtros { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 22px; }
+.achetece-parceiros-page .parceiros-filtro { display:inline-flex; align-items:center; min-height:40px; padding:8px 15px; border:1px solid #d0dbe3; border-radius:7px; text-decoration:none; font-size:14px; font-weight:600; color:#2368a8; }
+.achetece-parceiros-page .parceiros-filtro.selecionado { color:#fff; background:#2368a8; border-color:#2368a8; }
+.achetece-parceiros-page .parceiros-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:stretch; }
+.achetece-parceiros-page .parceiros-grid.parceiros-single { grid-template-columns:minmax(0,365px); justify-content:center; }
+.achetece-parceiros-page .parceiros-card { min-width:0; display:flex; flex-direction:column; gap:18px; background:#fff; border:1px solid #dce2e7; border-radius:12px; padding:21px; box-shadow:0 4px 17px #10253708; }
+.achetece-parceiros-page .parceiros-logo { height:126px; display:grid; place-items:center; padding:10px; background:#f6f7f8; border-radius:8px; overflow:hidden; }
+.achetece-parceiros-page .parceiros-logo img { width:100%; height:100%; max-width:290px; object-fit:contain; }
+.achetece-parceiros-page .parceiros-card-copy { flex:1; min-width:0; }
+.achetece-parceiros-page .parceiros-card h2 { font-size:23px; line-height:1.2; margin:5px 0 10px; }
+.achetece-parceiros-page .parceiros-categoria { margin:0; color:#2368a8; font-size:13px; font-weight:700; }
+.achetece-parceiros-page .parceiros-descricao { margin:0; color:#4c5966; font-size:15px; line-height:1.6; }
+.achetece-parceiros-page .parceiros-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:#2368a8; color:#fff; min-height:45px; padding:11px 18px; border:1px solid #2368a8; border-radius:7px; font:650 15px/1.3 Inter,system-ui,sans-serif; text-align:center; text-decoration:none; cursor:pointer; }
+.achetece-parceiros-page .parceiros-btn:hover { background:#195385; border-color:#195385; text-decoration:none; color:#fff; }
+.achetece-parceiros-page .parceiros-outline { background:#fff; color:#2368a8; }
+.achetece-parceiros-page .parceiros-card .parceiros-btn { width:100%; }
+.achetece-parceiros-page .parceiros-cta { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:30px 32px; background:#f0f5fa; border:1px solid #dfe9f1; border-radius:12px; margin-top:36px; }
+.achetece-parceiros-page .parceiros-cta h2 { margin:0 0 6px; font-size:24px; line-height:1.22; letter-spacing:-.015em; }
+.achetece-parceiros-page .parceiros-cta p { color:#4c5966; font-size:15px; margin:0; max-width:640px; }
+.achetece-parceiros-page .parceiros-cta .parceiros-btn { flex:none; }
+.achetece-parceiros-page .parceiros-nota { margin:23px 0 0; text-align:center; font-size:12px; color:#576673; }
+.achetece-parceiros-page .parceiros-state { padding:23px; background:#f6f7f8; color:#4c5966; border-radius:9px; text-align:center; }
+.achetece-parceiros-page .parceiros-form-page { max-width:810px; }
+.achetece-parceiros-page .parceiros-voltar { color:#2368a8; font-weight:600; font-size:14px; text-decoration:none; display:inline-flex; min-height:40px; align-items:center; margin-bottom:15px; }
+.achetece-parceiros-page .parceiros-form-card { margin:0; border:1px solid #dce2e7; border-radius:12px; padding:28px; background:#fff; box-shadow:0 4px 17px #10253708; }
+.achetece-parceiros-page .parceiros-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px; }
+.achetece-parceiros-page .parceiros-form-grid label { display:grid; gap:6px; min-width:0; font-size:14px; font-weight:650; color:#202b35; }
+.achetece-parceiros-page .parceiros-form-grid :is(input,select,textarea) { min-width:0; width:100%; box-sizing:border-box; min-height:46px; padding:10px 12px; border:1px solid #c7d2dc; border-radius:7px; background:#fff; color:#0b0d0e; font:400 16px/1.4 Inter,system-ui,sans-serif; }
+.achetece-parceiros-page .parceiros-form-grid textarea { resize:vertical; }
+.achetece-parceiros-page .parceiros-form-full { grid-column:1/-1; }
+.achetece-parceiros-page .parceiros-form-privacidade { color:#4c5966; font-size:13px; margin:22px 0 14px; }
+.achetece-parceiros-page .parceiros-ciencia { display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.5; margin-bottom:20px; }
+.achetece-parceiros-page .parceiros-ciencia input { flex:none; width:19px; height:19px; accent-color:#2368a8; margin:2px 0; }
+.achetece-parceiros-page .parceiros-ciencia a { color:#2368a8; }
+.achetece-parceiros-page .parceiros-honeypot { position:absolute; width:1px; height:1px; clip-path:inset(100%); overflow:hidden; pointer-events:none; }
+.achetece-parceiros-page .parceiros-form .parceiros-btn { width:100%; }
+.achetece-parceiros-page .parceiros-erros { border:1px solid #b54034; border-radius:7px; background:#fff5f3; color:#9c2420; margin:0 0 18px; padding:12px; }
+.achetece-parceiros-page .parceiros-erros ul { margin:4px 0 0; padding-left:20px; }
+.achetece-parceiros-page .parceiros-confirmacao { text-align:center; border:1px solid #dce2e7; background:#f6f7f8; border-radius:12px; padding:35px 24px; }
+.achetece-parceiros-page .parceiros-confirmacao h1 { font-size:32px; margin:0 0 10px; }
+.achetece-parceiros-page .parceiros-confirmacao p { margin:0 0 24px; color:#4c5966; }
+@media(max-width:900px){.achetece-parceiros-page .parceiros-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }}
+@media(max-width:600px){
+ .achetece-parceiros-page .parceiros-content { width:calc(100% - 32px); padding:32px 0 38px; }
+ .achetece-parceiros-page .parceiros-hero { margin-bottom:25px; }
+ .achetece-parceiros-page .parceiros-hero p { font-size:15px; }
+ .achetece-parceiros-page .parceiros-grid,.achetece-parceiros-page .parceiros-grid.parceiros-single { grid-template-columns:minmax(0,1fr); }
+ .achetece-parceiros-page .parceiros-card { padding:18px; }
+ .achetece-parceiros-page .parceiros-cta { flex-direction:column; align-items:stretch; padding:22px; gap:16px; }
+ .achetece-parceiros-page .parceiros-cta h2 { font-size:21px; }
+ .achetece-parceiros-page .parceiros-form-grid { grid-template-columns:1fr; gap:13px; }
+ .achetece-parceiros-page .parceiros-form-card { padding:16px; }
+ .achetece-parceiros-page .parceiros-confirmacao h1 { font-size:26px; }
+}

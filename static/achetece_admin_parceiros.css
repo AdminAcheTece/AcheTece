@@ -1,0 +1,17 @@
+/* CP-PARCEIROS.02 — estilos estritamente limitados à gestão de parceiros. */
+.admin-parceiros { min-width: 0; overflow-wrap: anywhere; }
+.admin-parceiros .admin-partner-field { display: grid; gap: .35rem; margin: 1rem 0; }
+.admin-parceiros .admin-partner-field label { font-size: .875rem; font-weight: 650; }
+.admin-parceiros .admin-partner-field textarea, .admin-parceiros .admin-partner-field input {
+  width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; border: 1px solid #c9d2db;
+  border-radius: 7px; padding: .65rem; font: inherit; background: #fff; color: #111;
+}
+.admin-parceiros .admin-partner-logo { width: 120px; height: 84px; object-fit: contain; background: #f6f7f8; border-radius: 7px; }
+.admin-parceiros .admin-partner-detail { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr); gap: .5rem 1rem; }
+.admin-parceiros .admin-partner-detail dt { font-weight: 650; }
+.admin-parceiros .admin-partner-detail dd { margin: 0; overflow-wrap: anywhere; }
+@media(max-width: 540px) {
+  .admin-parceiros .admin-partner-detail { display: block; }
+  .admin-parceiros .admin-partner-detail dd { margin: 0 0 .75rem; }
+  .admin-parceiros textarea { font-size: 16px; }
+}
