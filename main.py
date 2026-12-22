@@ -4113,6 +4113,13 @@ app.register_blueprint(criar_blueprint_malhas(
     db, login_admin_requerido, _csrf_admin, _validar_csrf_admin
 ))
 
+# CP-PARCEIROS.02: gestão institucional, sem operações financeiras.
+from cp_parceiros_admin import criar_blueprint_parceiros
+app.register_blueprint(criar_blueprint_parceiros(
+    db, login_admin_requerido, _csrf_admin, _validar_csrf_admin
+))
+app.config["CP_PARCEIROS_ADMIN_REGISTERED"] = True
+
 
 def _csv_safe_cell(valor):
     """Protege os campos textuais interpretados por planilhas como fórmulas."""
