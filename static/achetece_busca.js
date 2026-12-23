@@ -35,3 +35,32 @@ if (cadastro && typeof cadastro.showModal === 'function') {
   });
   cadastro.querySelector('[data-fechar]').addEventListener('click', () => cadastro.close());
 }
+
+
+// CP-BUSCA-COMPACTA: mantém os details nativos como fallback sem JavaScript.
+// Quando disponível, os botões na linha comandam os painéis abaixo, sem navegação.
+document.querySelectorAll('.ca05-tear').forEach(tear => {
+  const controls = [...tear.querySelectorAll('.ca05-disclosure-button')];
+  if (!controls.length) return;
+  for (const button of controls) {
+    const details = document.getElementById(button.getAttribute('aria-controls'));
+    if (!details || !tear.contains(details)) continue;
+    const summary = details.querySelector('summary');
+    if (!summary) continue;
+    const closedLabel = button.textContent;
+    const sync = () => {
+      button.setAttribute('aria-expanded', String(details.open));
+      button.textContent = details.open && button.dataset.openLabel ? button.dataset.openLabel : closedLabel;
+      details.hidden = !details.open;
+    };
+    summary.hidden = true;
+    button.hidden = false;
+    sync();
+    button.addEventListener('click', () => {
+      details.open = !details.open;
+      sync();
+    });
+    details.addEventListener('toggle', sync);
+  }
+  tear.classList.add('is-compact');
+});

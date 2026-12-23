@@ -51,6 +51,9 @@ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{w
 .achetece-home-v2 .home-v2-form-heading p.search-note{font-size:15px;margin-top:7px}
 .achetece-home-v2 .home-v2-form-icon{width:42px;height:42px;border-radius:10px;background:#edf4fa;color:var(--home-blue);display:grid;place-items:center}
 .achetece-home-v2 .home-v2 .search-fields{gap:14px}
+/* CP-MALHAS.05: filtro de produto antes dos filtros técnicos. */
+.achetece-home-v2 .home-v2 .search-fabric-field{grid-template-columns:minmax(0,1fr);max-width:460px;width:100%;margin-bottom:15px}
+.achetece-home-v2 .home-v2 .search-fabric-field select{width:100%;border-color:var(--home-blue)}
 .achetece-home-v2 .home-v2 .search-main-fields{grid-template-columns:1.15fr .9fr .9fr 1fr 1.3fr;margin-bottom:15px}
 .achetece-home-v2 .home-v2 .search-extra-fields{grid-template-columns:repeat(4,minmax(0,1fr));padding:0 0 17px}
 .achetece-home-v2 .home-v2 .search-form details:last-of-type .search-extra-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -207,4 +210,25 @@ body.achetece-home-v2 :is(.home-v2-header,.home-v2-footer) .achetece-brand>img{w
 @media(prefers-reduced-motion:reduce){
  html:has(body.achetece-home-v2){scroll-behavior:auto}
  .achetece-home-v2 .home-v2-button{transition:none}
+}
+/* CP-PARCEIROS.03: acomoda o novo link de navegação sem alterar o layout da busca. */
+@media(min-width:801px) and (max-width:950px) {
+ .achetece-home-v2 .home-v2-nav { gap:12px; }
+ .achetece-home-v2 .home-v2-desktop-nav { gap:12px; }
+}
+
+/* CP-HOME-CONVERSÃO.01: faixa permanente e exclusiva para captação de malharias.
+   Nenhuma regra existente da Home é alterada. */
+.achetece-home-v2 .home-v2-recruit{background:#eaf2f9;border-bottom:1px solid #d4e2ed}
+.achetece-home-v2 .home-v2-recruit-inner{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-block:18px}
+.achetece-home-v2 .home-v2-recruit-copy{min-width:0}
+.achetece-home-v2 .home-v2-recruit h2{margin:0;font-size:clamp(20px,2vw,25px);font-weight:720;letter-spacing:-.028em;line-height:1.2;color:var(--home-ink)}
+.achetece-home-v2 .home-v2-recruit p{margin:5px 0 0;font-size:15px;line-height:1.45;color:#4c5966}
+.achetece-home-v2 .home-v2-recruit .home-v2-button{flex:none;min-height:45px;white-space:nowrap}
+.achetece-home-v2 .home-v2-recruit .home-v2-button:focus-visible{outline:3px solid var(--home-ink);outline-offset:3px}
+@media(max-width:640px){
+ .achetece-home-v2 .home-v2-recruit-inner{align-items:stretch;flex-direction:column;gap:12px;padding-block:17px}
+ .achetece-home-v2 .home-v2-recruit h2{font-size:20px}
+ .achetece-home-v2 .home-v2-recruit p{font-size:14px}
+ .achetece-home-v2 .home-v2-recruit .home-v2-button{align-self:stretch;white-space:normal;min-height:44px}
 }

@@ -131,3 +131,54 @@ body:has(.ca05-search) main.site-width{padding:0;}
  .ca05-tear-details dl{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(max-width:360px){.ca05-tear-row{grid-template-columns:repeat(3,minmax(0,1fr));}}
+
+
+/* CP-VERMALHAS: expansão individual, exclusivamente nos resultados públicos. */
+.ca05-tear-disclosures{display:flex;align-items:flex-start;flex-wrap:wrap;gap:0 20px;padding:0 14px 6px;}
+.ca05-tear-disclosures .ca05-tear-details{padding:0;min-width:0;}
+.ca05-tear-disclosures .ca05-tear-details[open]{flex:1 1 100%;}
+.ca05-tear-malhas{min-width:0;max-width:100%;}
+.ca05-tear-malhas[open]{flex:1 1 min(100%, 280px);}
+.ca05-tear-malhas summary{font-size:12px;color:#2368a8;min-height:44px;align-content:center;cursor:pointer;font-weight:600;}
+.ca05-tear-malhas:not([open]) .ca05-malhas-ocultar,.ca05-tear-malhas[open] .ca05-malhas-ver{display:none;}
+.ca05-malhas-painel{background:#eaf3fc;border-radius:6px;padding:12px;margin:0 0 8px;min-width:0;}
+.ca05-search .ca05-malhas-painel p{margin:0 0 8px;color:#195385;font-size:13px;font-weight:650;}
+.ca05-malhas-lista{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none;}
+.ca05-malhas-lista li{background:#fff;border:1px solid #ccdceb;border-radius:6px;padding:5px 9px;font-size:13px;color:#152c45;max-width:100%;overflow-wrap:anywhere;min-width:0;}
+.ca05-malhas-vazio{display:inline-flex;align-items:center;min-height:44px;font-size:12px;color:#505963;overflow-wrap:anywhere;}
+@media(max-width:760px){
+ .ca05-tear-disclosures{padding:0 0 4px;column-gap:14px;}
+ .ca05-tear-malhas[open]{flex-basis:100%;}
+}
+
+
+/* CP-BUSCA-COMPACTA: linha técnica compacta, com controles acessíveis. */
+.ca05-list-head,.ca05-tear-row{grid-template-columns:minmax(0,2.55fr) minmax(0,.75fr) minmax(0,.65fr) minmax(0,.8fr) minmax(0,.85fr) minmax(55px,.55fr) minmax(110px,1.1fr);gap:10px;}
+.ca05-tear-row{padding:10px 14px;}
+.ca05-company-line{display:flex;align-items:center;flex-wrap:wrap;column-gap:9px;row-gap:0;min-width:0;}
+.ca05-company-name{min-width:0;overflow-wrap:anywhere;}
+.ca05-company .ca05-profile{order:initial;min-width:32px;min-height:44px;color:#2368a8;font-size:13px;text-decoration:underline;justify-content:center;}
+.ca05-company .ca05-whatsapp{background:transparent;color:#2368a8;min-height:44px;min-width:44px;padding:4px;display:inline-flex;flex:none;justify-content:center;align-items:center;}
+.ca05-company .ca05-whatsapp:hover{background:#eaf3fc;}
+.ca05-company .ca05-whatsapp svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 0 1px #b2bfce);}
+.ca05-tear-row .ca05-disclosure-button{appearance:none;border:0;background:transparent;color:#2368a8;font:inherit;font-size:13px;font-weight:600;text-align:left;min-height:44px;min-width:0;cursor:pointer;padding:0;white-space:nowrap;}
+.ca05-disclosure-button::before{content:"▸";display:inline-block;margin-right:4px;}
+.ca05-disclosure-button[aria-expanded="true"]::before{content:"▾";}
+.ca05-search .ca05-disclosure-button:focus-visible{outline:3px solid #2368a8;outline-offset:2px;}
+.ca05-tear [hidden]{display:none!important;}
+.ca05-tear-disclosures .ca05-tear-details[open],.ca05-tear-disclosures .ca05-tear-malhas[open]{flex:1 1 100%;}
+.ca05-tear-details dl{grid-template-columns:repeat(5,minmax(0,1fr));}
+.ca05-tear-details .ca05-code{color:inherit;font-weight:600;}
+.ca05-tear.is-compact .ca05-tear-disclosures{padding:0 14px;}
+.ca05-tear.is-compact .ca05-tear-disclosures:not(:has(details[open])){display:none;}
+@media(max-width:960px){
+ .ca05-list-head{display:none;}
+ .ca05-tear-row{grid-template-columns:minmax(0,.9fr) minmax(0,.85fr) minmax(0,1fr) minmax(0,1fr) auto;gap:7px;padding:12px 0 8px;}
+ .ca05-company{grid-column:1/-1;}
+ .ca05-mobile-label{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;display:block;color:#505963;font-size:11px;margin:0 0 2px;}
+ .ca05-more-button{align-self:end;}
+ .ca05-fabrics-button,.ca05-tear-row .ca05-malhas-vazio{grid-column:1/-1;}
+ .ca05-tear-row .ca05-fabrics-button,.ca05-tear-row .ca05-malhas-vazio{min-height:35px;}
+ .ca05-tear-details dl{grid-template-columns:repeat(2,minmax(0,1fr));}
+ .ca05-tear.is-compact .ca05-tear-disclosures{padding:0;}
+}

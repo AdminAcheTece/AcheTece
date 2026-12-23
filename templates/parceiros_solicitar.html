@@ -1,0 +1,39 @@
+{% extends "parceiros_base.html" %}
+{% set titulo_pagina = 'Quero ser parceiro' %}
+{% block conteudo %}
+<div class="parceiros-content parceiros-form-page">
+  <a class="parceiros-voltar" href="{{ url_for('cp_parceiros_public.index') }}">← Voltar para Parceiros</a>
+  {% if recebida %}
+  <section class="parceiros-confirmacao" aria-labelledby="solicitacao-confirmada">
+    <h1 id="solicitacao-confirmada">Solicitação recebida!</h1>
+    <p role="status">Sua solicitação foi recebida. Nossa equipe analisará as informações e entrará em contato.</p>
+    <a class="parceiros-btn" href="{{ url_for('cp_parceiros_public.index') }}">Conhecer parceiros</a>
+  </section>
+  {% else %}
+  <section class="parceiros-hero parceiros-form-hero" aria-labelledby="parceiros-form-titulo">
+    <h1 id="parceiros-form-titulo">Seja um parceiro AcheTece</h1>
+    <p>Apresente sua empresa e as soluções que oferece às malharias. A participação é gratuita, mediante análise.</p>
+  </section>
+  <section class="parceiros-form-card">
+    {% if erros %}<div class="parceiros-erros" role="alert"><strong>Confira as informações:</strong><ul>{% for erro in erros %}<li>{{ erro }}</li>{% endfor %}</ul></div>{% endif %}
+    <form action="{{ url_for('cp_parceiros_public.solicitar') }}" method="post" class="parceiros-form" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="parceiros-honeypot" aria-hidden="true"><label>Deixe este campo vazio<input type="text" name="website" value="" tabindex="-1" autocomplete="off"></label></div>
+      <div class="parceiros-form-grid">
+        <label>Nome da empresa <input name="nome" required maxlength="160" value="{{ valores.get('nome','') }}" autocomplete="organization"></label>
+        <label>CNPJ (opcional) <input name="cnpj" maxlength="20" value="{{ valores.get('cnpj','') }}" placeholder="00.000.000/0000-00"></label>
+        <label>Categoria de atuação <select name="categoria_id" required><option value="">Selecione</option>{% for c in categorias %}<option value="{{ c.id }}"{% if valores.get('categoria_id') == c.id|string %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></label>
+        <label>Site da empresa <input name="site" type="url" required maxlength="2048" placeholder="https://" value="{{ valores.get('site','') }}" autocomplete="url"></label>
+        <label>Nome do responsável <input name="responsavel" required maxlength="160" value="{{ valores.get('responsavel','') }}" autocomplete="name"></label>
+        <label>E-mail comercial <input name="email" type="email" required maxlength="254" value="{{ valores.get('email','') }}" autocomplete="email"></label>
+        <label>WhatsApp ou telefone (opcional) <input name="telefone" type="tel" maxlength="30" value="{{ valores.get('telefone','') }}" autocomplete="tel"></label>
+        <label class="parceiros-form-full">Descreva os produtos ou serviços que oferece ao setor <textarea name="descricao" rows="4" maxlength="1000" required>{{ valores.get('descricao','') }}</textarea></label>
+      </div>
+      <p class="parceiros-form-privacidade">Os dados de contato são usados exclusivamente para análise da solicitação e contato administrativo. Eles não serão exibidos no card público do parceiro.</p>
+      <label class="parceiros-ciencia"><input type="checkbox" name="ciencia" value="1" required{% if valores.get('ciencia')=='1' %} checked{% endif %}><span>Li os <a href="{{ url_for('termos') }}#privacidade" target="_blank" rel="noopener noreferrer">Termos e Política de Privacidade</a> e estou ciente da finalidade de tratamento dos dados.</span></label>
+      <button class="parceiros-btn" type="submit">Enviar solicitação de parceria</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

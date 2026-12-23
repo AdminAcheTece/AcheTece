@@ -1,0 +1,125 @@
+{% extends "admin_base.html" %}
+{% block title %}Parceiros{% endblock %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
+{% block content %}
+<div class="admin-parceiros">
+<h1>Parceiros</h1>
+<p class="admin-muted">Programa institucional gratuito. A ativação depende de revisão administrativa.</p>
+{% if indisponivel %}
+<div class="admin-card admin-warning" role="alert">A gestão de parceiros está temporariamente indisponível. Os cadastros existentes continuam preservados.</div>
+<a class="admin-button" href="{{ url_for('admin_empresas') }}">Voltar ao administrativo</a>
+{% else %}
+<nav class="admin-actions" aria-label="Gestão de parceiros">
+  {% for chave,rotulo in [('parceiros','Gerenciar parceiros'),('solicitacoes','Solicitações'),('categorias','Categorias')] %}
+  <a class="admin-button{% if secao == chave %} admin-primary{% endif %}" href="{{ url_for('cp_parceiros_admin.index',secao=chave) }}"{% if secao == chave %} aria-current="page"{% endif %}>{{ rotulo }}</a>
+  {% endfor %}
+</nav>
+{% if secao == 'parceiros' %}
+<section class="admin-card admin-section" id="cadastro-parceiro">
+  <h2>{{ 'Editar parceiro' if editando else 'Cadastrar parceiro' }}</h2>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('cp_parceiros_admin.editar',pid=editando.id) if editando else url_for('cp_parceiros_admin.criar') }}">
+    {{ token() }}
+    {% if editando %}<input type="hidden" name="versao" value="{{ editando.versao }}">{% endif %}
+    <div class="admin-filter-grid">
+      <label>Nome da empresa<input name="nome" maxlength="160" required value="{{ editando.nome if editando else '' }}"></label>
+      <label>Categoria<select name="categoria_id" required>
+        <option value="">Selecione</option>
+        {% for c in categorias %}<option value="{{ c.id }}"{% if editando and editando.categoria_id == c.id %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+      </select></label>
+      <label class="admin-search">Site ou link institucional<input name="site" type="url" maxlength="2048" required value="{{ editando.site if editando else '' }}"></label>
+    </div>
+    <div class="admin-partner-field"><label for="parceiro-descricao">Descrição pública (até 220 caracteres)</label>
+      <textarea name="descricao" id="parceiro-descricao" rows="3" maxlength="220">{{ editando.descricao if editando else '' }}</textarea>
+    </div>
+    <div class="admin-partner-field"><label for="logo">Logomarca oficial (PNG, JPEG ou WebP, até 2 MB)</label>
+      {% if editando and editando.tem_logo %}<img class="admin-partner-logo" src="{{ url_for('cp_parceiros_admin.logo',pid=editando.id) }}" alt="Logomarca atual de {{ editando.nome }}">{% endif %}
+      <input type="file" name="logo" id="logo" accept="image/png,image/jpeg,image/webp">
+      {% if editando and editando.tem_logo %}<small>Deixe sem arquivo para manter a logomarca atual.</small>{% endif %}
+    </div>
+    <p class="admin-muted">Novos registros começam inativos. Para ativar, insira uma descrição e a logomarca oficial.</p>
+    <div class="admin-actions">
+      <button class="admin-button admin-primary" type="submit">{{ 'Salvar alterações' if editando else 'Cadastrar parceiro' }}</button>
+      {% if editando %}<a class="admin-button" href="{{ url_for('cp_parceiros_admin.index') }}">Novo cadastro</a>{% endif %}
+    </div>
+  </form>
+</section>
+<section class="admin-section">
+  <h2>Parceiros cadastrados ({{ parceiros|length }})</h2>
+  {% if parceiros %}
+  <table class="admin-table" role="table" aria-label="Parceiros cadastrados">
+    <thead><tr><th scope="col">Empresa</th><th scope="col">Categoria</th><th scope="col">Status</th><th scope="col">Ações</th></tr></thead>
+    <tbody>
+      {% for p in parceiros %}<tr data-parceiro-id="{{ p.id }}">
+        <th scope="row">{{ p.nome }}</th>
+        <td><span class="admin-cell-label">Categoria</span>{{ p.categoria }}</td>
+        <td><span class="admin-cell-label">Status</span><span class="admin-badge{% if p.ativo %} admin-status-ativa{% endif %}">{{ 'Ativo' if p.ativo else 'Inativo' }}</span></td>
+        <td class="admin-row-action">
+          <div class="admin-actions">
+            <a class="admin-button" href="{{ url_for('cp_parceiros_admin.index',editar=p.id) }}#cadastro-parceiro">Editar</a>
+            <form method="post" action="{{ url_for('cp_parceiros_admin.status',pid=p.id) }}">
+              {{ token() }}<input type="hidden" name="versao" value="{{ p.versao }}">
+              <input type="hidden" name="acao" value="{{ 'desativar' if p.ativo else 'ativar' }}">
+              <button class="admin-button" type="submit">{{ 'Desativar' if p.ativo else 'Ativar' }}</button>
+            </form>
+          </div>
+        </td>
+      </tr>{% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="admin-card">Nenhum parceiro cadastrado.</p>{% endif %}
+</section>
+{% elif secao == 'solicitacoes' %}
+<section class="admin-card admin-section">
+  <h2>Solicitações recebidas</h2>
+  <form method="get" action="{{ url_for('cp_parceiros_admin.index') }}">
+    <input type="hidden" name="secao" value="solicitacoes">
+    <div class="admin-filter-grid"><label>Status
+      <select name="status">{% for valor,rotulo in [('PENDENTE','Pendentes'),('APROVADA','Aprovadas'),('RECUSADA','Recusadas'),('TODAS','Todas')] %}<option value="{{ valor }}"{% if status == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></label></div>
+    <button class="admin-button admin-primary" type="submit">Filtrar</button>
+  </form>
+  {% if solicitacoes %}
+  <table class="admin-table" role="table" aria-label="Solicitações">
+    <thead><tr><th scope="col">Empresa</th><th scope="col">Categoria</th><th scope="col">Status</th><th scope="col">Ações</th></tr></thead>
+    <tbody>{% for s in solicitacoes %}<tr><th scope="row">{{ s.nome }}</th><td><span class="admin-cell-label">Categoria</span>{{ s.categoria }}</td><td><span class="admin-cell-label">Status</span>{{ s.status|capitalize }}</td><td class="admin-row-action"><a class="admin-button" href="{{ url_for('cp_parceiros_admin.index',secao='solicitacoes',status=status,ver=s.id) }}#detalhe-solicitacao">Ver solicitação</a></td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="admin-muted">Nenhuma solicitação neste status.</p>{% endif %}
+</section>
+{% if detalhe %}
+<section class="admin-card admin-section" id="detalhe-solicitacao">
+  <h2>{{ detalhe.nome }}</h2>
+  <p class="admin-muted">Dados de contato de uso exclusivamente administrativo.</p>
+  <dl class="admin-partner-detail">
+    {% for label,value in [('Categoria',detalhe.categoria),('Site',detalhe.site),('Responsável',detalhe.responsavel),('E-mail',detalhe.email),('CNPJ',detalhe.cnpj),('Telefone',detalhe.telefone),('Descrição',detalhe.descricao),('Recebida em',detalhe.criado_em),('Status',detalhe.status),('Decisão em',detalhe.decisao_em),('Nota interna',detalhe.nota_interna)] %}
+      <dt>{{ label }}</dt><dd>{{ value if value else '—' }}</dd>
+    {% endfor %}
+  </dl>
+  {% if detalhe.status == 'PENDENTE' %}
+  <form method="post" action="{{ url_for('cp_parceiros_admin.decidir',sid=detalhe.id) }}">
+    {{ token() }}
+    <div class="admin-partner-field"><label for="nota">Nota interna (opcional)</label><textarea id="nota" name="nota" maxlength="1000" rows="3"></textarea></div>
+    <p class="admin-muted">Aprovar cria um parceiro inativo para revisão. Não publica automaticamente.</p>
+    <div class="admin-actions"><button class="admin-button admin-primary" name="acao" value="aprovar" type="submit">Aprovar</button><button class="admin-button" name="acao" value="recusar" type="submit">Recusar</button></div>
+  </form>
+  {% elif detalhe.parceiro_id %}<a class="admin-button" href="{{ url_for('cp_parceiros_admin.index',editar=detalhe.parceiro_id) }}">Revisar parceiro</a>{% endif %}
+</section>
+{% endif %}
+{% else %}
+<section class="admin-card admin-section">
+  <h2>{{ 'Editar categoria' if editar_categoria else 'Cadastrar categoria' }}</h2>
+  <form method="post" action="{{ url_for('cp_parceiros_admin.editar_categoria',cid=editar_categoria.id) if editar_categoria else url_for('cp_parceiros_admin.criar_categoria') }}">
+    {{ token() }}
+    {% if editar_categoria %}<input type="hidden" name="anterior" value="{{ editar_categoria.nome }}">{% endif %}
+    <div class="admin-filter-grid"><label>Nome da categoria<input name="nome" maxlength="100" required value="{{ editar_categoria.nome if editar_categoria else '' }}"></label></div>
+    <div class="admin-actions"><button type="submit" class="admin-button admin-primary">Salvar categoria</button>{% if editar_categoria %}<a class="admin-button" href="{{ url_for('cp_parceiros_admin.index',secao='categorias') }}">Cancelar</a>{% endif %}</div>
+  </form>
+</section>
+<section class="admin-section"><h2>Categorias</h2>
+  <table class="admin-table" role="table" aria-label="Categorias de parceiros">
+    <thead><tr><th scope="col">Categoria</th><th scope="col">Ações</th></tr></thead>
+    <tbody>{% for c in categorias %}<tr><th scope="row">{{ c.nome }}</th><td class="admin-row-action"><a class="admin-button" href="{{ url_for('cp_parceiros_admin.index',secao='categorias',editar=c.id) }}">Editar</a></td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

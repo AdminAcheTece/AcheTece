@@ -1,0 +1,42 @@
+{% extends "parceiros_base.html" %}
+{% set titulo_pagina = 'Parceiros do AcheTece' %}
+{% block conteudo %}
+<div class="parceiros-content">
+  <section class="parceiros-hero" aria-labelledby="parceiros-titulo">
+    <h1 id="parceiros-titulo">Parceiros do AcheTece</h1>
+    <p>Conheça empresas e soluções que contribuem para a produtividade, inovação e desenvolvimento do setor de malharia.</p>
+  </section>
+  {% if indisponivel %}
+    <p class="parceiros-state" role="alert">A página de parceiros está temporariamente indisponível. Tente novamente mais tarde.</p>
+    <div class="parceiros-state"><a class="parceiros-btn parceiros-outline" href="{{ url_for('index') }}">Voltar ao AcheTece</a></div>
+  {% else %}
+  {% if filtros|length > 1 %}
+    <nav class="parceiros-filtros" aria-label="Filtrar parceiros por área de atuação">
+      <a class="parceiros-filtro{% if categoria is none %} selecionado{% endif %}" href="{{ url_for('cp_parceiros_public.index') }}"{% if categoria is none %} aria-current="true"{% endif %}>Todos os parceiros</a>
+      {% for cid,nome in filtros %}<a class="parceiros-filtro{% if categoria==cid %} selecionado{% endif %}" href="{{ url_for('cp_parceiros_public.index',categoria=cid) }}"{% if categoria==cid %} aria-current="true"{% endif %}>{{ nome }}</a>{% endfor %}
+    </nav>
+  {% endif %}
+  {% if parceiros %}
+    <div class="parceiros-grid{% if parceiros|length == 1 %} parceiros-single{% endif %}">
+      {% for p in parceiros %}
+      <article class="parceiros-card" data-parceiro-id="{{ p.id }}">
+        <div class="parceiros-logo"><img src="{{ url_for('cp_parceiros_public.logo',pid=p.id) }}" alt="Logomarca {{ p.nome }}" loading="lazy" decoding="async"></div>
+        <div class="parceiros-card-copy">
+          <p class="parceiros-categoria">{{ p.categoria }}</p>
+          <h2>{{ p.nome }}</h2>
+          <p class="parceiros-descricao">{{ p.descricao }}</p>
+        </div>
+        <a class="parceiros-btn" href="{{ p.site }}" target="_blank" rel="noopener noreferrer" aria-label="Conhecer solução de {{ p.nome }} (abre em nova aba)">Conhecer solução <span aria-hidden="true">↗</span></a>
+      </article>
+      {% endfor %}
+    </div>
+  {% else %}<p class="parceiros-state">Nenhum parceiro está disponível no momento.</p>{% endif %}
+  <section class="parceiros-cta" aria-labelledby="parceiros-convite">
+    <div><h2 id="parceiros-convite">Sua empresa também pode fazer parte.</h2>
+      <p>Apresente suas soluções e faça parte de uma rede de empresas conectadas ao setor de malharia brasileiro.</p></div>
+    <a href="{{ url_for('cp_parceiros_public.solicitar') }}" class="parceiros-btn">Quero ser parceiro</a>
+  </section>
+  <p class="parceiros-nota">Os produtos, serviços e condições comerciais são de responsabilidade de cada parceiro.</p>
+  {% endif %}
+</div>
+{% endblock %}

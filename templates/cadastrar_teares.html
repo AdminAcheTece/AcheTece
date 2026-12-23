@@ -44,7 +44,11 @@
               <div>
                 <label for="finura">Finura</label>
                 <input type="number" id="finura" name="finura" required min="0" step="1"
-                       value="{{ tear.finura if tear and tear.finura is not none else '' }}">
+                       value="{{ tear.finura if tear and tear.finura is not none else '' }}" aria-describedby="finura-ajuda">
+                <p class="portal-finura-aviso" id="finura-ajuda">
+                  <span class="portal-finura-icone" aria-hidden="true">ⓘ</span>
+                  <span><strong>Importante:</strong> Se o tear possuir mais de uma opção de finura/galga, cadastre o mesmo equipamento separadamente para cada finura disponível.</span>
+                </p>
               </div>
 
               <div>
@@ -89,6 +93,7 @@
                 </select>
               </div>
 
+          {% include "_tear_tipos_malhas.html" %}
             <button style="grid-column:1/-1" type="submit" class="painel-botao">Salvar tear</button>
           </form>
   </section>

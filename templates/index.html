@@ -32,12 +32,20 @@
     <div class="home-v2-container home-v2-hero-inner">
       <div class="home-v2-hero-copy">
         <h1 id="page-title">Encontre a <strong>malharia certa</strong> para sua produção.</h1>
-        <p>Busque teares pelas suas características técnicas e conecte-se diretamente com malharias em todo o Brasil.</p>
+        <p>Busque teares por tipo de malha ou pelas características técnicas e conecte-se diretamente com malharias em todo o Brasil.</p>
         <div class="home-v2-hero-actions">
           <a class="home-v2-button home-v2-primary" href="#filtros"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar teares</a>
-          <a class="home-v2-button home-v2-outline" href="{{ url_for('malharia_info') }}">Cadastrar minha malharia</a>
         </div>
       </div>
+    </div>
+  </section>
+  <section class="home-v2-recruit" aria-labelledby="home-v2-recruit-title">
+    <div class="home-v2-container home-v2-recruit-inner">
+      <div class="home-v2-recruit-copy">
+        <h2 id="home-v2-recruit-title">Sua malharia merece ser encontrada.</h2>
+        <p>Divulgue seus teares para potenciais clientes de todo o Brasil.</p>
+      </div>
+      <a class="home-v2-button home-v2-primary" href="{{ url_for('malharia_info') }}">Cadastrar minha malharia</a>
     </div>
   </section>
   <section class="home-v2-benefits" aria-label="Benefícios da busca">
@@ -53,9 +61,24 @@
   <input type="hidden" name="buscar" value="1">
   <input type="hidden" name="pp" value="{{ por_pagina }}">
   <div class="ca05-filter-title home-v2-form-heading">
-    <div><h2>Encontre seu tear</h2><p class="search-note">Selecione as características do equipamento que você procura.</p></div>
+    <div><h2>Encontre seu tear</h2><p class="search-note">Selecione o tipo de malha que precisa produzir ou as características do equipamento.</p></div>
     <span class="home-v2-form-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span>
   </div>
+  {% if tipos_malhas is defined and tipos_malhas is not none %}
+  <div class="search-fields search-fabric-field">
+    <label for="tipo_malha">Tipo de malha
+      <select id="tipo_malha" name="tipo_malha">
+        <option value=""{% if not filtros.get('tipo_malha') %} selected{% endif %}>Todas as malhas</option>
+        {% if filtros.get('tipo_malha') and filtros.tipo_malha not in nomes_malhas %}
+          <option value="{{ filtros.tipo_malha }}" selected>Tipo de malha indisponível</option>
+        {% endif %}
+        {% for malha in tipos_malhas %}
+          <option value="{{ malha.id }}"{% if filtros.get('tipo_malha') == malha.id %} selected{% endif %}>{{ malha.nome }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  {% endif %}
   <div class="search-fields search-main-fields">
     <label for="tipo">Tipo de tear
       <select id="tipo" name="tipo">
@@ -119,41 +142,67 @@
     <p>{{ total }} {{ 'tear' if total == 1 else 'teares' }} em {{ malharias }} {{ 'malharia' if malharias == 1 else 'malharias' }}</p>
   </header>
   {% if filtrada %}
-    {% set rotulos = {'tipo': 'Tipo', 'galga': 'Galga', 'diametro': 'Diâmetro',
+    {% set rotulos = {'tipo_malha': 'Tipo de malha', 'tipo': 'Tipo', 'galga': 'Galga', 'diametro': 'Diâmetro',
       'estado': 'Estado', 'cidade': 'Cidade', 'alimentadores': 'Alimentadores',
       'pistas_cilindro': 'Pistas do cilindro', 'pistas_disco': 'Pistas do disco', 'elastano': 'Elastano', 'codigo_malharia': 'Malharia', 'codigo_tear': 'Tear'} %}
     <ul class="filter-chips" aria-label="Filtros aplicados">
-      {% for chave, rotulo in rotulos.items() if filtros[chave] %}
-        {% set valor = ('E' if chave == 'galga' else '') ~ filtros[chave] ~ ('″' if chave == 'diametro' else '') %}
+      {% for chave, rotulo in rotulos.items() if filtros.get(chave) %}
+        {% set valor = (nomes_malhas|default({})).get(filtros[chave], 'indisponível') if chave == 'tipo_malha' else ('E' if chave == 'galga' else '') ~ filtros[chave] ~ ('″' if chave == 'diametro' else '') %}
         <li><a href="{{ url_for('index', pp=por_pagina, **dict(filtros, **{chave: ''})) }}#resultados"
               aria-label="Remover filtro {{ rotulo }} {{ valor }}">{{ rotulo }} {{ valor }} <span aria-hidden="true">×</span></a></li>
       {% endfor %}
     </ul>
   {% endif %}
   {% if not resultados %}
-    <div class="ca05-empty"><h3>{{ 'Nenhum tear encontrado' if filtrada else 'Ainda não há teares publicados' }}</h3><p>{{ 'Experimente alterar a galga, ampliar a localização ou remover algum filtro.' if filtrada else 'Sua malharia pode fazer parte desta rede de fornecedores.' }}</p><a class="ca05-outline" href="{{ url_for('index') if filtrada else url_for('malharia_info') }}">{{ 'Limpar filtros' if filtrada else 'Conhecer os planos' }}</a></div>
+    <div class="ca05-empty"><h3>{{ 'Nenhum tear encontrado' if filtrada else 'Ainda não há teares publicados' }}</h3><p>{{ 'Experimente escolher outro tipo de malha, ampliar a localização ou remover algum filtro.' if filtrada else 'Sua malharia pode fazer parte desta rede de fornecedores.' }}</p><a class="ca05-outline" href="{{ url_for('index') if filtrada else url_for('malharia_info') }}">{{ 'Limpar filtros' if filtrada else 'Conhecer os planos' }}</a></div>
   {% else %}
     <p class="search-note">Exibindo {{ inicio + 1 }}–{{ inicio + resultados|length }} de {{ total }} {{ 'tear' if total == 1 else 'teares' }}.</p>
     <div class="ca05-list" aria-label="Resultados da busca">
-      <div class="ca05-list-head" aria-hidden="true"><span>Tear / Malharia</span><span>Tipo</span><span>Galga</span><span>Diâmetro</span><span>Alim.</span><span>Elastano</span><span>Contato</span></div>
+      <div class="ca05-list-head" aria-hidden="true"><span>Malharia</span><span>Tipo</span><span>Galga</span><span>Diâmetro</span><span>Elastano</span><span></span><span></span></div>
       <ul class="ca05-results" aria-label="Teares encontrados">
       {% for tear in resultados %}
         {% set empresa = tear.empresa %}
         {% set destino = url_for('portal_identificar_visitante', empresa_id=empresa.id, pagina=pagina, pp=por_pagina, **filtros) %}
+        {% set malhas_tear = (malhas_por_tear|default({})).get(tear.id, []) %}
         <li class="ca05-tear">
           <div class="ca05-tear-row">
-            <div class="ca05-company"><strong class="ca05-code">{{ tear.codigo_achetece }}</strong><a data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">{{ empresa.apelido or empresa.nome }}</a><span>{{ [empresa.cidade, empresa.estado]|select|join(' / ') }}</span></div>
+            <div class="ca05-company">
+              <div class="ca05-company-line">
+                <a class="ca05-company-name" data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">{{ empresa.apelido or empresa.nome }}</a>
+                <a class="ca05-profile" data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}" aria-label="Ver malharia {{ empresa.apelido or empresa.nome }}">Ver</a>
+                {% if tem_whatsapp(empresa) %}
+                  <a class="ca05-whatsapp" href="{{ url_for('tear_whatsapp', empresa_id=empresa.id, tear_id=tear.id) }}" aria-label="WhatsApp do tear {{ tear.codigo_achetece }}" title="WhatsApp" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 36 36" width="29" height="29" aria-hidden="true"><path fill="#2368a8" stroke="#fff" stroke-width="1.6" d="M18 1.8a16.2 16.2 0 0 0-14 24.3L1.8 34l8.3-2.2A16.2 16.2 0 1 0 18 1.8Z"/><path fill="#fff" d="M12.1 9.1c-.45-.98-.82-1-1.2-1.02h-1c-.42 0-1.1.15-1.67.83-.57.67-2.18 2.12-2.18 5.17s2.2 6.01 2.5 6.42c.32.42 4.3 6.65 10.48 9.05 5.13 2 6.17 1.6 7.28 1.5 1.12-.1 3.62-1.48 4.13-2.9.51-1.45.51-2.68.36-2.94-.16-.25-.56-.4-1.17-.71-.62-.31-3.62-1.79-4.18-1.99-.56-.2-.97-.31-1.37.31-.41.61-1.59 1.99-1.94 2.4-.36.41-.72.46-1.34.15-.61-.3-2.6-.96-4.95-3.05-1.83-1.63-3.06-3.64-3.42-4.25-.35-.61-.04-.95.27-1.25.28-.28.61-.72.92-1.08.3-.35.4-.6.61-1.01.2-.41.1-.77-.06-1.08-.15-.31-1.35-3.36-1.86-4.55Z" transform="translate(4 3) scale(.78)"/></svg>
+                  </a>
+                {% else %}<span class="ca05-unavailable">WhatsApp indisponível</span>{% endif %}
+              </div>
+              <span>{{ [empresa.cidade, empresa.estado]|select|join(' / ') }}</span>
+            </div>
             <div class="ca05-spec"><span class="ca05-mobile-label">Tipo</span><strong>{{ tear.tipo }}</strong></div>
             <div class="ca05-spec"><span class="ca05-mobile-label">Galga</span><strong>E{{ tear.finura }}</strong></div>
             <div class="ca05-spec"><span class="ca05-mobile-label">Diâmetro</span><strong>{{ tear.diametro }}″</strong></div>
-            <div class="ca05-spec"><span class="ca05-mobile-label">Alim.</span><strong>{{ tear.alimentadores }}</strong></div>
             <div class="ca05-spec"><span class="ca05-mobile-label">Elastano</span><strong>{{ tear.elastano or '—' }}</strong></div>
-            <div class="ca05-row-actions">
-              {% if tem_whatsapp(empresa) %}<a class="ca05-whatsapp" href="{{ url_for('tear_whatsapp', empresa_id=empresa.id, tear_id=tear.id) }}" aria-label="WhatsApp do tear {{ tear.codigo_achetece }}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H8l-5 2v-6a8 8 0 1 1 17-4z"/><path d="M9 8c-2 1 0 5 3 7 2 1 4 0 4-1l-2-2-1 1-3-3 1-1z"/></svg>WhatsApp</a>{% else %}<span class="ca05-unavailable">WhatsApp indisponível</span>{% endif %}
-              <a class="ca05-profile" data-identificar="{{ empresa.apelido or empresa.nome }}" href="{{ destino }}">Ver malharia</a>
-            </div>
+            <button class="ca05-disclosure-button ca05-more-button" type="button" aria-expanded="false" aria-controls="mais-{{ tear.id }}" hidden>Mais</button>
+            {% if malhas_tear %}
+              <button class="ca05-disclosure-button ca05-fabrics-button" type="button" aria-expanded="false" aria-controls="malhas-{{ tear.id }}" data-open-label="Ocultar malhas" hidden>Ver malhas ({{ malhas_tear|length }})</button>
+            {% else %}
+              <span class="ca05-malhas-vazio">{{ "Malhas temporariamente indisponíveis" if tipos_malhas is none else "Malhas não informadas" }}</span>
+            {% endif %}
           </div>
-          <details class="ca05-tear-details"><summary>Detalhes do tear</summary><dl><div><dt>Código da malharia</dt><dd>{{ empresa.codigo_achetece }}</dd></div><div><dt>Pistas do cilindro</dt><dd>{{ tear.pistas_cilindro if tear.pistas_cilindro is not none else 'Não informado' }}</dd></div><div><dt>Pistas do disco</dt><dd>{{ tear.pistas_disco if tear.pistas_disco is not none else 'Não informado' }}</dd></div></dl></details>
+          <div class="ca05-tear-disclosures">
+            <details class="ca05-tear-details" id="mais-{{ tear.id }}"><summary>Mais</summary><dl><div><dt>Código do tear</dt><dd><strong class="ca05-code">{{ tear.codigo_achetece }}</strong></dd></div><div><dt>Alimentadores</dt><dd>{{ tear.alimentadores if tear.alimentadores is not none else 'Não informado' }}</dd></div><div><dt>Código da malharia</dt><dd>{{ empresa.codigo_achetece }}</dd></div><div><dt>Pistas do cilindro</dt><dd>{{ tear.pistas_cilindro if tear.pistas_cilindro is not none else 'Não informado' }}</dd></div><div><dt>Pistas do disco</dt><dd>{{ tear.pistas_disco if tear.pistas_disco is not none else 'Não informado' }}</dd></div></dl></details>
+            {% if malhas_tear %}
+            <details class="ca05-tear-malhas" id="malhas-{{ tear.id }}">
+              <summary><span class="ca05-malhas-ver">Ver malhas ({{ malhas_tear|length }})</span><span class="ca05-malhas-ocultar">Ocultar malhas</span></summary>
+              <div class="ca05-malhas-painel">
+                <p>Malhas que este tear pode produzir</p>
+                <ul class="ca05-malhas-lista" aria-label="Malhas do tear {{ tear.codigo_achetece }}">
+                  {% for nome in malhas_tear %}<li>{{ nome }}</li>{% endfor %}
+                </ul>
+              </div>
+            </details>
+            {% endif %}
+          </div>
         </li>
       {% endfor %}
       </ul>
@@ -191,7 +240,7 @@
         <p>Da especificação técnica ao contato comercial.</p>
       </div>
       <div class="home-v2-steps">
-        <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span><h3>Defina</h3><p>Selecione as características técnicas do tear que você procura.</p></article>
+        <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span><h3>Defina</h3><p>Selecione o tipo de malha ou as características técnicas do tear que você procura.</p></article>
         <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V5h6v16zM7 17h1m4 0h1m4 0h1"/></svg></span><h3>Encontre</h3><p>Localize malharias com equipamentos compatíveis com sua necessidade.</p></article>
         <article><span class="home-v2-step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H6l-4 3 2-6a8 8 0 1 1 17-5Z"/><path d="M8 10h8M8 14h5"/></svg></span><h3>Conecte-se</h3><p>Entre em contato diretamente e negocie suas necessidades produtivas.</p></article>
       </div>
@@ -227,3 +276,4 @@
 </div>
 {% include '_atendimento_achetece.html' %}
 {% endblock %}
+

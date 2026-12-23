@@ -1,0 +1,22 @@
+<fieldset class="portal-campo-largo portal-malhas" aria-describedby="tipos-malhas-ajuda{% if erro_malhas %} tipos-malhas-erro{% endif %}">
+  <legend>Tipos de malhas que este tear pode produzir (opcional)</legend>
+  {% if erro_malhas %}<p class="painel-alerta" id="tipos-malhas-erro" role="alert">{{ erro_malhas }}</p>{% endif %}
+  {% if catalogo_malhas_disponivel %}
+    <input type="hidden" name="tipos_malhas_form" value="1">
+    <p id="tipos-malhas-ajuda">Marque quantas opções desejar.</p>
+    {% if opcoes_malhas %}
+    <div class="portal-malhas-opcoes">
+      {% for malha in opcoes_malhas %}
+        <label>
+          <input type="checkbox" name="tipos_malhas" value="{{ malha.id }}"{% if malha.marcado %} checked{% endif %}{% if not malha.ativo %} disabled{% endif %}>
+          <span>{{ malha.nome }}{% if not malha.ativo %} <small>(inativo — vínculo preservado)</small>{% endif %}</span>
+        </label>
+      {% endfor %}
+    </div>
+    {% else %}
+      <p>Nenhum tipo de malha disponível no momento.</p>
+    {% endif %}
+  {% else %}
+    <p id="tipos-malhas-ajuda">Catálogo temporariamente indisponível. Você pode salvar as características do tear sem alterar os tipos de malhas.</p>
+  {% endif %}
+</fieldset>

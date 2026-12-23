@@ -1,0 +1,8 @@
+{% extends "institucional_base.html" %}
+{% block classe_pagina %} achetece-home-v2 achetece-parceiros-page{% endblock %}
+{% block estilos_finais %}
+<link rel="stylesheet" href="{{ url_for('static',filename='achetece_home_v2.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='achetece_parceiros.css') }}">
+{% endblock %}
+{% block cabecalho %}{% include "_home_v2_cabecalho.html" %}{% endblock %}
+{% block rodape %}{% include "_home_v2_rodape.html" %}{% endblock %}
